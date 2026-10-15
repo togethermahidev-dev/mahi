@@ -264,8 +264,8 @@ sheet as before and a plain bubble in chats. Server: `20261010100000_share_post_
   note as its words (maybe empty). One client id per open, so a retry sends nothing twice. It answers who
   it went to and who it couldn't (`skipped`: blocked, a closed chat, a request still waiting).
 - The bottom row (`sharePostTo` in `sharePost.ts`, `sendMateLinkVia` in `inviteAMate.ts`): Copy link
-  (`ui/src/lib/copyLink.ts`, React Native's own clipboard until build 14, shown only when the build has
-  it), WhatsApp and Messages with the words already written, and Snapchat, Instagram and Share to…
+  (`ui/src/lib/copyLink.ts`: expo-clipboard from build 14, React Native's own clipboard on older
+  builds, shown only when the build has one), WhatsApp and Messages with the words already written, and Snapchat, Instagram and Share to…
   through the phone's share sheet (decision #156).
 - In a chat, `get_messages` items carry `post_id` and `post`: the same feed item `get_feed` returns
   (signed by `toPosts` in `ui/src/api/posts.ts`, like the feed) or `available: false` with `locked`,

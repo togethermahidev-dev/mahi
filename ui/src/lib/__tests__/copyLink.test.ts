@@ -1,11 +1,15 @@
 /**
- * Copy link uses React Native's own clipboard module until build 14 brings expo-clipboard.
- * OTA safety: look for the native module first (null, never a throw), and never offer the button
- * on a build without it.
+ * Copy link uses expo-clipboard on build 14 and later, and React Native's own clipboard module on
+ * older builds (an update reaches both). OTA safety: look for each native module first (null,
+ * never a throw), and never offer the button on a build with neither.
  */
 const turboGet = jest.fn();
 jest.mock('react-native', () => ({
   TurboModuleRegistry: { get: (name: string) => turboGet(name) },
+}));
+const expoGet = jest.fn();
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: (name: string) => expoGet(name),
 }));
 
 function load(): typeof import('../copyLink') {
@@ -18,6 +22,8 @@ function load(): typeof import('../copyLink') {
 
 beforeEach(() => {
   turboGet.mockReset();
+  expoGet.mockReset();
+  expoGet.mockReturnValue(null);
 });
 
 describe('copy link', () => {
@@ -68,5 +74,25 @@ describe('copy link', () => {
     m.canCopyLink();
     m.copyLink('x');
     expect(turboGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('build 14: copies with expo-clipboard and leaves the old module alone', () => {
+    const setStringAsync = jest.fn(async () => true);
+    expoGet.mockReturnValue({ setStringAsync });
+    const setString = jest.fn();
+    turboGet.mockReturnValue({ setString });
+    const m = load();
+    expect(expoGet).not.toHaveBeenCalled();
+    expect(m.canCopyLink()).toBe(true);
+    expect(m.copyLink('https://togethermahi.com/p/abc')).toBe(true);
+    expect(expoGet).toHaveBeenCalledWith('ExpoClipboard');
+    expect(setStringAsync).toHaveBeenCalledWith('https://togethermahi.com/p/abc', {});
+    expect(setString).not.toHaveBeenCalled();
+  });
+
+  it('an expo-clipboard copy that is refused later is not reported as a crash', async () => {
+    expoGet.mockReturnValue({ setStringAsync: jest.fn(async () => Promise.reject(new Error('no'))) });
+    expect(load().copyLink('x')).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
   });
 });
