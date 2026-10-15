@@ -21,6 +21,8 @@ module.exports = {
   // (and any value imports) resolve under ts-jest.
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
+    // A native module the node harness can't load: node's own randomUUID stands in.
+    '^expo-crypto$': '<rootDir>/src/test/expoCryptoStub.ts',
   },
   // Type-only imports (e.g. `import type { Database }`) are erased and we
   // don't want full type-checking to slow the suite or fail on unrelated app

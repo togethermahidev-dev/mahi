@@ -108,13 +108,13 @@ select throws_ok(
   $$insert into public.post_likes (post_id, user_id) values (pg_temp.post('v'), pg_temp.uid('c'))$$,
   '42501', null, 'no liking a post you cannot see');
 select throws_ok(
-  $$insert into public.post_comments (post_id, user_id, content) values (pg_temp.post('v'), pg_temp.uid('c'), 'hi')$$,
+  $$select public.add_comment(pg_temp.post('v'), gen_random_uuid(), 'hi')$$,
   '42501', null, 'no commenting on a post you cannot see');
 select throws_ok($$select public.toggle_like(pg_temp.post('v'), pg_temp.uid('c'))$$,
   '42501', null, 'toggle_like refuses a post you cannot see');
 select pg_temp.as_user('b');
 select lives_ok(
-  $$insert into public.post_comments (post_id, user_id, content) values (pg_temp.post('v'), pg_temp.uid('b'), 'nice')$$,
+  $$select public.add_comment(pg_temp.post('v'), gen_random_uuid(), 'nice')$$,
   'a follower can comment');
 select is((select liked from public.toggle_like(pg_temp.post('v'), pg_temp.uid('b'))), true,
   'a follower can like');
@@ -125,7 +125,7 @@ reset role;
 update public.profiles set is_banned = true where id = pg_temp.uid('b');
 select pg_temp.as_user('b');
 select throws_ok(
-  $$insert into public.post_comments (post_id, user_id, content) values (pg_temp.post('v'), pg_temp.uid('b'), 'x')$$,
+  $$select public.add_comment(pg_temp.post('v'), gen_random_uuid(), 'x')$$,
   '42501', null, 'a banned person still cannot comment');
 reset role;
 update public.profiles set is_banned = false where id = pg_temp.uid('b');

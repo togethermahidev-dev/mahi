@@ -18,6 +18,7 @@ import { useProfilePostsStore } from './profilePostsStore';
 import { useToastStore } from './toastStore';
 import { useAuthStore } from './authStore';
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { randomUUID } from 'expo-crypto';
 
 // Channel registry — outside store state so channel changes don't trigger renders
 const channels = new Map<string, RealtimeChannel>();
@@ -135,7 +136,7 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       reportError(error, {
         flow: 'social',
         action: 'loadComments',
-        extra: { postId, table: 'post_comments' },
+        extra: { postId, rpc: 'add_comment' },
       });
     }
     if (!error && data) {
@@ -164,13 +165,14 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     const prevCount = loadedPost(postId)?.comment_count ?? 0;
     patchCounts(postId, { comment_count: prevCount + 1 });
 
-    const { data, error } = await apiAddComment(postId, userId, content);
+    // One id per comment: a retry of the same send hands back the first comment (add_comment).
+    const { data, error } = await apiAddComment(postId, randomUUID(), content);
 
     if (error || !data) {
-      reportError(error ?? new Error('post_comments insert returned no row'), {
+      reportError(error ?? new Error('add_comment returned no comment'), {
         flow: 'social',
         action: 'addComment',
-        extra: { postId, table: 'post_comments' },
+        extra: { postId, rpc: 'add_comment' },
       });
       // Rollback
       set((s) => ({

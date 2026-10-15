@@ -80,8 +80,7 @@ select ok(pg_temp.sees_file('t'), 'and its photo');
 select is((select count(*)::int from public.post_comments where post_id = pg_temp.post('t')), 1,
   'and its comments');
 select lives_ok($$select public.toggle_like(pg_temp.post('t'), pg_temp.uid('z'))$$, 'and can like it');
-select lives_ok($$insert into public.post_comments (post_id, user_id, content)
-                  values (pg_temp.post('t'), pg_temp.uid('z'), 'on it')$$, 'and comment');
+select lives_ok($$select public.add_comment(pg_temp.post('t'), gen_random_uuid(), 'on it')$$, 'and comment');
 select is((select count(*)::int from public.post_likes where post_id = pg_temp.post('t')), 1,
   'and reads its likes');
 select is((select count(*)::int from public.get_comment_likes(pg_temp.post('t'))), 2,
@@ -116,14 +115,12 @@ select is((select count(*)::int from public.post_comments where post_id = pg_tem
 select pg_temp.as_user('g');
 select ok(pg_temp.sees_a('w'), 'the tagger sees the post that answers their tag, and its photo');
 select lives_ok($$select public.toggle_like(pg_temp.post('w'), pg_temp.uid('g'))$$, 'and can like it');
-select lives_ok($$insert into public.post_comments (post_id, user_id, content)
-                  values (pg_temp.post('w'), pg_temp.uid('g'), 'nice')$$, 'and comment');
+select lives_ok($$select public.add_comment(pg_temp.post('w'), gen_random_uuid(), 'nice')$$, 'and comment');
 select ok(not exists (select 1 from public.posts where id = pg_temp.post('x'))
           and not exists (select 1 from storage.objects where bucket_id = 'posts'
                           and name = pg_temp.uid('a')::text || '/x.jpg'),
   'but not the answerer''s other posts');
-select throws_ok($$insert into public.post_comments (post_id, user_id, content)
-                   values (pg_temp.post('x'), pg_temp.uid('g'), 'hi')$$,
+select throws_ok($$select public.add_comment(pg_temp.post('x'), gen_random_uuid(), 'hi')$$,
   '42501', null, 'nor comment on them');
 select is((select jsonb_agg(i ->> 'id') from jsonb_array_elements(public.get_user_posts(pg_temp.uid('a')) -> 'items') i),
   jsonb_build_array(pg_temp.post('w')::text), 'the closed profile holds only the answer');

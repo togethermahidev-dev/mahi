@@ -70,23 +70,14 @@ export async function getComments(
  */
 export async function addComment(
   postId: string,
-  userId: string,
+  clientId: string,
   content: string
 ): Promise<{ data: CommentWithProfile | null; error: Error | null }> {
-  const { data, error } = await supabase
-    .from('post_comments')
-    .insert({ post_id: postId, user_id: userId, content })
-    .select(
-      `
-      id,
-      post_id,
-      user_id,
-      content,
-      created_at,
-      profiles ( id, username, display_name, avatar_url )
-    `
-    )
-    .single();
+  const { data, error } = await supabase.rpc('add_comment', {
+    p_post_id: postId,
+    p_client_id: clientId,
+    p_content: content,
+  });
 
   if (error) return { data: null, error: new Error(error.message, { cause: error }) };
   return { data: data as unknown as CommentWithProfile, error: null };
