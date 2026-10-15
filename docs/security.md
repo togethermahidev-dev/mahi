@@ -175,6 +175,10 @@ Each is a setting only the owner can change. Tick it here when done.
 - `check-email` says whether an email has an account. Sign-up needs it.
 - Contacts are matched with unsalted SHA-256 hashes. The server doesn't keep them, and only the
   matched accounts come back.
+- Texting a contact an invite keeps that contact's name and number with the invite
+  (`invites.sent_to_name`, `sent_to_phone`, 20261007290000), so Your invites can say who it went to.
+  Only the sender can read them (`get_my_invites`). The app says so on the contacts screen and in the
+  phone's contacts permission text (owner, 2026-10-15: declare it); the privacy policy must say it too.
 - Invite codes are 6 characters. The database refuses code lookups (`get_invite_preview`,
   `claim_invite`) after 20 unknown codes an hour per caller: the account when signed in, else the
   address (Cloudflare's, else the last `x-forwarded-for` entry), counted in `auth_rate_limits`

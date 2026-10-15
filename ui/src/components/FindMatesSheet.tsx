@@ -564,7 +564,7 @@ function FindMates({ onClose, dark }: { onClose: () => void; dark: boolean }) {
     body = explainer(
       'Find friends in your contacts',
       'See who in your contacts is already on Mahi, and invite the rest by text.',
-      'Your contacts stay private. Only scrambled codes of their numbers and emails leave your phone, and Mahi saves nothing.',
+      'Only scrambled codes of your contacts’ numbers and emails are used to find friends. If you text someone an invite, Mahi keeps their name and number with it, so Your invites can show who it went to.',
       {
         label: 'Find friends in your contacts',
         hint: 'Your phone will ask whether Mahi can see your contacts',

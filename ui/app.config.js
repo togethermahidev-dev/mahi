@@ -87,7 +87,7 @@ const config = {
       'expo-contacts',
       {
         contactsPermission:
-          'Mahi uses your contacts to find friends already on Mahi and to invite the ones who aren’t. Nothing is saved or shared.',
+          'Mahi uses your contacts to find friends already on Mahi and to invite the ones who aren’t. If you text someone an invite, Mahi keeps their name and number with that invite.',
       },
     ],
     [
