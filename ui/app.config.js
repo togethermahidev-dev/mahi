@@ -102,6 +102,10 @@ const config = {
       {
         locationWhenInUsePermission:
           'Mahi uses your location to optionally tag where a post was taken.',
+        // Mahi only ever asks while it's in use: no "always" wording for App Review to ask about
+        // (security review, 2026-10-15). false leaves the key out.
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
       },
     ],
     [
