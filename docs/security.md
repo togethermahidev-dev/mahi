@@ -97,7 +97,7 @@ means "trusted": always ask what a stranger with a fresh account could read or w
   endpoint that checks a code (5 tries). Each email gets 15 wrong tries a day per kind of code
   (`outOfTriesToday`); after that both sending and checking codes are refused until the 24 hours
   pass. Every endpoint that sends or checks a code, and `check-email`, has a per-address limit
-  (`withinIpLimit`). The email check refuses `<>,;"'()` and anything over 254 characters.
+  (`withinIpLimit`). The email check refuses `<>,;"()` and anything over 254 characters (an apostrophe is allowed).
 - **One password rule** (`isStrongPassword`) on every endpoint that sets a password, checked
   before the code is tried.
 - **Accounts are created only by `complete-signup`.** It stamps the checked code
