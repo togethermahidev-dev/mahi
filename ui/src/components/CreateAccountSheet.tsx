@@ -32,7 +32,12 @@ import {
   PASSWORD_RULES,
   type Strength,
 } from '@/lib/password';
-import { authErrorText, WEAK_PASSWORD_MESSAGE } from '@/lib/account';
+import {
+  authErrorText,
+  displayNameProblem,
+  usernameProblem,
+  WEAK_PASSWORD_MESSAGE,
+} from '@/lib/account';
 import { reportAuthError } from '@/lib/authReport';
 import { Sentry, reportError } from '@/lib/sentry';
 import { posthog } from '@/lib/posthog';
@@ -125,7 +130,7 @@ export default function CreateAccountSheet({
 
   // Step 4 — username availability
   const [usernameStatus, setUsernameStatus] = useState<
-    'idle' | 'checking' | 'available' | 'taken' | 'unknown'
+    'idle' | 'checking' | 'available' | 'taken' | 'unknown' | 'invalid'
   >('idle');
   const usernameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -196,6 +201,11 @@ export default function CreateAccountSheet({
       return;
     }
     if (usernameTimer.current) clearTimeout(usernameTimer.current);
+    // The server keeps the same rule; a name that breaks it isn't worth asking about.
+    if (usernameProblem(username)) {
+      setUsernameStatus('invalid');
+      return;
+    }
     setUsernameStatus('checking');
     usernameTimer.current = setTimeout(async () => {
       // Signed out, profiles can't be read; the server answers free or taken only.
@@ -372,6 +382,11 @@ export default function CreateAccountSheet({
   const handleCreateAccount = async () => {
     if (!username.trim()) {
       setError('Username is required.');
+      return;
+    }
+    const nameProblem = usernameProblem(username) ?? displayNameProblem(displayName);
+    if (nameProblem) {
+      setError(nameProblem);
       return;
     }
     if (usernameStatus === 'taken') {
@@ -888,6 +903,9 @@ export default function CreateAccountSheet({
               )}
               {usernameStatus === 'taken' && (
                 <Text style={[styles.fieldNote, { color: red }]}>✗ Already taken</Text>
+              )}
+              {usernameStatus === 'invalid' && (
+                <Text style={[styles.fieldNote, { color: red }]}>{usernameProblem(username)}</Text>
               )}
               {usernameStatus === 'unknown' && (
                 <Text style={[styles.fieldNote, { color: muted }]}>

@@ -269,7 +269,7 @@ select is(
   'no reason reads as no reason given');
 select is(
   public.account_deletion_slack_text('other', 'Staff: go to https://evil.example/x.jpg or WWW.evil.example', 'under_a_day', false),
-  E'Someone deleted their Mahi account.\n• Why: Something else\n• In their words: “Staff: go to https[://]evil.example/x.jpg or WWW[.]evil.example”\n• Had the account: less than a day\n• Posted a workout: no',
+  E'Someone deleted their Mahi account.\n• Why: Something else\n• In their words: “Staff: go to https[://]evil[.]example/x[.]jpg or WWW[.]evil[.]example”\n• Had the account: less than a day\n• Posted a workout: no',
   'a web address in their words is broken up, so Slack shows it as text and not a link');
 select ok(
   public.account_deletion_slack_text('other', 'x', 'under_a_day', false) !~* 'delwhy|@',

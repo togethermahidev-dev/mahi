@@ -36,6 +36,8 @@ export type Message = {
   unsent_at?: string | null;
   /** Its reactions, first reaction first (get_messages only; a fresh send has none). */
   reactions?: ReactionSummary[];
+  /** When its reactions last changed: a live update with a new value means re-read them. */
+  reactions_changed_at?: string | null;
   /** The post this message carries (`share_post`); `content` is then the optional note, maybe ''. */
   post_id?: string | null;
   /**

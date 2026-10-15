@@ -96,3 +96,20 @@ export const DELETE_ACCOUNT_CONFIRM = {
   cancel: 'Cancel',
   confirm: 'Delete account',
 } as const;
+
+/** The username rule, the same one the server keeps (20261015130000_small_fixes). */
+export const USERNAME_RULE = 'Use 3 to 30 letters, numbers, dots or underscores.';
+
+/** What's wrong with a username as typed, or null (empty is said separately, as "required"). */
+export function usernameProblem(input: string): string | null {
+  const name = input.trim().toLowerCase();
+  if (!name) return null;
+  return /^[a-z0-9._]{3,30}$/.test(name) ? null : USERNAME_RULE;
+}
+
+/** A display name that says "Mahi" on its own is kept for Mahi itself (the server refuses it). */
+export function displayNameProblem(input: string): string | null {
+  return /(^|[^\p{L}\p{N}])mahi($|[^\p{L}\p{N}])/iu.test(input.trim())
+    ? 'That name is kept for Mahi itself.'
+    : null;
+}

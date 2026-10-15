@@ -5,6 +5,9 @@ import {
   PASSWORD_CHANGED_NOTICE,
   resetFormError,
   WEAK_PASSWORD_MESSAGE,
+  usernameProblem,
+  displayNameProblem,
+  USERNAME_RULE,
 } from '../account';
 
 describe('resetFormError (new password step)', () => {
@@ -140,5 +143,35 @@ describe('PASSWORD_CHANGED_NOTICE', () => {
     expect(PASSWORD_CHANGED_NOTICE).toBe(
       'Your password is changed. Log in with your new password.'
     );
+  });
+});
+
+describe('usernameProblem', () => {
+  it('is null for 3 to 30 letters, numbers, dots or underscores (any case, spaces round it)', () => {
+    expect(usernameProblem('joe')).toBeNull();
+    expect(usernameProblem('  Joe.Smith_1 ')).toBeNull();
+    expect(usernameProblem('a'.repeat(30))).toBeNull();
+  });
+
+  it('says the rule for anything else, the same rule the server keeps', () => {
+    for (const bad of ['jo', 'joe smith', 'joe-smith', 'jo​e', 'a'.repeat(31), 'joé']) {
+      expect(usernameProblem(bad)).toBe(USERNAME_RULE);
+    }
+  });
+
+  it('is null for an empty field: "required" is said on its own', () => {
+    expect(usernameProblem('')).toBeNull();
+  });
+});
+
+describe('displayNameProblem', () => {
+  it('a name that says Mahi on its own is kept for Mahi itself', () => {
+    expect(displayNameProblem('Mahi Team')).toBe('That name is kept for Mahi itself.');
+    expect(displayNameProblem('mahi')).toBe('That name is kept for Mahi itself.');
+  });
+
+  it('a name that only starts with the letters is fine', () => {
+    expect(displayNameProblem('Mahinder')).toBeNull();
+    expect(displayNameProblem('')).toBeNull();
   });
 });

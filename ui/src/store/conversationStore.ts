@@ -40,7 +40,7 @@ export interface Thread {
 
 const EMPTY: Thread = { messages: [], isLoading: true, isLoadingOlder: false, hasMore: false };
 
-/** One row of message_reactions as realtime sends it (a delete carries only its key). */
+/** Which message's reactions changed (from that message's live update). */
 type ReactionRow = { message_id: string };
 
 /** Server rows win over the optimistic row that carries the same client_id. */
@@ -207,8 +207,12 @@ export const useConversationStore = create<ConversationState>((set, get) => {
               filter: `conversation_id=eq.${conversationId}`,
             },
             (payload) => {
-              // An edit replaces the words; an unsend takes the message away.
+              // An edit replaces the words; an unsend takes the message away; a reaction from
+              // either phone marks the message, so its reactions are read again.
               const changed = payload.new as Message;
+              const before = get().threads[conversationId]?.messages.find(
+                (m) => m.id === changed.id
+              );
               set((s) => {
                 const prev = s.threads[conversationId] ?? EMPTY;
                 const messages = changed.unsent_at
@@ -216,34 +220,14 @@ export const useConversationStore = create<ConversationState>((set, get) => {
                   : prev.messages.map((m) => (m.id === changed.id ? { ...m, ...changed } : m));
                 return { threads: { ...s.threads, [conversationId]: { ...prev, messages } } };
               });
+              if (
+                !changed.unsent_at &&
+                changed.reactions_changed_at &&
+                changed.reactions_changed_at !== before?.reactions_changed_at
+              ) {
+                void onReactionChange(conversationId, { new: { message_id: changed.id } });
+              }
             }
-          )
-          // Reactions, as they change on either phone. A delete carries only its key (no
-          // conversation), so it is heard for every chat and matched to this one's messages.
-          .on(
-            'postgres_changes',
-            {
-              event: 'INSERT',
-              schema: 'public',
-              table: 'message_reactions',
-              filter: `conversation_id=eq.${conversationId}`,
-            },
-            (payload) => void onReactionChange(conversationId, payload)
-          )
-          .on(
-            'postgres_changes',
-            {
-              event: 'UPDATE',
-              schema: 'public',
-              table: 'message_reactions',
-              filter: `conversation_id=eq.${conversationId}`,
-            },
-            (payload) => void onReactionChange(conversationId, payload)
-          )
-          .on(
-            'postgres_changes',
-            { event: 'DELETE', schema: 'public', table: 'message_reactions' },
-            (payload) => void onReactionChange(conversationId, payload)
           )
           .subscribe((status) => {
             if (status !== 'SUBSCRIBED') return;

@@ -155,8 +155,8 @@ delete from public.messages where id = (select id from held);
 select is((select count(*)::int from public.message_reactions r where r.message_id = (select id from held)), 0,
   'its reactions are gone with it');
 select is((select count(*)::int from pg_publication_tables
-           where pubname = 'supabase_realtime' and tablename = 'message_reactions'), 1,
-  'message_reactions is in the realtime publication');
+           where pubname = 'supabase_realtime' and tablename = 'message_reactions'), 0,
+  'message_reactions is not live on its own: its message carries the change (20261015130000)');
 
 select * from finish();
 rollback;

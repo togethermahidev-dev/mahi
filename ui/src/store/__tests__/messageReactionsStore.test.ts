@@ -1,7 +1,7 @@
 /**
  * conversationStore — reactions. A pick shows at once, then the server's own summary replaces
  * the guess (or the guess is rolled back if the server refused). A reaction changing live, from
- * either phone, re-reads that one message's reactions. `message_reacted` is sent once, after the
+ * either phone, marks its message, and the message's live update re-reads that one message's reactions. `message_reacted` is sent once, after the
  * server confirms.
  *
  * `@/api`, `@/lib/supabase`, `expo-crypto` and `react-native` are mocked: pure logic, no natives.
@@ -132,40 +132,43 @@ describe('react', () => {
 });
 
 describe('live changes', () => {
-  it('listens to this chat’s reactions', () => {
-    expect([...handlers.keys()]).toEqual(
-      expect.arrayContaining([
-        'message_reactions:INSERT',
-        'message_reactions:UPDATE',
-        'message_reactions:DELETE',
-      ])
-    );
+  // Reactions aren't live on their own table (a removal reached everyone, 20261015130000): the
+  // message itself carries reactions_changed_at, and its update reaches only the two people.
+  it('listens to no reactions table', () => {
+    expect([...handlers.keys()].some((k) => k.startsWith('message_reactions:'))).toBe(false);
+    expect([...handlers.keys()]).toContain('messages:UPDATE');
   });
 
-  it('a reaction added live re-reads that message’s reactions', async () => {
+  it('a message whose reactions changed re-reads them', async () => {
     (getMessageReactions as jest.Mock).mockResolvedValue({ data: [r('👍', 2)], error: null });
-    handlers.get('message_reactions:INSERT')!({
-      new: { message_id: 'm1', user_id: 'them', emoji: '👍', conversation_id: CONVO },
+    handlers.get('messages:UPDATE')!({
+      new: { ...row('m1'), reactions_changed_at: '2026-10-15T10:00:00Z' },
     });
     await flush();
     expect(getMessageReactions).toHaveBeenCalledWith('m1');
     expect(reactionsOf('m1')).toEqual([r('👍', 2)]);
   });
 
-  it('a reaction taken off live (only its key arrives) re-reads too; an unknown message is ignored', async () => {
+  it('a reaction taken off reads the same way: the message says so, it re-reads to none', async () => {
     (getMessageReactions as jest.Mock).mockResolvedValue({ data: [], error: null });
-    handlers.get('message_reactions:DELETE')!({ old: { message_id: 'm1', user_id: 'them' } });
-    handlers.get('message_reactions:DELETE')!({ old: { message_id: 'elsewhere', user_id: 'x' } });
+    handlers.get('messages:UPDATE')!({
+      new: { ...row('m1'), reactions_changed_at: '2026-10-15T10:00:01Z' },
+    });
     await flush();
-    expect(getMessageReactions).toHaveBeenCalledTimes(1);
-    expect(getMessageReactions).toHaveBeenCalledWith('m1');
     expect(reactionsOf('m1')).toEqual([]);
+  });
+
+  it('an edit with no reaction change keeps what was shown, and re-reads nothing', async () => {
+    handlers.get('messages:UPDATE')!({ new: { ...row('m1'), content: 'edited' } });
+    await flush();
+    expect(getMessageReactions).not.toHaveBeenCalled();
+    expect(reactionsOf('m1')).toEqual([r('👍', 1)]);
   });
 
   it('a failed re-read keeps what was shown and is reported', async () => {
     (getMessageReactions as jest.Mock).mockResolvedValue({ data: null, error: new Error('down') });
-    handlers.get('message_reactions:UPDATE')!({
-      new: { message_id: 'm1', user_id: 'them', emoji: '❤️', conversation_id: CONVO },
+    handlers.get('messages:UPDATE')!({
+      new: { ...row('m1'), reactions_changed_at: '2026-10-15T10:00:00Z' },
     });
     await flush();
     expect(reactionsOf('m1')).toEqual([r('👍', 1)]);
