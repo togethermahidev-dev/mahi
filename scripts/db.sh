@@ -5,12 +5,96 @@
 #   scripts/db.sh test [file ...]   run pgTAP tests (default: supabase/tests/*.sql); each rolls back
 #   scripts/db.sh local [tests...]  replay all migrations on a local Postgres 17 and run tests
 #   scripts/db.sh try <files...>    run migrations + tests in one transaction, then roll it all back
+#   scripts/db.sh check <files...>  what try checks first, without connecting
 #   scripts/db.sh push [--dry-run]  push new migrations with the Supabase CLI
 #
 # The password is read from ~/.pgpass (chmod 600), never from this repo. The line looks like:
 #   aws-1-eu-west-2.pooler.supabase.com:5432:postgres:postgres.pzepodsppqtvptzmwxzs:<password>
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# try runs every file inside ONE transaction on production. A top-level end/abort/commit/rollback
+# (other than the plain begin;/commit;/rollback; lines try removes), a prepare transaction, or a
+# psql backslash command (\c, \!, \i…) would end or escape it, so such a file is refused before
+# connecting. Only text outside quotes counts: the end; lines inside a $$ … $$ (or $tag$ … $tag$)
+# function body are fine. A file whose quote or comment is never closed is refused too.
+check_top_level() {
+  local f bad=0
+  for f in "$@"; do
+    [ -r "$f" ] || { echo "Cannot read $f" >&2; bad=1; continue; }
+    awk -v file="$f" '
+      function refuse(n, why) { printf "Refused: %s line %d: %s\n", file, n, why > "/dev/stderr"; bad = 1 }
+      function ident(ch) { return ch ~ /[A-Za-z0-9_$]/ }
+      function stmt_end(   s) {
+        s = stmt
+        gsub(/[[:space:]]+/, " ", s); sub(/^ /, "", s); sub(/ $/, "", s)
+        if (s ~ /^(end|abort|commit)([^a-z0-9_$]|$)/ ||
+            (s ~ /^rollback([^a-z0-9_$]|$)/ && s !~ /^rollback( work| transaction)? to /) ||
+            s ~ /^prepare transaction([^a-z0-9_$]|$)/)
+          refuse(stmt_line, "\"" s "\" would end the try transaction on production")
+        stmt = ""; stmt_line = 0
+      }
+      function add(ch) {
+        if (stmt_line == 0 && ch !~ /[[:space:]]/) stmt_line = FNR
+        stmt = stmt tolower(ch)
+      }
+      BEGIN { st = "N"; stmt = ""; stmt_line = 0; bad = 0 }
+      # The plain lines try removes (same pattern as its grep) never reach the database.
+      tolower($0) ~ /^[[:space:]]*(begin|rollback|commit)[[:space:]]*;[[:space:]]*$/ { next }
+      {
+        line = $0; n = length(line)
+        for (i = 1; i <= n; i++) {
+          c = substr(line, i, 1)
+          if (st == "D") {
+            if (substr(line, i, length(tag)) == tag) { i += length(tag) - 1; st = "N" }
+            continue
+          }
+          if (st == "S" || st == "E") {
+            if (st == "E" && c == "\\") { i++; continue }
+            if (c == "\047") { if (substr(line, i + 1, 1) == "\047") i++; else st = "N" }
+            continue
+          }
+          if (st == "I") {
+            if (c == "\"") { if (substr(line, i + 1, 1) == "\"") i++; else st = "N" }
+            continue
+          }
+          if (st == "C") {
+            if (c == "\\") refuse(FNR, "a backslash outside a quoted string")
+            if (substr(line, i, 2) == "/*") { depth++; i++ }
+            else if (substr(line, i, 2) == "*/") { depth--; i++; if (depth == 0) st = "N" }
+            continue
+          }
+          # Outside any quote or comment.
+          if (c == "\\") { refuse(FNR, "a psql backslash command"); continue }
+          if (substr(line, i, 2) == "--") {
+            if (index(substr(line, i), "\\")) refuse(FNR, "a backslash outside a quoted string")
+            break
+          }
+          if (substr(line, i, 2) == "/*") { st = "C"; depth = 1; i++; continue }
+          prev = i > 1 ? substr(line, i - 1, 1) : ""
+          if (c == "\047") {
+            st = (prev ~ /[eE]/ && !(i > 2 && ident(substr(line, i - 2, 1)))) ? "E" : "S"
+            add(" "); continue
+          }
+          if (c == "\"") { st = "I"; add(" "); continue }
+          if (c == "$" && !ident(prev) && match(substr(line, i), /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/)) {
+            tag = substr(line, i, RLENGTH); i += RLENGTH - 1; st = "D"; add(" "); continue
+          }
+          if (c == ";") { stmt_end(); continue }
+          add(c)
+        }
+        if (st == "N") add(" ")
+      }
+      END {
+        if (st != "N") refuse(FNR, "a quote or comment is not closed by the end of the file")
+        else stmt_end()
+        exit bad
+      }
+    ' "$f" || bad=1
+  done
+  [ $bad -eq 0 ] || echo "Nothing was run. Remove those lines (or move them inside the function body they belong to)." >&2
+  return $bad
+}
 
 HOST=aws-1-eu-west-2.pooler.supabase.com
 PORT=5432
@@ -20,6 +104,8 @@ CONN="host=$HOST port=$PORT dbname=$DB user=$DB_USER sslmode=require"
 
 case "${1:-}" in
   backup)
+    # The dumps hold every account (the auth schema): readable by the owner only.
+    umask 077
     ts=$(date -u +%Y%m%d%H%M%S)
     mkdir -p supabase/backups
     pg_dump "$CONN" --schema-only --no-owner --no-privileges --schema=public \
@@ -85,6 +171,7 @@ case "${1:-}" in
     # transaction and rolling back to the savepoint clears it for the next file.
     shift
     [ $# -gt 0 ] || { echo "usage: scripts/db.sh try <migration.sql ...> <test.sql ...>" >&2; exit 1; }
+    check_top_level "$@" || exit 1
     out=$(
       {
         echo 'begin;'
@@ -105,6 +192,11 @@ case "${1:-}" in
     echo "$out" | grep -qE '^not ok|Looks like you failed|ERROR' && exit 1
     exit 0
     ;;
+  check)
+    shift
+    [ $# -gt 0 ] || { echo "usage: scripts/db.sh check <file.sql ...>" >&2; exit 1; }
+    check_top_level "$@"
+    ;;
   push)
     shift
     pw=$(awk -F: -v h="$HOST" -v p="$PORT" -v u="$DB_USER" \
@@ -114,7 +206,7 @@ case "${1:-}" in
     supabase db push --db-url "postgresql://$DB_USER:$enc@$HOST:$PORT/$DB" "$@"
     ;;
   *)
-    sed -n 2,11p "$0"
+    sed -n 2,12p "$0"
     exit 1
     ;;
 esac
