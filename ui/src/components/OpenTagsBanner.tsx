@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useSecondTick } from '@/hooks/useSecondTick';
 import { CountdownRing, FadeInItem } from '@/components/Motion';
+import Avatar from '@/components/Avatar';
 import Reanimated, {
   Easing,
   FadeIn,
@@ -344,15 +345,14 @@ function UrgentLine({
             size={MOTION.urgentRingSize}
           />
         </Reanimated.View>
-        {avatarUrl ? (
-          <Image source={{ uri: avatarUrl, cache: 'force-cache' }} style={styles.urgentAvatar} />
-        ) : (
-          <View style={[styles.urgentAvatar, styles.urgentInitialBg]}>
-            <Text style={[styles.urgentInitial, { color: textColor }]}>
-              {(username[0] ?? '?').toUpperCase()}
-            </Text>
-          </View>
-        )}
+        <Avatar
+          uri={avatarUrl}
+          name={username}
+          size={MOTION.urgentAvatarSize}
+          color={textColor}
+          backgroundColor={withAlpha(COLORS.white, ALPHA.a15)}
+          textStyle={TYPOGRAPHY.microStrong}
+        />
       </View>
       <View style={styles.urgentWords}>
         <Text style={[styles.text, styles.urgentText, { color: textColor }]} numberOfLines={2}>
@@ -400,19 +400,6 @@ const styles = StyleSheet.create({
     height: MOTION.urgentRingSize,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  urgentAvatar: {
-    width: MOTION.urgentAvatarSize,
-    height: MOTION.urgentAvatarSize,
-    borderRadius: RADIUS.pill,
-  },
-  urgentInitialBg: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: withAlpha(COLORS.white, ALPHA.a15),
-  },
-  urgentInitial: {
-    ...TYPOGRAPHY.microStrong,
   },
   urgentWords: {
     flexShrink: 1,

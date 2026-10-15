@@ -5,7 +5,6 @@ import {
   Text,
   TextInput,
   FlatList,
-  Image,
   Pressable,
   StyleSheet,
   Platform,
@@ -21,6 +20,7 @@ import { SearchIcon } from '@/components/ScreenIcons';
 import { searchProfiles, type ProfileSearchResult } from '@/api';
 import { useInviteAMate } from '@/components/ShareSheet';
 import PointsBadge from '@/components/PointsBadge';
+import Avatar from '@/components/Avatar';
 import { useAuthStore, useBlockStore } from '@/store';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import { Sentry, reportError } from '@/lib/sentry';
@@ -61,7 +61,6 @@ function UserRow({
   const surface = dark ? COLORS.surfaceDark2 : COLORS.white;
 
   const displayName = item.display_name ?? item.first_name ?? item.username ?? '—';
-  const initials = displayName[0]?.toUpperCase() ?? '?';
 
   return (
     <Pressable
@@ -74,13 +73,13 @@ function UserRow({
       accessibilityRole="button"
       accessibilityLabel={item.username ? `${displayName}, @${item.username}` : displayName}
     >
-      {item.avatar_url ? (
-        <Image source={{ uri: item.avatar_url, cache: 'force-cache' }} style={styles.avatar} />
-      ) : (
-        <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: avatarBg }]}>
-          <Text style={[styles.avatarInitial, { color: text }]}>{initials}</Text>
-        </View>
-      )}
+      <Avatar
+        uri={item.avatar_url}
+        name={displayName}
+        size={SIZE.z44}
+        color={text}
+        backgroundColor={avatarBg}
+      />
       <View style={styles.rowText}>
         <Text style={[styles.name, { color: text }]}>{displayName}</Text>
         {item.username ? (
@@ -512,18 +511,6 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.s12,
     gap: SPACE.s12,
     marginBottom: SPACE.s8,
-  },
-  avatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h4,
   },
   rowText: {
     flex: 1,

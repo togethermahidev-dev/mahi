@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FlashList } from '@shopify/flash-list';
@@ -7,6 +7,7 @@ import { useAuthStore } from '@/store';
 import { useCommentLikers } from '@/hooks/useCommentLikers';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import { GLYPH, TYPOGRAPHY } from '@/constants/typography';
+import Avatar from '@/components/Avatar';
 import {
   COLORS,
   ALPHA,
@@ -136,20 +137,13 @@ function Likers({
                   accessibilityLabel={isMe ? `${name}, you` : `${name}, @${item.username}`}
                   accessibilityHint={isMe ? undefined : 'Opens their profile'}
                 >
-                  {item.avatar_url ? (
-                    <Image
-                      source={{ uri: item.avatar_url, cache: 'force-cache' }}
-                      style={styles.avatar}
-                    />
-                  ) : (
-                    <View
-                      style={[styles.avatar, styles.avatarFallback, { backgroundColor: avatarBg }]}
-                    >
-                      <Text style={[styles.initial, { color: text }]}>
-                        {(item.username ?? '?')[0].toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
+                  <Avatar
+                    uri={item.avatar_url}
+                    name={item.username}
+                    size={SIZE.z44}
+                    color={text}
+                    backgroundColor={avatarBg}
+                  />
                   <View style={styles.rowText}>
                     <Text style={[styles.name, { color: text }]}>{name}</Text>
                     <Text style={[styles.handle, { color: muted }]}>@{item.username}</Text>
@@ -233,18 +227,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: SPACE.s10,
     gap: SPACE.s12,
-  },
-  avatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initial: {
-    ...TYPOGRAPHY.h4,
   },
   rowText: {
     flex: 1,

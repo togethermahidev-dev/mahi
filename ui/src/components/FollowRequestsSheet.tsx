@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFollowRequests } from '@/hooks/useFollowRequests';
 import { useToastStore } from '@/store/toastStore';
 import { reportError } from '@/lib/sentry';
 import ListState from '@/components/ListState';
+import Avatar from '@/components/Avatar';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import type { FollowRequest } from '@/api';
 import {
@@ -127,24 +128,13 @@ export default function FollowRequestsSheet({
                     accessibilityLabel={`${name}, @${item.username}`}
                     accessibilityHint="Opens their profile"
                   >
-                    {item.avatar_url ? (
-                      <Image
-                        source={{ uri: item.avatar_url, cache: 'force-cache' }}
-                        style={styles.avatar}
-                      />
-                    ) : (
-                      <View
-                        style={[
-                          styles.avatar,
-                          styles.avatarFallback,
-                          { backgroundColor: iconSurface },
-                        ]}
-                      >
-                        <Text style={[styles.initial, { color: text }]}>
-                          {(name[0] ?? '?').toUpperCase()}
-                        </Text>
-                      </View>
-                    )}
+                    <Avatar
+                      uri={item.avatar_url}
+                      name={name}
+                      size={SIZE.z44}
+                      color={text}
+                      backgroundColor={iconSurface}
+                    />
                     <View style={styles.rowText}>
                       <Text style={[styles.name, { color: text }]} numberOfLines={1}>
                         {name}
@@ -251,18 +241,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.s12,
-  },
-  avatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initial: {
-    ...TYPOGRAPHY.h4,
   },
   rowText: {
     flex: 1,

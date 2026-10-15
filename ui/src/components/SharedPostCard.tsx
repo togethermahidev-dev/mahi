@@ -5,6 +5,7 @@ import { themeColors } from '@/hooks/useAppTheme';
 import { sharedPostUnavailableText } from '@/lib/sharedPost';
 import { gridTile } from '@/lib/videoPosts';
 import { VideoIcon } from '@/components/ScreenIcons';
+import Avatar from '@/components/Avatar';
 import { TYPOGRAPHY } from '@/constants/typography';
 import {
   ALPHA,
@@ -72,18 +73,14 @@ export default function SharedPostCard({
       }}
     >
       <View style={styles.poster}>
-        {post.profiles.avatar_url ? (
-          <Image
-            source={{ uri: post.profiles.avatar_url, cache: 'force-cache' }}
-            style={styles.avatar}
-          />
-        ) : (
-          <View style={[styles.avatar, styles.centred, { backgroundColor: border }]}>
-            <Text style={[styles.avatarInitial, { color: text }]}>
-              {post.profiles.username[0]?.toUpperCase() ?? '?'}
-            </Text>
-          </View>
-        )}
+        <Avatar
+          uri={post.profiles.avatar_url}
+          name={post.profiles.username}
+          size={SIZE.z24}
+          color={text}
+          backgroundColor={border}
+          textStyle={TYPOGRAPHY.microStrong}
+        />
         <Text style={[styles.name, { color: text }]} numberOfLines={1}>
           {name}
         </Text>
@@ -126,14 +123,6 @@ const styles = StyleSheet.create({
     gap: SPACE.s8,
     paddingHorizontal: SPACE.s10,
     paddingVertical: SPACE.s8,
-  },
-  avatar: {
-    width: SIZE.z24,
-    height: SIZE.z24,
-    borderRadius: RADIUS.pill,
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.microStrong,
   },
   name: {
     ...TYPOGRAPHY.labelStrong,

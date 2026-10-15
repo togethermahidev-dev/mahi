@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   AppState,
-  Image,
   Linking,
   Modal,
   Platform,
@@ -52,6 +51,7 @@ import ListState from '@/components/ListState';
 import { ProfileIcon } from '@/components/ScreenIcons';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
+import Avatar from '@/components/Avatar';
 import {
   ALPHA,
   BORDER_WIDTH,
@@ -344,20 +344,16 @@ function FindMates({ onClose, dark }: { onClose: () => void; dark: boolean }) {
   );
   const view = findMatesView(access, phase);
 
-  const avatar = (account: MatchedAccount | null, label: string) =>
-    account?.avatar_url ? (
-      <Image source={{ uri: account.avatar_url, cache: 'force-cache' }} style={styles.avatar} />
-    ) : (
-      <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: avatarBg }]}>
-        {account ? (
-          <Text style={[styles.avatarInitial, { color: text }]}>
-            {label[0]?.toUpperCase() ?? '?'}
-          </Text>
-        ) : (
-          <ProfileIcon size={ICON_SIZE.i20} color={muted} />
-        )}
-      </View>
-    );
+  const avatar = (account: MatchedAccount | null, label: string) => (
+    <Avatar
+      uri={account?.avatar_url}
+      name={label}
+      size={SIZE.z44}
+      color={text}
+      backgroundColor={avatarBg}
+      fallback={account ? undefined : <ProfileIcon size={ICON_SIZE.i20} color={muted} />}
+    />
+  );
 
   const renderRow = ({ item }: { item: FindMatesRow }) => {
     if (item.kind === 'header') {
@@ -783,18 +779,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.s12,
-  },
-  avatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h4,
   },
   rowText: {
     flex: 1,

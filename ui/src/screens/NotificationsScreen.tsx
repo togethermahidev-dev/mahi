@@ -3,7 +3,6 @@ import {
   Alert,
   View,
   Text,
-  Image,
   Modal,
   StyleSheet,
   Pressable,
@@ -27,6 +26,7 @@ import {
 import { useToastStore } from '@/store/toastStore';
 import { getTagInviteRows, respondTagInvite, type NotificationWithActor } from '@/api';
 import ListState from '@/components/ListState';
+import Avatar from '@/components/Avatar';
 import CountBadge from '@/components/CountBadge';
 import FollowRequestsSheet from '@/components/FollowRequestsSheet';
 import { useFollowRequests } from '@/hooks/useFollowRequests';
@@ -276,7 +276,6 @@ export default function NotificationsScreen({
 
   const renderRow = (item: NotificationWithActor) => {
     const name = item.actor.display_name ?? item.actor.username;
-    const initials = (name[0] ?? '?').toUpperCase();
     const username = item.actor.username;
     // A mate who joined from your invite and whose follow waits as a request (the row says so);
     // a join from a tag link carries the tag's challenge_id.
@@ -324,16 +323,13 @@ export default function NotificationsScreen({
             right: OFFSET.o4,
           }}
         >
-          {item.actor.avatar_url ? (
-            <Image
-              source={{ uri: item.actor.avatar_url, cache: 'force-cache' }}
-              style={styles.avatar}
-            />
-          ) : (
-            <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: avatarBg }]}>
-              <Text style={[styles.avatarInitials, { color: text }]}>{initials}</Text>
-            </View>
-          )}
+          <Avatar
+            uri={item.actor.avatar_url}
+            name={name}
+            size={SIZE.z36}
+            color={text}
+            backgroundColor={avatarBg}
+          />
         </Pressable>
 
         {/* The row's text and its Accept / Not now are siblings, so a screen reader reaches each. */}
@@ -658,18 +654,6 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.w1,
     borderRadius: RADIUS.r20,
     marginBottom: SPACE.s8,
-  },
-  avatar: {
-    width: SIZE.z36,
-    height: SIZE.z36,
-    borderRadius: RADIUS.r18,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitials: {
-    ...TYPOGRAPHY.h4,
   },
   rowText: {
     flex: 1,

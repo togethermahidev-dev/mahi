@@ -16,6 +16,7 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { useAuthStore, useFeedStore, useSocialStore } from '@/store';
 import { HeartIcon, CommentIcon } from '@/components/ScreenIcons';
 import { PressScale } from '@/components/Motion';
+import Avatar from '@/components/Avatar';
 import PreviewMenu, { PostPreviewImage } from '@/components/PreviewMenu';
 import { useContextMenuPreview } from '@/hooks/useContextMenuPreview';
 import {
@@ -35,7 +36,6 @@ import { TYPOGRAPHY } from '@/constants/typography';
 import {
   ALPHA,
   BLUR_INTENSITY,
-  BORDER_WIDTH,
   ICON_SIZE,
   OFFSET,
   RADIUS,
@@ -169,7 +169,6 @@ export default function FeedRow({
   if (item.locked) return <LockedRow seed={item.id} onPress={onLockedPress} />;
 
   const name = item.profiles.display_name ?? item.profiles.username;
-  const initials = (item.profiles.username ?? '?')[0].toUpperCase();
   const line = item.caption?.trim() || relativeTime(item.created_at);
   // The rear shot first (it opens), the selfie beside it.
   const second = tile.uri === item.image_url ? item.pov_image_url : item.image_url;
@@ -191,16 +190,13 @@ export default function FeedRow({
         accessibilityLabel={`Open ${name}'s profile`}
         hitSlop={OFFSET.o8}
       >
-        {item.profiles.avatar_url ? (
-          <Image
-            source={{ uri: item.profiles.avatar_url, cache: 'force-cache' }}
-            style={styles.avatar}
-          />
-        ) : (
-          <View style={[styles.avatar, styles.avatarFallback, { borderColor: colors.text }]}>
-            <Text style={[styles.avatarInitial, { color: colors.text }]}>{initials}</Text>
-          </View>
-        )}
+        <Avatar
+          uri={item.profiles.avatar_url}
+          name={item.profiles.username}
+          size={SIZE.z44}
+          color={colors.text}
+          borderColor={colors.text}
+        />
       </Pressable>
 
       <View style={styles.words}>
@@ -296,14 +292,6 @@ const styles = StyleSheet.create({
     width: SIZE.z44,
     height: SIZE.z44,
     borderRadius: RADIUS.r22,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: BORDER_WIDTH.w1,
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h4,
   },
   words: {
     flex: 1,

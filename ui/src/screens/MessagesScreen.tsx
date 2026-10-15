@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  Image,
   Modal,
   useWindowDimensions,
   RefreshControl,
@@ -24,6 +23,7 @@ import ConversationScreen from '@/screens/ConversationScreen';
 import MessageRequestsScreen from '@/screens/MessageRequestsScreen';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import GlobalSearchOverlay from '@/components/GlobalSearchOverlay';
+import Avatar from '@/components/Avatar';
 import { SearchIcon } from '@/components/ScreenIcons';
 import PreviewMenu from '@/components/PreviewMenu';
 import ChatPreview from '@/components/ChatPreview';
@@ -76,7 +76,6 @@ function ConvoRow({
   currentUserId: string | undefined;
 }) {
   const name = item.other_profile.display_name ?? item.other_profile.username;
-  const initials = (item.other_profile.username ?? '?')[0].toUpperCase();
   // A request you sent says where it is, like the chat itself does.
   const waiting = item.status === 'requested' && item.is_requester;
   const preview = waiting
@@ -109,18 +108,13 @@ function ConvoRow({
         accessibilityLabel={`${name}'s profile`}
         hitSlop={{ top: OFFSET.o14, bottom: OFFSET.o14, left: OFFSET.o8, right: OFFSET.o8 }}
       >
-        {item.other_profile.avatar_url ? (
-          <Image
-            source={{ uri: item.other_profile.avatar_url, cache: 'force-cache' }}
-            style={styles.convoAvatar}
-          />
-        ) : (
-          <View
-            style={[styles.convoAvatar, styles.convoAvatarFallback, { backgroundColor: muted }]}
-          >
-            <Text style={[styles.convoInitial, { color: text }]}>{initials}</Text>
-          </View>
-        )}
+        <Avatar
+          uri={item.other_profile.avatar_url}
+          name={item.other_profile.username}
+          size={SIZE.z44}
+          color={text}
+          backgroundColor={muted}
+        />
       </Pressable>
 
       <Pressable
@@ -472,18 +466,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.s12,
-  },
-  convoAvatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  convoAvatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  convoInitial: {
-    ...TYPOGRAPHY.h4,
   },
   convoInfo: {
     flex: 1,

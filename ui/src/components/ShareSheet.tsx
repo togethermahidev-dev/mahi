@@ -3,7 +3,6 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   AppState,
-  Image,
   Keyboard,
   Modal,
   Platform,
@@ -56,6 +55,7 @@ import KeyboardInset from '@/components/KeyboardInset';
 import ShortSheet, { type CloseShortSheet } from '@/components/ShortSheet';
 import ListState from '@/components/ListState';
 import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
+import Avatar from '@/components/Avatar';
 import {
   ALPHA,
   BORDER_WIDTH,
@@ -379,15 +379,14 @@ function PostShare({
         accessibilityHint={picked ? 'Takes them off this send' : 'Adds them to this send'}
       >
         <View style={styles.avatarWrap}>
-          {item.avatar_url ? (
-            <Image source={{ uri: item.avatar_url, cache: 'force-cache' }} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: avatarBg }]}>
-              <Text style={[styles.avatarInitial, { color: text }]}>
-                {name[0]?.toUpperCase() ?? '?'}
-              </Text>
-            </View>
-          )}
+          <Avatar
+            uri={item.avatar_url}
+            name={name}
+            size={SHARE_SHEET.avatar}
+            color={text}
+            backgroundColor={avatarBg}
+            textStyle={TYPOGRAPHY.h1}
+          />
           {picked ? (
             <>
               <View style={[styles.avatarRing, { borderColor: COLORS.accent }]} />
@@ -728,18 +727,6 @@ const styles = StyleSheet.create({
   avatarWrap: {
     width: SHARE_SHEET.avatar,
     height: SHARE_SHEET.avatar,
-  },
-  avatar: {
-    width: SHARE_SHEET.avatar,
-    height: SHARE_SHEET.avatar,
-    borderRadius: RADIUS.pill,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h1,
   },
   // A picked friend: an accent ring round the photo and a tick at its corner (as MateCircles).
   avatarRing: {

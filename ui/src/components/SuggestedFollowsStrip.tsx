@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Image, StyleSheet, Pressable, LayoutAnimation } from 'react-native';
+import { View, Text, StyleSheet, Pressable, LayoutAnimation } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { useSuggestedFollows } from '@/hooks/useSuggestedFollows';
@@ -7,6 +7,7 @@ import { useToastStore } from '@/store/toastStore';
 import { followErrorText } from '@/lib/followBack';
 import type { SuggestedUser } from '@/api';
 import { GLYPH, TYPOGRAPHY } from '@/constants/typography';
+import Avatar from '@/components/Avatar';
 import { COLORS, ALPHA, RADIUS, SIZE, SPACE, withAlpha } from '@/constants/tokens';
 
 const ACCENT = COLORS.accent;
@@ -92,7 +93,6 @@ export default function SuggestedFollowsStrip({
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => {
             const displayName = item.display_name ?? item.username ?? '—';
-            const initials = displayName[0]?.toUpperCase() ?? '?';
 
             return (
               <Pressable
@@ -105,18 +105,14 @@ export default function SuggestedFollowsStrip({
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${displayName}'s profile`}
               >
-                {item.avatar_url ? (
-                  <Image
-                    source={{ uri: item.avatar_url, cache: 'force-cache' }}
-                    style={styles.avatar}
-                  />
-                ) : (
-                  <View
-                    style={[styles.avatar, styles.avatarFallback, { backgroundColor: avatarBg }]}
-                  >
-                    <Text style={[styles.avatarInitial, { color: colors.text }]}>{initials}</Text>
-                  </View>
-                )}
+                <Avatar
+                  uri={item.avatar_url}
+                  name={displayName}
+                  size={SIZE.z56}
+                  color={colors.text}
+                  backgroundColor={avatarBg}
+                  textStyle={TYPOGRAPHY.h2}
+                />
 
                 <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
                   {displayName}
@@ -206,21 +202,10 @@ const styles = StyleSheet.create({
     marginRight: SPACE.s12,
     alignItems: 'center',
   },
-  avatar: {
-    width: SIZE.z56,
-    height: SIZE.z56,
-    borderRadius: RADIUS.r28,
-    marginBottom: SPACE.s10,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h2,
-  },
   name: {
     ...TYPOGRAPHY.bodyStrong,
+    // The room under the picture above it.
+    marginTop: SPACE.s10,
     textAlign: 'center',
     maxWidth: '100%',
   },

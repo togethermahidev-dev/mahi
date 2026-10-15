@@ -2,7 +2,6 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   Pressable,
   TextInput,
@@ -17,6 +16,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { haptic } from '@/lib/haptics';
 import { useFeedStore, useProfilePostsStore, useSocialStore, useUserStore } from '@/store';
 import KeyboardInset from '@/components/KeyboardInset';
+import Avatar from '@/components/Avatar';
 import { EmojiKeyboardButton, EmojiPanel, useEmojiKeyboard } from '@/components/EmojiKeyboard';
 import { FREE_TEXT_PREDICTION } from '@/lib/emojiKeyboard';
 import CommentLikersSheet from '@/components/CommentLikersSheet';
@@ -62,7 +62,6 @@ function CommentRow({
   const text = dark ? COLORS.offWhite : COLORS.offBlack;
   const { muted } = themeColors(dark);
   const name = comment.profiles.display_name ?? comment.profiles.username;
-  const initials = (comment.profiles.username ?? '?')[0].toUpperCase();
   const like = useSocialStore((s) => s.commentLikes[comment.id]);
   const liked = like?.liked ?? false;
   const count = like?.count ?? 0;
@@ -78,16 +77,14 @@ function CommentRow({
         accessibilityLabel={`${name}: ${comment.content}`}
         accessibilityHint={`Opens ${name}'s profile`}
       >
-        {comment.profiles.avatar_url ? (
-          <Image
-            source={{ uri: comment.profiles.avatar_url, cache: 'force-cache' }}
-            style={styles.commentAvatar}
-          />
-        ) : (
-          <View style={[styles.commentAvatar, styles.avatarFallback, { backgroundColor: muted }]}>
-            <Text style={[styles.commentAvatarInitial, { color: text }]}>{initials}</Text>
-          </View>
-        )}
+        <Avatar
+          uri={comment.profiles.avatar_url}
+          name={comment.profiles.username}
+          size={SIZE.z26}
+          color={text}
+          backgroundColor={muted}
+          textStyle={TYPOGRAPHY.microStrong}
+        />
         <View style={styles.commentBody}>
           <Text style={[styles.commentUsername, { color: text }]}>{name}</Text>
           <Text style={[styles.commentText, { color: text }]}>{comment.content}</Text>
@@ -415,10 +412,6 @@ function CommentThread({ postId, dark }: { postId: string; dark: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   // ── Comment rows (shared by CommentSheet)
   commentRow: {
     flexDirection: 'row',
@@ -433,14 +426,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: SPACE.s8,
-  },
-  commentAvatar: {
-    width: SIZE.z26,
-    height: SIZE.z26,
-    borderRadius: RADIUS.r13,
-  },
-  commentAvatarInitial: {
-    ...TYPOGRAPHY.microStrong,
   },
   commentBody: {
     flex: 1,

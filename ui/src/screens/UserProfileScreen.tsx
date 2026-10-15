@@ -3,7 +3,6 @@ import {
   Alert,
   View,
   Text,
-  Image,
   StyleSheet,
   Platform,
   Pressable,
@@ -40,6 +39,7 @@ import FollowListModal from '@/components/FollowListModal';
 import SuggestedFollowsStrip from '@/components/SuggestedFollowsStrip';
 import ProfileMediaMap from '@/components/ProfileMediaMap';
 import PostViewer from '@/components/PostViewer';
+import Avatar from '@/components/Avatar';
 import AvatarViewer from '@/components/AvatarViewer';
 import ProfileIdentityCard from '@/components/ProfileIdentityCard';
 import ProfileAbout from '@/components/ProfileAbout';
@@ -272,7 +272,6 @@ export default function UserProfileScreen({
   };
 
   const displayName = profile?.display_name ?? profile?.first_name ?? profile?.username ?? '';
-  const initials = displayName[0]?.toUpperCase() ?? '?';
   // How they're named in messages: @username, or their name before the profile has one.
   const handle = profile?.username ? `@${profile.username}` : displayName || 'them';
   const isSelf = currentUserId === userId;
@@ -521,15 +520,16 @@ export default function UserProfileScreen({
               }}
               style={({ pressed }) => pressed && { opacity: ALPHA.a90 }}
             >
-              <Image
-                source={{ uri: profile.avatar_url, cache: 'force-cache' }}
-                style={styles.avatar}
-              />
+              <Avatar uri={profile.avatar_url} size={SIZE.z88} color={text} />
             </Pressable>
           ) : (
-            <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: iconSurface }]}>
-              <Text style={[styles.avatarInitial, { color: text }]}>{initials}</Text>
-            </View>
+            <Avatar
+              name={displayName}
+              size={SIZE.z88}
+              color={text}
+              backgroundColor={iconSurface}
+              textStyle={TYPOGRAPHY.h1}
+            />
           )
         }
       />
@@ -830,18 +830,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.s20,
     paddingBottom: SPACE.s16,
     width: '100%',
-  },
-  avatar: {
-    width: SIZE.z88,
-    height: SIZE.z88,
-    borderRadius: RADIUS.r44,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h1,
   },
   profileDetails: {
     width: '100%',

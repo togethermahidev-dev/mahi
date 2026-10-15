@@ -22,6 +22,7 @@ import { track } from '@/lib/analytics';
 import { noteInviteSent, sendableUrl } from '@/lib/inviteAMate';
 import { useAuthStore } from '@/store';
 import KeyboardInset from '@/components/KeyboardInset';
+import Avatar from '@/components/Avatar';
 import InviteChannelIcon from '@/components/InviteChannelIcon';
 import { shareTargetLook } from '@/lib/shareSheet';
 import { loadContacts, readDeviceContacts } from '@/lib/contactsModule';
@@ -978,13 +979,7 @@ function ListRow({
           { backgroundColor: dark ? COLORS.surfaceDark2 : COLORS.surfaceLight },
         ]}
       >
-        {avatarUrl ? (
-          <Image source={{ uri: avatarUrl, cache: 'force-cache' }} style={styles.contactAvatar} />
-        ) : (
-          <Text style={[styles.contactInitial, { color: colors.text }]}>
-            {(name[0] ?? '?').toUpperCase()}
-          </Text>
-        )}
+        <Avatar uri={avatarUrl} name={name} size={SIZE.z40} color={colors.text} />
       </View>
       <View style={styles.contactNameWrap}>
         <Text style={[styles.contactName, { color: colors.text }]} numberOfLines={1}>
@@ -1098,24 +1093,14 @@ function PersonRow({
       accessibilityLabel={`${display}${note ? `, ${note}` : ''}`}
     >
       <View style={styles.personAvatarWrap}>
-        {person.avatar_url ? (
-          <Image
-            source={{ uri: person.avatar_url, cache: 'force-cache' }}
-            style={styles.rowAvatar}
-          />
-        ) : (
-          <View
-            style={[
-              styles.rowAvatar,
-              styles.rowAvatarFallback,
-              { backgroundColor: dark ? COLORS.surfaceDark2 : COLORS.surfaceLight },
-            ]}
-          >
-            <Text style={[styles.rowInitial, { color: colors.text }]}>
-              {(display[0] ?? '?').toUpperCase()}
-            </Text>
-          </View>
-        )}
+        <Avatar
+          uri={person.avatar_url}
+          name={display}
+          size={SIZE.z64}
+          color={colors.text}
+          backgroundColor={dark ? COLORS.surfaceDark2 : COLORS.surfaceLight}
+          textStyle={TYPOGRAPHY.h1}
+        />
         {action === 'untag' ? (
           <View
             style={[styles.gridCheck, { backgroundColor: colors.text, borderColor: colors.bg }]}
@@ -1205,7 +1190,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  contactInitial: { ...TYPOGRAPHY.h4 },
   contactNameWrap: { flex: 1, gap: SPACE.s2 },
   contactName: { ...TYPOGRAPHY.bodyStrong },
   contactHandle: { ...TYPOGRAPHY.caption },
@@ -1297,13 +1281,6 @@ const styles = StyleSheet.create({
   rowPicked: { opacity: 1 },
   rowOff: { opacity: ALPHA.a40 },
   personAvatarWrap: { position: 'relative' },
-  rowAvatar: { width: SIZE.z64, height: SIZE.z64, borderRadius: RADIUS.pill },
-  rowAvatarFallback: {
-    backgroundColor: COLORS.surfaceDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowInitial: { ...TYPOGRAPHY.h1, color: COLORS.offWhite },
   rowText: { flex: 1 },
   rowName: {
     ...TYPOGRAPHY.labelStrong,

@@ -67,6 +67,7 @@ import {
 } from '@/api';
 import TaggedBubbleStack from '@/components/TaggedBubbleStack';
 import OpenTagsBanner from '@/components/OpenTagsBanner';
+import Avatar from '@/components/Avatar';
 import { CameraIcon, LockIcon } from '@/components/ScreenIcons';
 import {
   mahiPointsWords,
@@ -1368,7 +1369,6 @@ function TagUserRow({
   onPress: () => void;
 }) {
   const display = item.display_name ?? item.username;
-  const initial = (display[0] ?? '?').toUpperCase();
   const nudgeDays = useTagStore((s) => s.nudgeDays);
   const { accent } = useAppTheme().colors;
   const nudge = nudgeLabel(item.last_tagged_at, item.has_open_tag, nudgeDays);
@@ -1387,13 +1387,13 @@ function TagUserRow({
       disabled={item.has_open_tag}
       onPress={onPress}
     >
-      {item.avatar_url ? (
-        <Image source={{ uri: item.avatar_url, cache: 'force-cache' }} style={styles.tagAvatar} />
-      ) : (
-        <View style={[styles.tagAvatar, styles.tagAvatarFallback]}>
-          <Text style={styles.tagAvatarInitial}>{initial}</Text>
-        </View>
-      )}
+      <Avatar
+        uri={item.avatar_url}
+        name={display}
+        size={SIZE.z38}
+        color={COLORS.offWhite}
+        backgroundColor={COLORS.surfaceDark}
+      />
       <View style={{ flex: 1 }}>
         {/* No points here: a friend's 0 would broadcast their miss (#88), and who to tag is about
             who you train with, not a score. */}
@@ -4054,20 +4054,6 @@ const styles = StyleSheet.create({
   tagRowSelected: {
     backgroundColor: withAlpha(COLORS.accent, ALPHA.a08),
     borderRadius: RADIUS.r8,
-  },
-  tagAvatar: {
-    width: SIZE.z38,
-    height: SIZE.z38,
-    borderRadius: RADIUS.r19,
-  },
-  tagAvatarFallback: {
-    backgroundColor: COLORS.surfaceDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tagAvatarInitial: {
-    ...TYPOGRAPHY.h4,
-    color: COLORS.offWhite,
   },
   tagRowName: {
     ...TYPOGRAPHY.bodyStrong,

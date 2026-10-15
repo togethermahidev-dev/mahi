@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, View, Text, Image, Modal, StyleSheet, Pressable } from 'react-native';
+import { Alert, View, Text, Modal, StyleSheet, Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
@@ -23,6 +23,7 @@ import {
   withAlpha,
 } from '@/constants/tokens';
 import { GLYPH, TYPOGRAPHY } from '@/constants/typography';
+import Avatar from '@/components/Avatar';
 import { themeColors } from '@/hooks/useAppTheme';
 
 interface FollowListModalProps {
@@ -235,7 +236,6 @@ function Sheet({ onClose, userId, type, dark }: Omit<FollowListModalProps, 'visi
             showsVerticalScrollIndicator={false}
             renderItem={({ item }) => {
               const displayName = item.display_name ?? item.first_name ?? item.username ?? '—';
-              const initials = displayName[0]?.toUpperCase() ?? '?';
 
               return (
                 <Pressable
@@ -251,22 +251,13 @@ function Sheet({ onClose, userId, type, dark }: Omit<FollowListModalProps, 'visi
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${displayName}'s profile`}
                 >
-                  {item.avatar_url ? (
-                    <Image
-                      source={{ uri: item.avatar_url, cache: 'force-cache' }}
-                      style={styles.avatar}
-                    />
-                  ) : (
-                    <View
-                      style={[
-                        styles.avatar,
-                        styles.avatarFallback,
-                        { backgroundColor: iconSurface },
-                      ]}
-                    >
-                      <Text style={[styles.avatarInitial, { color: text }]}>{initials}</Text>
-                    </View>
-                  )}
+                  <Avatar
+                    uri={item.avatar_url}
+                    name={displayName}
+                    size={SIZE.z44}
+                    color={text}
+                    backgroundColor={iconSurface}
+                  />
                   <View style={styles.rowText}>
                     <Text style={[styles.name, { color: text }]}>{displayName}</Text>
                     {item.username ? (
@@ -374,18 +365,6 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.s12,
     borderWidth: BORDER_WIDTH.w1,
     borderRadius: RADIUS.r20,
-  },
-  avatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h4,
   },
   rowText: {
     flex: 1,

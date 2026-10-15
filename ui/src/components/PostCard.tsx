@@ -44,6 +44,7 @@ import { HeartIcon, CommentIcon, MoreIcon, ClockIcon } from '@/components/Screen
 import { startReport } from '@/lib/reportFlow';
 import { showNativeMenu } from '@/lib/nativeMenu';
 import CaptionText from '@/components/CaptionText';
+import Avatar from '@/components/Avatar';
 import DraggablePip from '@/components/DraggablePip';
 import PostVideo, { SoundButton } from '@/components/PostVideo';
 import PreviewMenu, { PostPreviewImage } from '@/components/PreviewMenu';
@@ -144,7 +145,6 @@ export default function PostCard({
   const cardBg = POST_FULL.canvas;
 
   const name = item.profiles.display_name ?? item.profiles.username;
-  const initials = (item.profiles.username ?? '?')[0].toUpperCase();
   // The poster's Mahi points after this post (one number per card, so none by the name).
   const points = pointsBadgeText(item.streak_day);
   // Who this post replies to (core workflow step 21): "Replying to @joe, @sam." with the timing
@@ -633,22 +633,13 @@ export default function PostCard({
                           accessibilityRole="button"
                           accessibilityLabel={`Open ${name}'s profile`}
                         >
-                          {item.profiles.avatar_url ? (
-                            <Image
-                              source={{ uri: item.profiles.avatar_url, cache: 'force-cache' }}
-                              style={styles.avatar}
-                            />
-                          ) : (
-                            <View
-                              style={[
-                                styles.avatar,
-                                styles.avatarFallback,
-                                { backgroundColor: withAlpha(COLORS.white, ALPHA.a30) },
-                              ]}
-                            >
-                              <Text style={styles.avatarInitial}>{initials}</Text>
-                            </View>
-                          )}
+                          <Avatar
+                            uri={item.profiles.avatar_url}
+                            name={item.profiles.username}
+                            size={SIZE.z42}
+                            color={COLORS.white}
+                            backgroundColor={withAlpha(COLORS.white, ALPHA.a30)}
+                          />
                           <View style={styles.userInfo}>
                             <Text style={styles.usernameOverlay}>{name}</Text>
                             {replyLine ? (
@@ -924,19 +915,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.s10,
-  },
-  avatar: {
-    width: SIZE.z42,
-    height: SIZE.z42,
-    borderRadius: RADIUS.r21,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h4,
-    color: COLORS.white,
   },
   userInfo: {
     flex: 1,

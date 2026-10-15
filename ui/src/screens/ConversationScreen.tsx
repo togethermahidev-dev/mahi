@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
-  Image,
   Modal,
   StyleSheet,
   Pressable,
@@ -30,6 +29,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import KeyboardInset from '@/components/KeyboardInset';
+import Avatar from '@/components/Avatar';
 import { EmojiKeyboardButton, EmojiPanel, useEmojiKeyboard } from '@/components/EmojiKeyboard';
 import { FREE_TEXT_PREDICTION } from '@/lib/emojiKeyboard';
 import MessageHoldMenu from '@/components/MessageHoldMenu';
@@ -397,24 +397,15 @@ function Conversation({
               accessibilityLabel={`@${convo.other_profile.username}’s profile`}
               hitSlop={{ top: OFFSET.o8, bottom: OFFSET.o8, left: OFFSET.o8, right: OFFSET.o8 }}
             >
-              {convo.other_profile.avatar_url ? (
-                <Image
-                  source={{ uri: convo.other_profile.avatar_url, cache: 'force-cache' }}
-                  style={styles.headerAvatar}
-                />
-              ) : (
-                <View
-                  style={[
-                    styles.headerAvatar,
-                    styles.headerAvatarFallback,
-                    { backgroundColor: avatarBg },
-                  ]}
-                >
-                  <Text style={[styles.headerInitial, { color: text }]}>
-                    {otherName.charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              )}
+              {/* The same size as the back button, so the name stays centred between them. */}
+              <Avatar
+                uri={convo.other_profile.avatar_url}
+                name={otherName}
+                size={SIZE.z36}
+                color={text}
+                backgroundColor={avatarBg}
+                textStyle={TYPOGRAPHY.labelStrong}
+              />
             </Pressable>
           </View>
 
@@ -741,19 +732,6 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.h4,
     flex: 1,
     textAlign: 'center',
-  },
-  // The same size as the back button, so the name stays centred between them.
-  headerAvatar: {
-    width: SIZE.z36,
-    height: SIZE.z36,
-    borderRadius: RADIUS.r18,
-  },
-  headerAvatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerInitial: {
-    ...TYPOGRAPHY.labelStrong,
   },
   requestBanner: {
     paddingHorizontal: SPACE.s24,

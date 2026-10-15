@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
-  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -46,6 +45,7 @@ import {
   type ScreenInvite,
 } from '@/lib/myInvites';
 import InviteChannelIcon from '@/components/InviteChannelIcon';
+import Avatar from '@/components/Avatar';
 import { useMinuteTick } from '@/hooks/useMinuteTick';
 import { themeColors } from '@/hooks/useAppTheme';
 import { refreshTint } from '@/lib/themeColors';
@@ -307,18 +307,19 @@ function Sheet({ onClose, dark }: Omit<MyInvitesSheetProps, 'visible'>) {
     const showCodeHint = !joined && item.status === 'waiting';
     const codeShown = codesShown.has(item.token);
 
-    const avatar = joined?.avatar_url ? (
-      <Image source={{ uri: joined.avatar_url, cache: 'force-cache' }} style={styles.avatar} />
-    ) : (
-      <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: avatarBg }]}>
-        {joined || channel === 'joined' ? (
-          <Text style={[styles.avatarInitial, { color: text }]}>
-            {title[0]?.toUpperCase() ?? '?'}
-          </Text>
-        ) : (
-          <InviteChannelIcon channel={channel} size={ICON_SIZE.i20} color={muted} />
-        )}
-      </View>
+    const avatar = (
+      <Avatar
+        uri={joined?.avatar_url}
+        name={title}
+        size={SIZE.z44}
+        color={text}
+        backgroundColor={avatarBg}
+        fallback={
+          joined || channel === 'joined' ? undefined : (
+            <InviteChannelIcon channel={channel} size={ICON_SIZE.i20} color={muted} />
+          )
+        }
+      />
     );
 
     return (
@@ -636,18 +637,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.s12,
-  },
-  avatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitial: {
-    ...TYPOGRAPHY.h4,
   },
   rowText: {
     flex: 1,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Image, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
@@ -8,6 +8,7 @@ import { useMessages } from '@/hooks/useMessages';
 import { useAuthStore, useBlockStore } from '@/store';
 import ConversationScreen from '@/screens/ConversationScreen';
 import ListState from '@/components/ListState';
+import Avatar from '@/components/Avatar';
 import type { ConversationPreview } from '@/api';
 import { relativeTime } from '@/lib/relativeTime';
 import {
@@ -49,7 +50,6 @@ function RequestRow({
 }) {
   const { colors } = useAppTheme();
   const name = item.other_profile.display_name ?? item.other_profile.username;
-  const initials = (item.other_profile.username ?? '?')[0].toUpperCase();
   const preview = item.last_message?.content
     ? item.last_message.content.length > 40
       ? item.last_message.content.slice(0, 40) + '…'
@@ -70,18 +70,13 @@ function RequestRow({
         accessibilityRole="button"
         accessibilityLabel={`Message request from ${name}`}
       >
-        {item.other_profile.avatar_url ? (
-          <Image
-            source={{ uri: item.other_profile.avatar_url, cache: 'force-cache' }}
-            style={styles.convoAvatar}
-          />
-        ) : (
-          <View
-            style={[styles.convoAvatar, styles.convoAvatarFallback, { backgroundColor: avatarBg }]}
-          >
-            <Text style={[styles.convoInitial, { color: text }]}>{initials}</Text>
-          </View>
-        )}
+        <Avatar
+          uri={item.other_profile.avatar_url}
+          name={item.other_profile.username}
+          size={SIZE.z44}
+          color={text}
+          backgroundColor={avatarBg}
+        />
 
         <View style={styles.convoInfo}>
           <Text style={[styles.convoName, { color: text }]}>{name}</Text>
@@ -318,18 +313,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: ALPHA.a70,
-  },
-  convoAvatar: {
-    width: SIZE.z44,
-    height: SIZE.z44,
-    borderRadius: RADIUS.r22,
-  },
-  convoAvatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  convoInitial: {
-    ...TYPOGRAPHY.h4,
   },
   convoInfo: {
     flex: 1,
