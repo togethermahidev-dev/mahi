@@ -12,13 +12,13 @@ export type CameraStrip = { bottom: number; lift: number };
 /**
  * The camera slid up while the feed is fully showing (owner, 2026-10-08: "all the way up"): the
  * whole camera slides off the top (`lift` = the page height) and the feed fills the page under its
- * own header (`bottom` = the header's lower edge, where the rows begin).
+ * own header (`bottom` = the header's lower edge, where the feed begins).
  */
 export function cameraStrip(page: { width: number; height: number }, headerH: number): CameraStrip {
   return { bottom: headerH, lift: page.height };
 }
 
-/** Where the feed's rows start: just under the camera strip. */
+/** Where the feed starts: just under the camera strip. */
 export function feedTop(strip: CameraStrip): number {
   return strip.bottom + SPACE.s8;
 }

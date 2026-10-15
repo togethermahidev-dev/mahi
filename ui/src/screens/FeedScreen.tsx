@@ -4,7 +4,6 @@ import {
   View,
   Text,
   PixelRatio,
-  RefreshControl,
   StyleSheet,
   Pressable,
   ActivityIndicator,
@@ -14,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeGesture } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
-import { refreshTint } from '@/lib/themeColors';
 import { usePageSize, useTabBarRoom } from '@/hooks/useChrome';
 import { useFeed } from '@/hooks/useFeed';
 import { useOpenTags } from '@/hooks/useOpenTags';
@@ -22,13 +20,10 @@ import { answersATag } from '@/lib/reactivePosting';
 import FeedLockBanner from '@/components/FeedLockBanner';
 import PushBanner from '@/components/PushBanner';
 import { Skeleton } from '@/components/Motion';
-import { useSocialStore, useAuthStore, useChromeStore, useFeedStore } from '@/store';
+import { useSocialStore, useAuthStore, useChromeStore } from '@/store';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import GestureScrollView, { ListGestureContext } from '@/components/GestureScrollView';
-import FeedRow from '@/components/FeedRow';
 import PostCard from '@/components/PostCard';
-import PostViewer from '@/components/PostViewer';
-import type { MorphSource } from '@/lib/morph';
 import CommentSheet from '@/components/CommentSheet';
 import SwitchCameraPill from '@/components/SwitchCameraPill';
 import { lockExplainer as lockCardFor } from '@/lib/feedLock';
@@ -63,7 +58,6 @@ import {
   COLORS,
   ALPHA,
   BLUR_INTENSITY,
-  BORDER_WIDTH,
   DURATION,
   MOTION,
   POST_FULL,
@@ -151,12 +145,6 @@ function LockedCard({ height, onPress }: { height: number; onPress: () => void }
 
 // ─── FeedScreen ──────────────────────────────────────────────────────────────
 
-/** The divider between rows: a hairline in the theme's faint border colour. */
-function RowGap() {
-  const { colors } = useAppTheme();
-  return <View style={[styles.rowGap, { backgroundColor: colors.border }]} />;
-}
-
 interface FeedScreenProps {
   /** Take the user to the camera (used by locked posts). */
   onGoToCamera?: () => void;
@@ -196,13 +184,8 @@ export default function FeedScreen({
   const zooming = useChromeStore((s) => s.zooming);
   // TikTok-style snap: each card fills the page (the screen, or the space above the tab bar).
   const { width: screenWidth, height: pageHeight } = usePageSize();
-  // The feed as rows (on) or full-screen posts, one per screen (off, the default; owner,
-  // 2026-10-09). Geometry: src/lib/feedListLayout.ts.
-  const rowsOn = useFeatureFlag('feed-rows');
+  // Full-screen posts, one per screen (owner, 2026-10-09). Geometry: src/lib/feedListLayout.ts.
   const bg = dark ? COLORS.bgDark : COLORS.white;
-  // Rows sit on the page's own background with a barely-there hairline between them, like the
-  // Messages rows (owner, 2026-10-08: no blue lines).
-  const listBg = bg;
   const text = dark ? COLORS.offWhite : COLORS.offBlack;
   const { muted, accentText } = themeColors(dark);
   const skeletonFill = withAlpha(text, ALPHA.a10);
@@ -223,18 +206,8 @@ export default function FeedScreen({
   // Loading only until this session's first page arrives or the read fails, so a failed first
   // read shows an error instead of spinning for ever.
   const firstLoad = !loaded && !error && posts.length === 0;
-  // Rows only: the pull-to-refresh spinner turns only for a pull; the first load has its own
-  // spinner. Full-screen posts refresh each time the feed opens instead: a pull down at the first
-  // post brings the camera back (owner, 2026-10-09).
-  const [pulling, setPulling] = useState(false);
-  const onPull = useCallback(async () => {
-    setPulling(true);
-    try {
-      await useFeedStore.getState().sync(true);
-    } finally {
-      setPulling(false);
-    }
-  }, []);
+  // No pull to refresh: the feed refreshes each time it opens, and a pull down at the first post
+  // brings the camera back (owner, 2026-10-09).
 
   // The feed locking or opening is felt once, by someone looking at it (on arrival if it changed
   // while they were on another screen).
@@ -287,37 +260,27 @@ export default function FeedScreen({
   // Lock card / feed timer under the header. It floats over the first post (a list header would
   // knock the full-screen snapping out of step), so the first post keeps room for it.
   const [bannerH, setBannerH] = useState(0);
-  // Locked, the pill floats mid-feed over the frosted rows and takes no room (its wrapper spans
-  // the whole feed, so its height must not push the rows off the screen — 13.12).
+  // Locked, the pill floats mid-feed over the frosted posts and takes no room (its wrapper spans
+  // the whole feed, so its height must not push the posts off the screen — 13.12).
   // Notifications off: the "turn on notifications" banner sits above it, at the very top, and
   // always keeps its room (switch `push-core`).
   const [pushH, setPushH] = useState(0);
   const pushSpace = pushH > 0 ? pushH + SPACE.s8 : 0;
   const topSpace = (!locked && bannerH > 0 ? bannerH + SPACE.s8 : 0) + pushSpace;
-  const hasPosts = posts.length > 0;
   const layout = useMemo(
-    () =>
-      feedListLayout({
-        rows: rowsOn,
-        pageHeight,
-        headerH,
-        topInset,
-        topSpace,
-        hasPosts,
-        pixelRatio: PixelRatio.get(),
-      }),
-    [rowsOn, pageHeight, headerH, topInset, topSpace, hasPosts]
+    () => feedListLayout({ pageHeight, topInset, topSpace, pixelRatio: PixelRatio.get() }),
+    [pageHeight, topInset, topSpace]
   );
-  // Full screen: a post's height and the snap are the same whole-pixel number (cardHeight).
-  const cardHeight = layout.cardHeight ?? pageHeight;
-  // Full-screen posts sit on the posts' own dark canvas in both themes: behind and between them
-  // and wherever the list is still catching up, nothing is ever white (owner, 2026-10-10: "no
-  // white bar or edges between the scrolls"). With no posts the page keeps its own background,
-  // under the words that say so.
-  const canvas = !rowsOn && hasPosts;
+  // A post's height and the snap are the same whole-pixel number (cardHeight).
+  const cardHeight = layout.cardHeight;
+  // Posts sit on their own dark canvas in both themes: behind and between them and wherever the
+  // list is still catching up, nothing is ever white (owner, 2026-10-10: "no white bar or edges
+  // between the scrolls"). With no posts the page keeps its own background, under the words that
+  // say so.
+  const canvas = posts.length > 0;
   // Any bar that floats at the foot of the page (the glass dock on builds without the tab bar).
   const tabRoom = useTabBarRoom();
-  // Full screen: one flick moves one post, however hard, as on TikTok and Reels.
+  // One flick moves one post, however hard, as on TikTok and Reels.
   const paging = fullScreenPaging(layout.snapInterval);
 
   // Friends' posts while locked: a button only when reactive posting lets you post (a tag still
@@ -342,15 +305,7 @@ export default function FeedScreen({
   // or its overlay would go on blocking the sideways page swipe from the camera.
   if (!isActive && profileUserId) setProfileUserId(null);
   const [commentPostId, setCommentPostId] = useState<string | null>(null);
-  // A tapped row grows into the full-screen feed (TikTok style) through the shared morph.
-  const [viewerPost, setViewerPost] = useState<{
-    postId: string;
-    source: MorphSource | null;
-  } | null>(null);
-  const openPost = useCallback((postId: string, source: MorphSource | null) => {
-    setViewerPost({ postId, source });
-  }, []);
-  // Tapping a locked row: the padlock line wiggles "no" (each tap bumps the count).
+  // Tapping a locked post: the padlock line wiggles "no" (each tap bumps the count).
   const [lockShake, setLockShake] = useState(0);
   const onLockedPress = useCallback(() => setLockShake((n) => n + 1), []);
   const currentUserId = useAuthStore((s) => s.user?.id);
@@ -360,7 +315,7 @@ export default function FeedScreen({
   const [inViewId, setInViewId] = useState<string | null>(null);
   const [feedMuted, setFeedMuted] = useState(true);
   const toggleFeedMuted = useCallback(() => setFeedMuted((m) => !m), []);
-  const feedOnScreen = isActive && !profileUserId && !viewerPost;
+  const feedOnScreen = isActive && !profileUserId;
   const listExtra = useMemo(
     () => ({ topSpace, inViewId, feedMuted, feedOnScreen, develop, layout }),
     [topSpace, inViewId, feedMuted, feedOnScreen, develop, layout]
@@ -444,14 +399,6 @@ export default function FeedScreen({
     },
     [onTopChange]
   );
-  // A new list (the layout switched) starts at its top, header shown.
-  useEffect(() => {
-    tellTop(true);
-    lastY.current = 0;
-    headerState.current = HEADER_START;
-    showHeader(true);
-  }, [rowsOn, tellTop, showHeader]);
-
   const handleScroll = (e: any) => {
     const y = e.nativeEvent.contentOffset.y;
     lastY.current = y;
@@ -463,7 +410,7 @@ export default function FeedScreen({
   };
 
   const listRef = useRef<FlashListRef<FeedPost>>(null);
-  // Full screen: a list left a little off its post goes straight back to it, so no edge of the
+  // A list left a little off its post goes straight back to it, so no edge of the
   // next post shows. Two fingers starting a pinch can drag the list a few points before it is
   // held still (and again as it lets go), and a page that changes height moves every post.
   const snapInterval = layout.snapInterval;
@@ -472,7 +419,7 @@ export default function FeedScreen({
     if (rest != null) listRef.current?.scrollToOffset({ offset: rest, animated: false });
   }, [zooming, snapInterval]);
 
-  // Full screen: once the feed has closed it goes back to its first post, without animation, so
+  // Once the feed has closed it goes back to its first post, without animation, so
   // the next time it opens it starts at the top (owner, 2026-10-10: "press the camera then it
   // takes you back to the top where the camera is"; it already refreshes on open). It waits until
   // the closing feed is out of sight, so nothing jumps while it is still on its way out; reopened
@@ -486,7 +433,6 @@ export default function FeedScreen({
     tellTop(true);
   }, [tellTop]);
   useEffect(() => {
-    if (rowsOn) return;
     if (isActive) {
       if (backToFirst.current) toFirstPost();
       return;
@@ -495,7 +441,7 @@ export default function FeedScreen({
     backToFirst.current = true;
     const id = setTimeout(toFirstPost, POST_FULL.resetAfterMs);
     return () => clearTimeout(id);
-  }, [isActive, rowsOn, toFirstPost]);
+  }, [isActive, toFirstPost]);
 
   // The notifications banner leaves with the header, all the way off the top.
   const pushDistance = headerH + topInset + pushH;
@@ -514,9 +460,8 @@ export default function FeedScreen({
     [headerH, topInset, pushSpace]
   );
 
-  // Full screen, on the last post: "loading more" or "couldn't load more" (showsEndNote).
+  // On the last post: "loading more" or "couldn't load more" (showsEndNote).
   const endNote = showsEndNote({
-    rows: rowsOn,
     posts,
     inViewId,
     busy: isLoadingMore,
@@ -524,13 +469,11 @@ export default function FeedScreen({
   });
 
   return (
-    <View style={[styles.root, { backgroundColor: canvas ? POST_FULL.canvas : listBg }]}>
+    <View style={[styles.root, { backgroundColor: canvas ? POST_FULL.canvas : bg }]}>
       <ListGestureContext.Provider value={listGesture}>
         <FlashList
           ref={listRef}
-          // A fresh list when the layout switches, so no row is recycled as a full-screen post.
-          key={rowsOn ? 'rows' : 'full'}
-          // Full screen: the list itself is the posts' dark canvas (never the page's white).
+          // The list itself is the posts' dark canvas (never the page's white).
           style={canvas ? styles.fullList : undefined}
           // The app header is an intentional overlay. Prevent iOS from adding its own safe-area
           // inset as well, which otherwise leaves a visible strip above the first full-screen post.
@@ -543,20 +486,11 @@ export default function FeedScreen({
           extraData={listExtra}
           renderItem={({ item, index }) => (
             <View>
-              {rowsOn ? (
-                <FeedRow
-                  item={item}
-                  width={screenWidth}
-                  onOpen={openPost}
-                  onAvatarPress={handleAvatarPress}
-                  onCommentPress={setCommentPostId}
-                  onLockedPress={onLockedPress}
-                />
-              ) : item.locked ? (
+              {item.locked ? (
                 <LockedCard height={cardHeight} onPress={onLockedPress} />
               ) : (
-                // Full screen, as before rows (owner, 2026-10-09): the post is already full
-                // screen, so a tap doesn't open the viewer; likes, comments and faces work here.
+                // The post is already full screen (owner, 2026-10-09), so a tap doesn't open the
+                // viewer; likes, comments and faces work here.
                 <PostCard
                   item={item}
                   dark={dark}
@@ -578,46 +512,24 @@ export default function FeedScreen({
               ) : null}
             </View>
           )}
-          getItemType={(item) => (rowsOn ? 'row' : item.locked ? 'locked' : 'post')}
-          ItemSeparatorComponent={rowsOn ? RowGap : undefined}
+          getItemType={(item) => (item.locked ? 'locked' : 'post')}
           {...paging}
-          // Rows start under the floating header (and the banners); full-screen posts start at
-          // the top, with the header and banners floating over the first one.
-          contentContainerStyle={
-            canvas
-              ? { paddingTop: layout.paddingTop, backgroundColor: POST_FULL.canvas }
-              : { paddingTop: layout.paddingTop }
-          }
+          // Posts start at the top, with the header and banners floating over the first one.
+          contentContainerStyle={canvas ? { backgroundColor: POST_FULL.canvas } : undefined}
           onEndReached={hasMore ? loadMore : undefined}
           onEndReachedThreshold={0.4}
-          ListFooterComponent={
-            // Rows only. Full screen the list is posts and nothing else: a strip under the last
-            // post gave the list somewhere to stop that wasn't a post, leaving it out of step
-            // with a bar of background showing. Its "loading more" floats over the last post.
-            !rowsOn ? null : isLoadingMore ? (
-              <View style={styles.moreLoader} accessibilityLabel="Loading more posts">
-                <ActivityIndicator color={muted} />
-              </View>
-            ) : error && posts.length > 0 ? (
-              <Text style={[styles.errorText, { color: muted }]}>
-                Couldn’t load more. Pull down to try again.
-              </Text>
-            ) : null
-          }
+          // No footer: the list is posts and nothing else. A strip under the last post gave the
+          // list somewhere to stop that wasn't a post, leaving it out of step with a bar of
+          // background showing. Its "loading more" floats over the last post (endNote).
           showsVerticalScrollIndicator={false}
           onScroll={handleScroll}
           scrollEventThrottle={16}
           onViewableItemsChanged={handleViewableChange}
           viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
-          refreshControl={
-            rowsOn ? (
-              <RefreshControl refreshing={pulling} onRefresh={onPull} {...refreshTint(dark)} />
-            ) : undefined
-          }
-          // Full screen: no bounce past the first post, so a pull down there moves only the camera
-          // morph (CameraFeedPage), never the list.
-          bounces={rowsOn}
-          overScrollMode={rowsOn ? 'auto' : 'never'}
+          // No bounce past the first post, so a pull down there moves only the camera morph
+          // (CameraFeedPage), never the list.
+          bounces={false}
+          overScrollMode="never"
           ListEmptyComponent={
             // Each starts below the header, which floats over the list and grows with the notch.
             firstLoad ? (
@@ -709,7 +621,7 @@ export default function FeedScreen({
       </Reanimated.View>
 
       {loaded ? (
-        // Locked: the padlock line stays put mid-feed while the blurred rows scroll behind it
+        // Locked: the padlock line stays put mid-feed while the frosted posts scroll behind it
         // (owner, 2026-10-08). Open: the timer floats on its own on the right, under the header's
         // area, and stays put while the header comes and goes (owner, 2026-10-09).
         <Reanimated.View
@@ -736,7 +648,7 @@ export default function FeedScreen({
         </Reanimated.View>
       ) : null}
 
-      {/* Full screen, on the last post: more posts loading, or a tap to try again (the pull down
+      {/* On the last post: more posts loading, or a tap to try again (the pull down
           at the top is the camera's). It floats over the post and takes no room in the list. */}
       {endNote ? (
         <View style={[styles.endNote, { bottom: tabRoom + SPACE.s16 }]} pointerEvents="box-none">
@@ -765,19 +677,6 @@ export default function FeedScreen({
           style={{ top: headerH + topInset + topSpace }}
         />
       ) : null}
-
-      {/* A tapped row, full screen: up and down through the feed, as before (TikTok style). */}
-      <PostViewer
-        from="feed"
-        userId=""
-        postId={viewerPost?.postId ?? null}
-        source={viewerPost?.source}
-        onClose={() => setViewerPost(null)}
-        onOpenProfile={(id) => {
-          setViewerPost(null);
-          if (id !== currentUserId) setProfileUserId(id);
-        }}
-      />
 
       {/* Full-screen profile — shown when another user's avatar is tapped */}
       {profileUserId ? (
@@ -810,11 +709,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  // A full point, not a hairline: a hairline (a third of a pixel) rounded away on some rows.
-  rowGap: {
-    height: BORDER_WIDTH.w1,
-    marginHorizontal: SPACE.s16,
-  },
   lockedButton: {
     borderRadius: RADIUS.r50,
     paddingVertical: SPACE.s14,
@@ -833,7 +727,7 @@ const styles = StyleSheet.create({
   timerSpot: {
     position: 'absolute',
   },
-  // A locked feed: the lock pill floats in the middle of the frosted rows.
+  // A locked feed: the lock pill floats in the middle of the frosted posts.
   lockBannerCentred: {
     bottom: 0,
     justifyContent: 'center',
@@ -844,11 +738,6 @@ const styles = StyleSheet.create({
   lockedCard: {
     justifyContent: 'flex-end',
     overflow: 'hidden',
-  },
-  moreLoader: {
-    height: SIZE.z56,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   // Full-screen posts: the list's own background is the posts' dark canvas.
   fullList: {
@@ -922,10 +811,5 @@ const styles = StyleSheet.create({
   },
   textLinkLabel: {
     ...TYPOGRAPHY.bodyMedium,
-  },
-  errorText: {
-    ...TYPOGRAPHY.small,
-    textAlign: 'center',
-    padding: SPACE.s16,
   },
 });

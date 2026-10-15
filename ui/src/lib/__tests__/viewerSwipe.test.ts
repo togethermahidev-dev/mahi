@@ -10,10 +10,6 @@ describe('which way the viewer moves', () => {
     expect(viewerPages('profile')).toBe(true);
   });
 
-  it('so does the feed opened from a row', () => {
-    expect(viewerPages('feed')).toBe(true);
-  });
-
   it('one post (shared in a chat) doesn’t move up or down at all', () => {
     expect(viewerPages('post')).toBe(false);
   });

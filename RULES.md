@@ -136,7 +136,7 @@
   and returns with it), as does tapping the Camera tab (decision #184). The pull is a pan on the feed card that runs
   alongside the list's own Native gesture (like the page swipe) and only activates at the top with a
   downward drag; the full-screen list doesn't bounce or pull to refresh — it refreshes each time the
-  feed opens. Rows (`feed-rows` on) keep pull to refresh and have no pull down.
+  feed opens.
 - One gesture on the camera decides both directions (`cameraDrag` in `ui/src/lib/cameraPull.ts`), so the
   swipe up is as reliable as the pull down. Never add a second vertical pan beside it: nested pans
   compete and the outer one loses (13.23–13.29).
@@ -275,17 +275,16 @@
   rows or expired links on the device.
 - When writing back to profile after async work, always read from `useUserStore.getState().profile` — never spread a closure snapshot
 
-## What the feed shows (2026-10-07; rows 2026-10-08)
+## What the feed shows (2026-10-07; full screen only since 2026-10-15)
 
 - The feed is the people you follow, newest first (`get_feed`). Of your own posts it shows only your
   latest, in its place by time (`latestOwnPostOnly` in `useFeed`); the rest stay on your Profile.
   Never reorder the feed in the app; the server's newest-first order is the order.
-- Each post is a Messages-sized row (`FeedRow`): who, caption or time, likes and comments, two small
-  previews. Tap → the full-screen TikTok view (`PostViewer` with `from="feed"`, the shared morph from the
-  rear preview); hold → Apple's menu (`rowMenuItems`). Rows sit on the page background with hairline
-  dividers.
-- A locked feed sends no photo or caption; never fake one. Locked rows are blurred skeletons with mock
-  counts. The reason and the one way out come from `lockPill`, which always gets the server's
+- Each post is full screen, one per screen, snapping one post a flick (`PostCard`; geometry in
+  `feedListLayout`). Likes, comments, faces and videos work on the post itself; a tap doesn't open another
+  viewer. The rows layout and its switch `feed-rows` were removed for good (owner, 2026-10-15).
+- A locked feed sends no photo or caption; never fake one. Locked posts are frosted full-screen stand-ins
+  (`LockedCard`) with no name or face. The reason and the one way out come from `lockPill`, which always gets the server's
   `has_posted_before` mark (`postedBefore`): someone who has posted is never told to post a first
   workout, even with no post left in the feed (13.31).
 

@@ -24,15 +24,11 @@ export const HEADER_START: HeaderScroll = { shown: true, anchorY: 0 };
 /**
  * How the header looks over the feed. The full-screen feed is a black canvas in both themes, so
  * its header is the dark one (a white fade there read as a white bar between posts: owner,
- * 2026-10-10). The rows feed follows the theme, and so does a feed with no posts to show (empty,
- * loading, failed): that page keeps the theme's background. The bell's one-time tip belongs to the
- * feed either way.
+ * 2026-10-10). A feed with no posts to show (empty, loading, failed) follows the theme: that page
+ * keeps the theme's background. The bell's one-time tip belongs to the feed either way.
  */
-export function feedHeaderLook({ rows, hasPosts }: { rows: boolean; hasPosts: boolean }): {
-  dark: boolean;
-  bellTip: boolean;
-} {
-  return { dark: !rows && hasPosts, bellTip: true };
+export function feedHeaderLook(hasPosts: boolean): { dark: boolean; bellTip: boolean } {
+  return { dark: hasPosts, bellTip: true };
 }
 
 /** The header's state after the list reports scroll position `y`. */

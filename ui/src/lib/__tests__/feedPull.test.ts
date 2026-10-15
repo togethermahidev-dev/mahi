@@ -49,17 +49,16 @@ describe('dragProgress — the morph following the finger', () => {
 });
 
 describe('switchPillShown — the "Switch to camera" pill', () => {
-  const open = { open: true, atTop: true, locked: false, rows: false };
+  const open = { open: true, atTop: true, locked: false };
   it('shows on the open full-screen feed at its first post', () => {
     expect(switchPillShown(open)).toBe(true);
   });
   it('goes once you page past the first post', () => {
     expect(switchPillShown({ ...open, atTop: false })).toBe(false);
   });
-  it('never on the camera, a locked feed, or the rows layout', () => {
+  it('never on the camera or a locked feed', () => {
     expect(switchPillShown({ ...open, open: false })).toBe(false);
     expect(switchPillShown({ ...open, locked: true })).toBe(false);
-    expect(switchPillShown({ ...open, rows: true })).toBe(false);
   });
 });
 

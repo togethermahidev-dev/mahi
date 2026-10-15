@@ -93,7 +93,6 @@ describe('default-off flags (video-posts)', () => {
       'siri-shortcuts',
       'spotlight',
       'private-accounts',
-      'feed-rows',
       'profile-bio-and-counts',
       'native-short-sheets',
       'account-delete-reasons',
@@ -112,13 +111,6 @@ describe('default-off flags (video-posts)', () => {
   it('keeps profile-bio-and-counts off until switched on', () => {
     expect(FEATURE_FLAGS).toContain('profile-bio-and-counts');
     expect(flagDefaultOn('profile-bio-and-counts')).toBe(false);
-  });
-
-  // Owner, 2026-10-09: the feed as rows hides behind a switch, off for everyone, so the feed is
-  // full-screen posts again. Off while flags load too, so rows never flash up first.
-  it('keeps feed-rows off until switched on', () => {
-    expect(FEATURE_FLAGS as readonly string[]).toContain('feed-rows');
-    expect(flagDefaultOn('feed-rows' as FeatureFlag)).toBe(false);
   });
 
   // Public and private accounts (owner, 2026-10-08): Controls, the choice at sign-up, follow
@@ -192,6 +184,14 @@ describe('build 13 native kill switches', () => {
 describe('nav-native-tabs', () => {
   it('is not a PostHog switch', () => {
     expect(FEATURE_FLAGS as readonly string[]).not.toContain('nav-native-tabs');
+  });
+});
+
+// Owner, 2026-10-15: the feed as rows is removed for good; the full-screen feed is the only feed.
+describe('feed-rows', () => {
+  it('is not a PostHog switch', () => {
+    expect(FEATURE_FLAGS as readonly string[]).not.toContain('feed-rows');
+    expect(DEFAULT_OFF_FLAGS as readonly string[]).not.toContain('feed-rows');
   });
 });
 

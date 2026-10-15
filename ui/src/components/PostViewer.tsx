@@ -26,7 +26,7 @@ import {
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useProfilePosts } from '@/hooks/useProfilePosts';
 import { TabBarRoomContext, useChromeFade } from '@/hooks/useChrome';
-import { useAuthStore, useChromeStore, useFeedStore } from '@/store';
+import { useAuthStore, useChromeStore } from '@/store';
 import PostCard from '@/components/PostCard';
 import CommentSheet from '@/components/CommentSheet';
 import GestureScrollView, { ListGestureContext } from '@/components/GestureScrollView';
@@ -57,10 +57,10 @@ import {
 } from '@/constants/tokens';
 
 interface PostViewerProps {
-  /** Whose posts: the profile the grid belongs to ('' with `from: 'feed'`). */
+  /** Whose posts: the profile the grid belongs to. */
   userId: string;
   /**
-   * Which list it pages through, up and down: a profile's posts, the feed, or just the one
+   * Which list it pages through, up and down: a profile's posts, or just the one
    * `post` (a post shared in a chat: who can see it is the server's call, post by post).
    */
   from?: ViewerFrom;
@@ -211,8 +211,8 @@ type PagesProps = {
 };
 
 /**
- * The list the viewer pages through: a profile's posts, the feed (owner, 2026-10-08), or the one
- * post shared in a chat (owner, 2026-10-10).
+ * The list the viewer pages through: a profile's posts, or the one post shared in a chat (owner,
+ * 2026-10-10).
  */
 function Pages({
   from,
@@ -221,11 +221,7 @@ function Pages({
 }: PagesProps & { from: ViewerFrom; post: FeedPost | null }): React.JSX.Element {
   const paged = viewerPages(from);
   if (from === 'post') return <OnePostPage {...props} post={post} paged={paged} />;
-  return from === 'feed' ? (
-    <FeedPages {...props} paged={paged} />
-  ) : (
-    <ProfilePages {...props} paged={paged} />
-  );
+  return <ProfilePages {...props} paged={paged} />;
 }
 
 /** Whether up and down moves between posts (viewerPages): not for one post on its own. */
@@ -245,15 +241,6 @@ function OnePostPage({
 function ProfilePages(props: PagesProps & Paged): React.JSX.Element {
   const { posts: all, hasMore, loadMore } = useProfilePosts(props.userId);
   const posts = useMemo(() => openablePosts(all), [all]);
-  return <ViewerPages {...props} posts={posts} hasMore={hasMore} loadMore={loadMore} />;
-}
-
-/** The feed, up and down like the feed itself; only posts it lets you open. */
-function FeedPages(props: PagesProps & Paged): React.JSX.Element {
-  const all = useFeedStore((s) => s.posts);
-  const hasMore = useFeedStore((s) => s.hasMore);
-  const posts = useMemo(() => openablePosts(all), [all]);
-  const loadMore = useCallback(() => void useFeedStore.getState().loadMore(), []);
   return <ViewerPages {...props} posts={posts} hasMore={hasMore} loadMore={loadMore} />;
 }
 
@@ -287,15 +274,12 @@ function ViewerPages({
   // whole-pixel number, so no edge of the next post shows (src/lib/feedListLayout.ts).
   const { cardHeight, snapInterval } = useMemo(() => {
     const full = feedListLayout({
-      rows: false,
       pageHeight: height,
-      headerH: 0,
       topInset: 0,
       topSpace: 0,
-      hasPosts: true,
       pixelRatio: PixelRatio.get(),
     });
-    return { cardHeight: full.cardHeight ?? height, snapInterval: full.snapInterval };
+    return { cardHeight: full.cardHeight, snapInterval: full.snapInterval };
   }, [height]);
   const paging = paged ? fullScreenPaging(snapInterval) : null;
 

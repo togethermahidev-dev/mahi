@@ -10,8 +10,8 @@
  */
 import { VIEWER } from '@/constants/tokens';
 
-/** What the viewer shows: a profile's posts, the feed, or one post (shared in a chat). */
-export type ViewerFrom = 'profile' | 'feed' | 'post';
+/** What the viewer shows: a profile's posts, or one post (shared in a chat). */
+export type ViewerFrom = 'profile' | 'post';
 
 /** Whether up and down moves between posts. One post on its own stays put. */
 export function viewerPages(from: ViewerFrom): boolean {

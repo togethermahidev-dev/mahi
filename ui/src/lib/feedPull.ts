@@ -47,14 +47,9 @@ export function dragProgress(start: number, translationY: number, travel: number
   return Math.min(1, Math.max(0, start - translationY / travel));
 }
 
-/** Whether the "Switch to camera" pill floats over the feed: open, full screen, at the first post. */
-export function switchPillShown(s: {
-  open: boolean;
-  atTop: boolean;
-  locked: boolean;
-  rows: boolean;
-}): boolean {
-  return s.open && s.atTop && !s.locked && !s.rows;
+/** Whether the "Switch to camera" pill floats over the feed: open, at the first post. */
+export function switchPillShown(s: { open: boolean; atTop: boolean; locked: boolean }): boolean {
+  return s.open && s.atTop && !s.locked;
 }
 
 /** How see-through the pill is: gone over the first part of a swipe back, so never mid-morph. */

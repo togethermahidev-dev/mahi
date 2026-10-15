@@ -35,7 +35,6 @@ import { cameraFeedMorph } from '@/lib/cameraFeedMorph';
 import { bellIcons, bellPillOpacity, bellScroll, feedSideIcon } from '@/lib/bellPill';
 import { detentProgress, releaseDetent, type Detent } from '@/lib/detent';
 import { dragProgress, feedPullDown, switchPillShown } from '@/lib/feedPull';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { lockedGapContent, lockPill } from '@/lib/feedLock';
 import { feedChromeOpacity, feedHeaderLook, headerSlide } from '@/lib/feedHeader';
 import { useFeedStore, useTagStore, useUserStore } from '@/store';
@@ -76,9 +75,9 @@ export default function CameraFeedPage({
   // The camera is the front sheet: swipe up and it slides up, leaving a strip under the header,
   // with the feed behind it — the mirror of the pull down (owner, 2026-10-08).
   const strip = useMemo(() => cameraStrip(page, headerH), [page, headerH]);
-  const rowsTop = feedTop(strip);
+  const feedTopY = feedTop(strip);
   // A locked feed doesn't open: the camera lifts a little (lockedGap) and the gap underneath says
-  // why and what to do (owner, 2026-10-08). No feed rows show.
+  // why and what to do (owner, 2026-10-08). No feed posts show.
   const feedLocked = useFeedStore((s) => s.loaded && s.locked);
   // Until the feed itself has loaded there is nothing to open onto, so the swipe up lifts the
   // camera the same small way and the gap says loading / Try again (owner, 2026-10-09: an empty
@@ -219,7 +218,6 @@ export default function CameraFeedPage({
   // alongside the list's own scrolling (the `feedList` Native gesture, as the page swipe does) and
   // only takes over at the top with a downward drag (feedPullDown); below it the list pages. Not
   // the camera's gesture: the camera has one vertical pan only (RULES.md "Swipe pages").
-  const rowsOn = useFeatureFlag('feed-rows');
   const [feedAtTop, setFeedAtTop] = useState(true);
   const listAtTop = useSharedValue(true);
   const onTopChange = useCallback(
@@ -229,7 +227,7 @@ export default function CameraFeedPage({
     },
     [listAtTop]
   );
-  const pullOn = feedOpen && !locked && !rowsOn;
+  const pullOn = feedOpen && !locked;
   const pullX = useSharedValue(0);
   const pullY = useSharedValue(0);
   const pullDecided = useSharedValue(false);
@@ -306,10 +304,10 @@ export default function CameraFeedPage({
   );
   const switchPill = useMemo(
     () => ({
-      shown: switchPillShown({ open: feedOpen, atTop: feedAtTop, locked, rows: rowsOn }),
+      shown: switchPillShown({ open: feedOpen, atTop: feedAtTop, locked }),
       morph: progress,
     }),
-    [feedOpen, feedAtTop, locked, rowsOn, progress]
+    [feedOpen, feedAtTop, locked, progress]
   );
 
   // Locked: the camera slides up by `lift` (a sixth of the page), rounding its corners. Open: the
@@ -407,7 +405,7 @@ export default function CameraFeedPage({
             onOverlayChange={onOverlayChange}
             listGesture={feedList}
             isActive={active && feedOpen && !locked}
-            topInset={rowsTop - headerH}
+            topInset={feedTopY - headerH}
             onTopChange={onTopChange}
             switchPill={switchPill}
           />
@@ -461,7 +459,7 @@ export default function CameraFeedPage({
         style={[styles.header, feedHeaderStyle]}
         pointerEvents={feedOpen ? 'box-none' : 'none'}
       >
-        {header(false, feedHeaderLook({ rows: rowsOn, hasPosts }))}
+        {header(false, feedHeaderLook(hasPosts))}
       </Reanimated.View>
 
       {/* Locked: the lifted camera takes a tap or a swipe down back to the camera. (Open, the

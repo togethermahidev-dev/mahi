@@ -1,7 +1,6 @@
 /**
- * The feed's two layouts (owner, 2026-10-09): full-screen posts, one per screen (switch
- * `feed-rows` off, the default), or rows (on). Pure geometry, unit-tested; the screen is
- * src/screens/FeedScreen.tsx.
+ * The feed's layout (owner, 2026-10-09): full-screen posts, one per screen. Pure geometry,
+ * unit-tested; the screen is src/screens/FeedScreen.tsx.
  */
 import {
   feedListLayout,
@@ -12,10 +11,10 @@ import {
   snapBack,
 } from '@/lib/feedListLayout';
 
-const base = { pageHeight: 800, headerH: 100, topInset: 8, topSpace: 40, hasPosts: true };
+const base = { pageHeight: 800, topInset: 8, topSpace: 40 };
 
-describe('feedListLayout — full-screen posts (switch off, the default)', () => {
-  const full = feedListLayout({ ...base, rows: false });
+describe('feedListLayout — full-screen posts', () => {
+  const full = feedListLayout(base);
 
   it('makes each post one page tall and snaps one post per page', () => {
     expect(full.cardHeight).toBe(800);
@@ -23,19 +22,18 @@ describe('feedListLayout — full-screen posts (switch off, the default)', () =>
   });
 
   it('starts the first post at the top: the header and banners float over it', () => {
-    expect(full.paddingTop).toBe(0);
     // Room kept on the first post for what floats over it (its small photo stays clear).
     expect(full.firstTopSpace).toBe(8 + 40);
   });
 
   it('every snap lands on a whole post: post n starts at n pages', () => {
     for (const n of [0, 1, 2, 7]) {
-      expect(full.paddingTop + n * full.cardHeight!).toBe(n * full.snapInterval!);
+      expect(n * full.cardHeight).toBe(n * full.snapInterval!);
     }
   });
 
   it('never snaps before the page has a size', () => {
-    expect(feedListLayout({ ...base, rows: false, pageHeight: 0 }).snapInterval).toBeUndefined();
+    expect(feedListLayout({ ...base, pageHeight: 0 }).snapInterval).toBeUndefined();
   });
 
   // Owner, 2026-10-10: "no white bar or edges between the scrolls". A page height that isn't a
@@ -60,19 +58,11 @@ describe('feedListLayout — full-screen posts (switch off, the default)', () =>
       [811.49, 3.5],
       [852, 3],
     ])('a %f pt page at %fx: the post and the snap are the same whole-pixel number', (h, ratio) => {
-      const l = feedListLayout({ ...base, rows: false, pageHeight: h, pixelRatio: ratio });
+      const l = feedListLayout({ ...base, pageHeight: h, pixelRatio: ratio });
       expect(l.snapInterval).toBe(l.cardHeight);
-      expect(Math.abs(l.cardHeight! * ratio - Math.round(l.cardHeight! * ratio))).toBeLessThan(
-        1e-6
-      );
+      expect(Math.abs(l.cardHeight * ratio - Math.round(l.cardHeight * ratio))).toBeLessThan(1e-6);
       // Thirty posts down, the thirtieth still starts exactly on a snap.
-      expect(30 * l.cardHeight!).toBe(30 * l.snapInterval!);
-    });
-
-    it('rows are untouched by the pixel ratio', () => {
-      expect(feedListLayout({ ...base, rows: true, pixelRatio: 3 })).toEqual(
-        feedListLayout({ ...base, rows: true })
-      );
+      expect(30 * l.cardHeight).toBe(30 * l.snapInterval!);
     });
   });
 });
@@ -143,29 +133,13 @@ describe('showsEndNote — loading more / couldn’t load more, over the last po
   const posts = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
   it('shows on the last post while more are loading or after a failed load', () => {
-    expect(showsEndNote({ rows: false, posts, inViewId: 'c', busy: true, failed: false })).toBe(
-      true
-    );
-    expect(showsEndNote({ rows: false, posts, inViewId: 'c', busy: false, failed: true })).toBe(
-      true
-    );
+    expect(showsEndNote({ posts, inViewId: 'c', busy: true, failed: false })).toBe(true);
+    expect(showsEndNote({ posts, inViewId: 'c', busy: false, failed: true })).toBe(true);
   });
 
   it('not on earlier posts, and not when there is nothing to say', () => {
-    expect(showsEndNote({ rows: false, posts, inViewId: 'b', busy: true, failed: true })).toBe(
-      false
-    );
-    expect(showsEndNote({ rows: false, posts, inViewId: 'c', busy: false, failed: false })).toBe(
-      false
-    );
-    expect(showsEndNote({ rows: false, posts: [], inViewId: null, busy: true, failed: true })).toBe(
-      false
-    );
-  });
-
-  it('rows keep their own footer', () => {
-    expect(showsEndNote({ rows: true, posts, inViewId: 'c', busy: true, failed: true })).toBe(
-      false
-    );
+    expect(showsEndNote({ posts, inViewId: 'b', busy: true, failed: true })).toBe(false);
+    expect(showsEndNote({ posts, inViewId: 'c', busy: false, failed: false })).toBe(false);
+    expect(showsEndNote({ posts: [], inViewId: null, busy: true, failed: true })).toBe(false);
   });
 });

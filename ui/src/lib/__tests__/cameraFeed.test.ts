@@ -17,7 +17,7 @@ describe('cameraStrip — the camera slid up while the feed is showing', () => {
   });
 });
 
-describe('feedTop — where the feed’s rows start', () => {
+describe('feedTop — where the feed starts', () => {
   it('is just under the header', () => {
     expect(feedTop(cameraStrip(page, 100))).toBe(100 + 8);
   });
