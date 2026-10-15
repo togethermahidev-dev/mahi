@@ -192,6 +192,24 @@ Each is a setting only the owner can change. Tick it here when done.
 
 ## Review log
 
+### 2026-10-15: full review (database, server functions, app, website, staff portal, secrets)
+
+Read from the code and migration files; the live database tools were not connected, so nothing
+was checked against prod. Local database tests: 1530 pass, the same 2 as before fail
+(`messages_test` set-up, `staff_admins_test`). No secrets in tracked files or git history; no
+website XSS or open redirect; no High finding.
+
+| Finding | How bad | Fix | State |
+|---|---|---|---|
+| Comments are written straight into the table: no length cap, client-set `created_at`, and a push for every comment | Medium | Column insert grant, length check, once-a-day push per pair (or an `add_comment` function with a daily cap) | Open |
+| Message requests: no daily cap on new requests or shared posts; a declined sender can unsend and send again to push again | Medium | `check_can_send` refuses after a decline and counts unsent messages; daily cap on new requests | Open |
+| Sign-in codes: 5 tries a code and 5 codes an hour per email, but no daily cap, so slow guessing across many accounts adds up | Medium | Cap failed tries per email per day; address limit on verify, reset and complete-signup; rate-limit `check-email` | Open |
+| Staff powers need only a password: `require_staff` doesn't ask for a second step (`aal2`) | Medium | `require_staff` refuses without `aal2`; a code step at staff sign-in | Open |
+| Contacts texted an invite: name and number kept while the app said nothing is saved | Medium | Declared on the contacts screen and in the permission text (owner chose to keep and declare) | Fixed in the app 2026-10-15; permission text needs build 14 |
+| PostHog can geolocate some events (no `disableGeoip`), against the rule above | Medium | `disableGeoip: true` where PostHog is set up | Owner to decide |
+| Usernames and names have no server-side format check (lookalikes, "Mahi Team" as a name in pushes) | Medium–low | Username format and case-blind unique index; clean and cap names | Open |
+| Smaller: sign-up accepts weaker passwords than reset; a private account's next post shows to a stranger who tagged it; blocking escapes a tag; reaction removals and "declined" visible through live updates; suggestions with no page cap; no caption cap on new posts; error details to Sentry; `db.sh try` and backups hardening; staff sign-out by link | Low | One small fix each | Open |
+
 ### 2026-10-08: full review (server functions, database, staff portal, app, website, secrets)
 
 | Finding | How bad | Fix | State |
