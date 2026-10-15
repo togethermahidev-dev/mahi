@@ -7,6 +7,9 @@
  *   - every native build: pnpm release:prepare                (build +1, this back to 0)
  *
  * History (newest first):
+ *   build 14 · 0 — native build 14: Google sign-in built in (switched off), Copy link with
+ *     expo-clipboard, the App Clip reads /i/<username>/<code>, contacts and location permission
+ *     wording; everything since 13.56: feed rows removed, 20 switches made standard (2026-10-15)
  *   build 13 · 56 — security fixes: comments go through the server (500 characters, no double
  *     posts, limits), reactions arrive with their message, sign-up shows the username rule; one
  *     shared profile picture everywhere; the contacts screen says what is kept when you text an
@@ -214,4 +217,4 @@
  *   build 10 · 11 — tag picker says "tagged you, can't tag back" (2026-09-28)
  *   build 10 · 09 — carried over from the hand-typed counter in Settings (2026-09-23)
  */
-export const OTA_NUMBER = 56;
+export const OTA_NUMBER = 0;
