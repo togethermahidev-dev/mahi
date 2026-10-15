@@ -207,14 +207,15 @@ website XSS or open redirect; no High finding.
 
 | Finding | How bad | Fix | State |
 |---|---|---|---|
-| Comments are written straight into the table: no length cap, client-set `created_at`, and a push for every comment | Medium | Column insert grant, length check, once-a-day push per pair (or an `add_comment` function with a daily cap) | Open |
-| Message requests: no daily cap on new requests or shared posts; a declined sender can unsend and send again to push again | Medium | `check_can_send` refuses after a decline and counts unsent messages; daily cap on new requests | Open |
-| Sign-in codes: 5 tries a code and 5 codes an hour per email, but no daily cap, so slow guessing across many accounts adds up | Medium | Cap failed tries per email per day; address limit on verify, reset and complete-signup; rate-limit `check-email` | Open |
-| Staff powers need only a password: `require_staff` doesn't ask for a second step (`aal2`) | Medium | `require_staff` refuses without `aal2`; a code step at staff sign-in | Open |
+| Comments are written straight into the table: no length cap, client-set `created_at`, and a push for every comment | Medium | `add_comment` only (500 characters, 10 a minute, 200 a day, client id makes retries safe); one comment notice per person per post every 10 minutes | Built 2026-10-15 (20261015100000 + next OTA); waiting for the push |
+| Message requests: no daily cap on new requests or shared posts; a declined sender can unsend and send again to push again | Medium | 20 new requests a day; a request waits for an answer even unsent or declined (still quiet) | Built 2026-10-15 (20261015100000); waiting for the push |
+| Sign-in codes: 5 tries a code and 5 codes an hour per email, but no daily cap, so slow guessing across many accounts adds up | Medium | 15 wrong tries a day per email; address limits on verify, reset, complete-signup and check-email; one password rule; tighter email check | Built 2026-10-15; waiting for the six function deploys |
+| Staff powers need only a password: `require_staff` doesn't ask for a second step (`aal2`) | Medium | `require_staff` and `is_staff` need `aal2`; the portal asks for an authenticator code; sign-out only by the button | Built 2026-10-15 (20261015110000 + staff portal); waiting for the push |
 | Contacts texted an invite: name and number kept while the app said nothing is saved | Medium | Declared on the contacts screen and in the permission text (owner chose to keep and declare) | Fixed in the app 2026-10-15; permission text needs build 14 |
 | PostHog can geolocate some events (no `disableGeoip`), against the rule above | Medium | Owner chose to keep it: the rule and the privacy draft now say so | Accepted 2026-10-15 |
 | Usernames and names have no server-side format check (lookalikes, "Mahi Team" as a name in pushes) | Medium–low | Username format and case-blind unique index; clean and cap names | Open |
-| Smaller: sign-up accepts weaker passwords than reset; a private account's next post shows to a stranger who tagged it; blocking escapes a tag; reaction removals and "declined" visible through live updates; suggestions with no page cap; no caption cap on new posts; error details to Sentry; `db.sh try` and backups hardening; staff sign-out by link | Low | One small fix each | Open |
+| Write rights nobody used (the app's settings, changing likes and blocks, deleting profiles), already refused by the rules | Low (defence in depth) | Rights closed | Built 2026-10-15 (20261015120000); waiting for the push |
+| Smaller: a private account's next post shows to a stranger who tagged it; blocking escapes a tag; reaction removals and "declined" visible through live updates; suggestions with no page cap; no caption cap on new posts; error details to Sentry; `db.sh try` and backups hardening | Low | One small fix each | Open |
 
 ### 2026-10-08: full review (server functions, database, staff portal, app, website, secrets)
 
