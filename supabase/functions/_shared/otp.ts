@@ -29,7 +29,7 @@ export function json(body: unknown, status = 200): Response {
 export function isValidEmail(email: unknown): email is string {
   if (typeof email !== "string") return false;
   const trimmed = email.trim();
-  return trimmed.length <= 254 && /^[^\s@<>,;"'()]+@[^\s@<>,;"'()]+\.[^\s@<>,;"'()]+$/.test(trimmed);
+  return trimmed.length <= 254 && /^[^\s@<>,;"()]+@[^\s@<>,;"()]+\.[^\s@<>,;"()]+$/.test(trimmed);
 }
 
 // otp_codes.purpose (migration 20261001100000): sign-up and reset codes never count for each other.

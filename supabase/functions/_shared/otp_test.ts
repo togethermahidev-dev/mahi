@@ -54,11 +54,12 @@ Deno.test("email check", () => {
 });
 
 Deno.test("email check: refuses characters that could break out of a header or a page, and over 254", () => {
-  for (const c of ["<", ">", ",", ";", '"', "'", "(", ")"]) {
+  for (const c of ["<", ">", ",", ";", '"', "(", ")"]) {
     assert(!isValidEmail(`a${c}b@c.co`), `local part with ${c}`);
     assert(!isValidEmail(`ab@c${c}d.co`), `domain with ${c}`);
   }
   assert(!isValidEmail("a@b.co>, x@y.co"));
+  assert(isValidEmail("o'brien@example.com"), "an apostrophe is a real address character");
   const domain = "@" + "d".repeat(60) + ".co";
   assert(isValidEmail("a".repeat(254 - domain.length) + domain), "254 characters is fine");
   assert(!isValidEmail("a".repeat(255 - domain.length) + domain), "255 is not");
