@@ -36,6 +36,15 @@ const config = {
     ['expo-secure-store', { configureAndroidBackup: true, faceIDPermission: false }],
     // Sign in with Apple (build 13+; src/lib/appleAuthModule.ts). Adds the capability.
     'expo-apple-authentication',
+    // Google sign-in (build 14+; src/lib/googleAuthModule.ts, switch `auth-google-signin`). Adds
+    // the URL scheme Google's sheet returns to: the iPhone OAuth client ID turned around. Must
+    // match GOOGLE_IOS_CLIENT_ID in src/lib/googleSignIn.ts (a test checks).
+    [
+      '@react-native-google-signin/google-signin',
+      {
+        iosUrlScheme: 'com.googleusercontent.apps.951153820499-2ci6or7hpikj9ga6cfv8ajt8vs488dgf',
+      },
+    ],
     ['expo-notifications', { color: ACCENT, defaultChannel: 'default' }],
     // Mahi's own Swift (build 13+): the Control Centre / lock screen button "Post a workout" (iOS
     // 18+, switch `control-post-workout`), added to the widget extension below, and its intents,

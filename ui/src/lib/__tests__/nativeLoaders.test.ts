@@ -18,6 +18,7 @@ const optionalGet = jest.fn();
 const contactsRequired = jest.fn();
 const nativeViewRequired = jest.fn();
 const appleAuthRequired = jest.fn();
+const googleSigninRequired = jest.fn();
 
 jest.mock('react-native', () => ({
   TurboModuleRegistry: { get: (name: string) => turboGet(name) },
@@ -38,6 +39,10 @@ jest.mock('../../widgets/liveTagWidgets', () => {
 jest.mock('expo-apple-authentication', () => {
   appleAuthRequired();
   return { isAvailableAsync: jest.fn(), signInAsync: jest.fn() };
+});
+jest.mock('@react-native-google-signin/google-signin', () => {
+  googleSigninRequired();
+  return { GoogleSignin: { configure: jest.fn(), signIn: jest.fn() }, statusCodes: {} };
 });
 jest.mock('expo-contacts', () => {
   contactsRequired();
@@ -82,6 +87,7 @@ beforeEach(() => {
   contactsRequired.mockReset();
   nativeViewRequired.mockReset();
   appleAuthRequired.mockReset();
+  googleSigninRequired.mockReset();
   taskManagerRequired.mockReset();
   backgroundTaskRequired.mockReset();
   for (const k of Object.keys(nativeModules)) delete nativeModules[k];
@@ -408,6 +414,57 @@ describe('Sign in with Apple loader (expo-apple-authentication, build 13+)', () 
     expect(m.loadAppleAuth()).not.toBeNull();
     m.loadAppleAuth();
     expect(appleAuthRequired).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Google sign-in loader (@react-native-google-signin/google-signin, build 14+)', () => {
+  function loadGoogleModule(): typeof import('../googleAuthModule') {
+    let mod!: typeof import('../googleAuthModule');
+    jest.isolateModules(() => {
+      mod = jest.requireActual('../googleAuthModule');
+    });
+    return mod;
+  }
+
+  it('looks for the TurboModule by its native name', () => {
+    turboGet.mockReturnValue(null);
+    loadGoogleModule().hasNativeGoogleAuth();
+    expect(turboGet).toHaveBeenCalledWith('RNGoogleSignin');
+  });
+
+  it('never requires the package on a build without the module (builds 10 to 13)', () => {
+    turboGet.mockReturnValue(null);
+    const m = loadGoogleModule();
+    expect(m.hasNativeGoogleAuth()).toBe(false);
+    expect(m.loadGoogleAuth()).toBeNull();
+    expect(googleSigninRequired).not.toHaveBeenCalled();
+  });
+
+  it('treats a lookup that throws as missing', () => {
+    turboGet.mockImplementation(() => {
+      throw new Error('no');
+    });
+    const m = loadGoogleModule();
+    expect(m.hasNativeGoogleAuth()).toBe(false);
+    expect(m.loadGoogleAuth()).toBeNull();
+    expect(googleSigninRequired).not.toHaveBeenCalled();
+  });
+
+  it('is iPhone only', () => {
+    platform.OS = 'android';
+    turboGet.mockReturnValue({});
+    const m = loadGoogleModule();
+    expect(m.hasNativeGoogleAuth()).toBe(false);
+    expect(m.loadGoogleAuth()).toBeNull();
+    expect(googleSigninRequired).not.toHaveBeenCalled();
+  });
+
+  it('requires the package once when the module is there', () => {
+    turboGet.mockReturnValue({});
+    const m = loadGoogleModule();
+    expect(m.loadGoogleAuth()).not.toBeNull();
+    m.loadGoogleAuth();
+    expect(googleSigninRequired).toHaveBeenCalledTimes(1);
   });
 });
 

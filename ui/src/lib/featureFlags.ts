@@ -34,7 +34,7 @@ export const FEATURE_FLAGS = [
 
   // Sign-in
   'auth-apple-signin', // Sign in with Apple on the welcome screen; build 13+ iPhones only (default OFF, not released yet)
-  'auth-google-signin', // placeholder pill with nothing behind it yet
+  'auth-google-signin', // Google sign-in on the welcome screen; build 14+ iPhones only (default OFF, not released yet)
 
   // Sheets (owner, 2026-10-10)
   'native-short-sheets', // Invite a friend opens as the phone's own short sheet on builds that have it (default OFF until seen on a phone)
@@ -51,8 +51,8 @@ export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
  * with it off the app must never ask for the microphone, not even for a moment on cold start.
  * `camera-tap-focus`: needs build 11's native focus, so it waits to be switched on.
  * `identity-verification` and `purchases`: dormant until the owner sets up Didit / RevenueCat.
- * `auth-google-signin`: the Google button is a placeholder that does nothing yet, so it must
- * never show on the first screen while flags load, nor on a build with no PostHog key.
+ * `auth-google-signin`: Google sign-in, not released yet (owner, 2026-10-15), and it needs the
+ * owner's Supabase and Google settings first, so it never shows while flags load either.
  * Sign in with Apple, the lock-screen tracker and widget, the Control Centre button, Siri and
  * Spotlight: not released yet (owner, 2026-10-08), so none of
  * them shows for a moment on cold start.

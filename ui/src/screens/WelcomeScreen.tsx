@@ -12,8 +12,8 @@ import {
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useAppleSignIn } from '@/hooks/useAppleSignIn';
+import { useGoogleSignIn } from '@/hooks/useGoogleSignIn';
 import LoginSheet from '@/components/LoginSheet';
 import CreateAccountSheet from '@/components/CreateAccountSheet';
 import AccountabilityLoop from '@/components/AccountabilityLoop';
@@ -103,10 +103,13 @@ export default function WelcomeScreen({ onAuthComplete }: Props): React.JSX.Elem
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
   // Sign in with Apple: Apple's own button, on iPhones with build 13+ while the switch
-  // `auth-apple-signin` is on. Google is still a placeholder pill behind its own switch.
+  // `auth-apple-signin` is on. Google: a pill, on iPhones with build 14+ while the switch
+  // `auth-google-signin` is on.
   const apple = useAppleSignIn();
   const showApple = apple.shown && apple.sdk != null;
-  const showGoogle = useFeatureFlag('auth-google-signin');
+  const google = useGoogleSignIn();
+  const showGoogle = google.shown;
+  const signInError = apple.error || google.error;
   const red = dark ? COLORS.dangerSoft : COLORS.dangerDeep;
   // Opened from an invite link: say who sent it, once the invite has loaded.
   const invite = welcomeInvite(useInviteStore((s) => s.preview));
@@ -218,22 +221,24 @@ export default function WelcomeScreen({ onAuthComplete }: Props): React.JSX.Elem
               {showGoogle ? (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityState={{ busy: google.busy }}
+                  disabled={google.busy}
                   style={({ pressed }) => [
                     styles.button,
                     styles.buttonOutline,
                     { borderColor: sheetText },
-                    pressed && { opacity: ALPHA.a80 },
+                    (pressed || google.busy) && { opacity: ALPHA.a80 },
                   ]}
-                  onPress={() => {}}
+                  onPress={() => void google.signIn()}
                 >
                   <Text style={[styles.buttonText, { color: sheetText }]}>
                     Continue with Google
                   </Text>
                 </Pressable>
               ) : null}
-              {apple.error ? (
+              {signInError ? (
                 <Text style={[styles.error, { color: red }]} accessibilityLiveRegion="polite">
-                  {apple.error}
+                  {signInError}
                 </Text>
               ) : null}
             </View>

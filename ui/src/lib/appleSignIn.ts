@@ -78,19 +78,26 @@ export function appleName(parts: NameParts | null | undefined): {
   return { firstName, lastName, displayName: [firstName, lastName].filter(Boolean).join(' ') };
 }
 
-/** True when the signed-in account was made with, or is linked to, Apple. */
-export function isAppleUser(
+/**
+ * 'apple' or 'google' when the signed-in account was made with, or is linked to, one of them;
+ * null for an email account. Such an account is made by Supabase at its first sign-in, with no
+ * profile yet.
+ */
+export function socialProvider(
   user: { app_metadata?: { provider?: string; providers?: string[] } } | null | undefined
-): boolean {
+): 'apple' | 'google' | null {
   const meta = user?.app_metadata;
-  if (!meta) return false;
-  return meta.provider === 'apple' || (meta.providers ?? []).includes('apple');
+  if (!meta) return null;
+  const all = [meta.provider, ...(meta.providers ?? [])];
+  if (all.includes('apple')) return 'apple';
+  if (all.includes('google')) return 'google';
+  return null;
 }
 
 /** What the first profile read found. */
 export type ProfileStatus = 'loading' | 'present' | 'missing' | 'error';
 
-/** What the Apple account sees when its profile couldn't be read (after one retry). */
+/** What an Apple or Google account sees when its profile couldn't be read (after one retry). */
 export const PROFILE_LOAD_ERROR = {
   title: 'Couldn’t load your profile',
   body: 'Check your connection and try again.',
@@ -98,18 +105,18 @@ export const PROFILE_LOAD_ERROR = {
 } as const;
 
 /**
- * What a signed-in person sees. An Apple account with no profile row yet goes through the same
- * profile steps as an email sign-up; while its profile is loading, a plain wait, so the camera
+ * What a signed-in person sees. An Apple or Google account with no profile row yet goes through
+ * the same profile steps as an email sign-up; while its profile is loading, a plain wait, so the camera
  * never shows and then swaps away. A read that failed (already retried once) shows
  * PROFILE_LOAD_ERROR with Try again: with no profile, posting would quietly do nothing.
  * Email accounts are unchanged: their sign-up sheet saves the profile itself.
  */
 export function profileStep(input: {
-  apple: boolean;
+  social: boolean;
   status: ProfileStatus;
   hasProfile: boolean;
 }): 'app' | 'wait' | 'profile' | 'error' {
-  if (!input.apple || input.hasProfile) return 'app';
+  if (!input.social || input.hasProfile) return 'app';
   if (input.status === 'loading') return 'wait';
   if (input.status === 'missing') return 'profile';
   if (input.status === 'error') return 'error';

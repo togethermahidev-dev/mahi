@@ -4,7 +4,7 @@ import {
   appleNonce,
   appleSignInError,
   appleSignInShown,
-  isAppleUser,
+  socialProvider,
   profileStep,
   PROFILE_LOAD_ERROR,
 } from '../appleSignIn';
@@ -102,40 +102,49 @@ describe('appleName (the name Apple gives on the first sign-in only)', () => {
   });
 });
 
-describe('isAppleUser', () => {
-  it('is true for an account made or linked with Apple', () => {
-    expect(isAppleUser({ app_metadata: { provider: 'apple' } })).toBe(true);
+describe('socialProvider (an account made with, or linked to, Apple or Google)', () => {
+  it('is apple for an account made or linked with Apple', () => {
+    expect(socialProvider({ app_metadata: { provider: 'apple' } })).toBe('apple');
     expect(
-      isAppleUser({ app_metadata: { provider: 'email', providers: ['email', 'apple'] } })
-    ).toBe(true);
+      socialProvider({ app_metadata: { provider: 'email', providers: ['email', 'apple'] } })
+    ).toBe('apple');
   });
 
-  it('is false for an email account or no account', () => {
-    expect(isAppleUser({ app_metadata: { provider: 'email', providers: ['email'] } })).toBe(false);
-    expect(isAppleUser({ app_metadata: {} })).toBe(false);
-    expect(isAppleUser(null)).toBe(false);
+  it('is google for an account made or linked with Google', () => {
+    expect(socialProvider({ app_metadata: { provider: 'google' } })).toBe('google');
+    expect(
+      socialProvider({ app_metadata: { provider: 'email', providers: ['email', 'google'] } })
+    ).toBe('google');
+  });
+
+  it('is null for an email account or no account', () => {
+    expect(
+      socialProvider({ app_metadata: { provider: 'email', providers: ['email'] } })
+    ).toBeNull();
+    expect(socialProvider({ app_metadata: {} })).toBeNull();
+    expect(socialProvider(null)).toBeNull();
   });
 });
 
-describe('profileStep (an Apple account with no profile yet goes through the profile steps)', () => {
+describe('profileStep (an Apple or Google account with no profile yet goes through the profile steps)', () => {
   it('waits while the profile is loading, so the camera never flashes up first', () => {
-    expect(profileStep({ apple: true, status: 'loading', hasProfile: false })).toBe('wait');
+    expect(profileStep({ social: true, status: 'loading', hasProfile: false })).toBe('wait');
   });
 
-  it('asks for the profile when an Apple account has none', () => {
-    expect(profileStep({ apple: true, status: 'missing', hasProfile: false })).toBe('profile');
+  it('asks for the profile when an Apple or Google account has none', () => {
+    expect(profileStep({ social: true, status: 'missing', hasProfile: false })).toBe('profile');
   });
 
   it('goes into the app once the profile is saved', () => {
-    expect(profileStep({ apple: true, status: 'missing', hasProfile: true })).toBe('app');
-    expect(profileStep({ apple: true, status: 'present', hasProfile: true })).toBe('app');
+    expect(profileStep({ social: true, status: 'missing', hasProfile: true })).toBe('app');
+    expect(profileStep({ social: true, status: 'present', hasProfile: true })).toBe('app');
   });
 
   // Walkthrough 2026-10-07: an Apple account let into the app with no profile can't post, and
   // nothing says why. After the read has been tried twice, a plain error with Try again.
   it('a failed profile read shows the error step, not the app with no profile', () => {
-    expect(profileStep({ apple: true, status: 'error', hasProfile: false })).toBe('error');
-    expect(profileStep({ apple: true, status: 'error', hasProfile: true })).toBe('app');
+    expect(profileStep({ social: true, status: 'error', hasProfile: false })).toBe('error');
+    expect(profileStep({ social: true, status: 'error', hasProfile: true })).toBe('app');
   });
 
   it('says what went wrong in plain words', () => {
@@ -147,7 +156,7 @@ describe('profileStep (an Apple account with no profile yet goes through the pro
   });
 
   it('leaves email accounts exactly as today (their sheet saves the profile itself)', () => {
-    expect(profileStep({ apple: false, status: 'loading', hasProfile: false })).toBe('app');
-    expect(profileStep({ apple: false, status: 'missing', hasProfile: false })).toBe('app');
+    expect(profileStep({ social: false, status: 'loading', hasProfile: false })).toBe('app');
+    expect(profileStep({ social: false, status: 'missing', hasProfile: false })).toBe('app');
   });
 });

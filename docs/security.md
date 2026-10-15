@@ -105,6 +105,11 @@ means "trusted": always ask what a stranger with a fresh account could read or w
   hook refuses an email sign-up without a stamp from the last 5 minutes, so the public sign-up
   address can't be used to grab an email (20261008130000).
 - **A password change signs out every session** (reset-password, and any future change-password).
+- **Apple and Google accounts are made by Supabase at their first sign-in** (`signInWithIdToken`);
+  the Before User Created hook lets only `apple` and `google` through besides `complete-signup`'s email
+  sign-ups. Apple passes a hashed nonce. Google can't with the free library, so its provider runs with
+  Skip nonce check: the token's signature, expiry and Mahi's client IDs are still checked
+  (`docs/integrations.md`, Google sign-in).
 
 ## The app
 

@@ -6,7 +6,7 @@ import { saveAppleToken } from '@/api/auth';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { hasNativeAppleAuth, loadAppleAuth, type AppleAuthSdk } from '@/lib/appleAuthModule';
 import { appleName, appleNonce, appleSignInError, appleSignInShown } from '@/lib/appleSignIn';
-import { useSignUpStore } from '@/store';
+import { fillSignUpName, saveNameOnAccount } from '@/lib/signInName';
 import { Sentry, reportError } from '@/lib/sentry';
 import { posthog } from '@/lib/posthog';
 
@@ -66,12 +66,7 @@ export function useAppleSignIn(): {
       // Apple gives the name on the first sign-in only. Keep it for the profile step before
       // signing in (signing in moves straight on to that step).
       const name = appleName(credential.fullName);
-      if (name.firstName || name.lastName) {
-        const form = useSignUpStore.getState();
-        form.setField('firstName', name.firstName);
-        form.setField('lastName', name.lastName);
-        form.setField('displayName', name.displayName);
-      }
+      fillSignUpName(name);
 
       const { error: signInError } = await supabase.auth.signInWithIdToken({
         provider: 'apple',
@@ -87,18 +82,7 @@ export function useAppleSignIn(): {
       void saveAppleToken(credential.authorizationCode);
 
       // Also kept on the account, so a closed app still has it (Supabase's own advice).
-      if (name.firstName || name.lastName) {
-        const { error: nameError } = await supabase.auth.updateUser({
-          data: {
-            full_name: name.displayName,
-            given_name: name.firstName,
-            family_name: name.lastName,
-          },
-        });
-        if (nameError) {
-          reportError(nameError, { flow: 'auth', action: 'appleSaveName', level: 'warning' });
-        }
-      }
+      await saveNameOnAccount(name, 'appleSaveName');
     } catch (e) {
       const text = appleSignInError(e);
       if (text) {

@@ -139,8 +139,18 @@ own button on the welcome screen on iPhones with build 13+ (the `expo-apple-auth
 where Apple says sign-in works; off hides it. Builds 10–12, Android and the web never show it. In PostHog
 it is off (2026-10-08) until the owner releases it.
 
-**Sign-in placeholder**: `auth-google-signin` (**default off** since 2026-10-07, so it never flashes up while flags load) — a pill on the welcome screen with no sign-in behind it
-yet; tapping it does nothing. At 0% in PostHog (checked 2026-10-07).
+**Google sign-in**: `auth-google-signin` (**default off**; not released yet, owner 2026-10-15). Shows the
+"Continue with Google" pill on the welcome screen on iPhones with build 14+ (the
+`@react-native-google-signin/google-signin` native module); tapping it opens Google's sheet and signs in
+to Supabase with Google's token. A new account then goes through the same profile steps as a new Apple
+account. Builds 10–13, Android and the web never show it, whatever the switch says. At 0% in PostHog
+(checked 2026-10-07). **Before switching it on** (owner, once build 14 is out), in this order:
+1. Supabase → Authentication → Sign In / Providers → Google: enable it. Client IDs (comma-separated, web
+   first): `951153820499-isrnj5u7e3liq877c0ts761lbpktrodt.apps.googleusercontent.com,951153820499-2ci6or7hpikj9ga6cfv8ajt8vs488dgf.apps.googleusercontent.com`.
+   Client Secret: the Web client's secret (from Google Cloud; type it in yourself). Turn **Skip nonce check**
+   on (needed for iPhone sign-in; see `docs/integrations.md`). Save.
+2. Google Auth Platform → Audience → Publish app (out of Testing, so anyone can sign in).
+3. PostHog: `auth-google-signin` to 100%. No new build or update needed.
 
 ## Build 13 native features: off switches (owner, 2026-10-07)
 

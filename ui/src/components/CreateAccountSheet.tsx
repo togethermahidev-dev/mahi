@@ -64,11 +64,13 @@ interface Props {
   onDismiss: () => void;
   onAuthComplete: () => void;
   /**
-   * Set for a new Sign in with Apple account (already signed in, no profile yet): the sheet
+   * Set for a new Apple or Google account (already signed in, no profile yet): the sheet
    * starts at the details step, skips email, password and code, and saves the profile for this
    * account. Closing it signs out (the caller does that in onDismiss).
    */
-  appleUserId?: string;
+  socialUserId?: string;
+  /** Which one made that account, for the sign-up count. */
+  socialProvider?: 'apple' | 'google' | null;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -76,11 +78,13 @@ export default function CreateAccountSheet({
   visible,
   onDismiss,
   onAuthComplete,
-  appleUserId,
+  socialUserId,
+  socialProvider,
 }: Props): React.JSX.Element {
-  const apple = appleUserId != null;
-  // Apple accounts skip email, password and code: their steps are 3 (details) and 4 (profile).
-  const firstStep = apple ? 3 : 1;
+  const social = socialUserId != null;
+  // Apple and Google accounts skip email, password and code: their steps are 3 (details) and 4
+  // (profile).
+  const firstStep = social ? 3 : 1;
   const { dark } = useAppTheme();
   const bg = dark ? COLORS.bgDark : COLORS.white;
   const text = dark ? COLORS.white : COLORS.inkDeep;
@@ -96,10 +100,10 @@ export default function CreateAccountSheet({
   const invitePreview = useInviteStore((s) => s.preview);
   const pendingInvite = useInviteStore((s) => s.pendingToken);
   const inviteChecked = useInviteStore((s) => s.previewChecked);
-  // The invite the card below has said (step 1, or step 3 for Apple): who sent it and that you'll
-  // follow each other. Creating the account with it shown is the yes to it, so it's claimed once
-  // the profile is saved. Any other invite is asked about after sign-up (InviteConfirmSheet).
-  const inviteOnCard = invitePreview?.open && step === (apple ? 3 : 1) ? pendingInvite : null;
+  // The invite the card below has said (step 1, or step 3 for Apple and Google): who sent it and
+  // that you'll follow each other. Creating the account with it shown is the yes to it, so it's
+  // claimed once the profile is saved. Any other invite is asked about after sign-up (InviteConfirmSheet).
+  const inviteOnCard = invitePreview?.open && step === (social ? 3 : 1) ? pendingInvite : null;
   const shownInvite = useRef<string | null>(null);
   useEffect(() => {
     if (inviteOnCard) shownInvite.current = inviteOnCard;
@@ -156,17 +160,17 @@ export default function CreateAccountSheet({
     reset: resetForm,
   } = useSignUpStore();
 
-  // Apple account: pre-fill the name Apple gave (kept in the form at sign-in, and on the account
-  // in case the app was closed since). Never overwrites what was typed.
-  const appleMeta = useAuthStore((st) => (apple ? st.user?.user_metadata : undefined));
+  // Apple or Google account: pre-fill the name it gave (kept in the form at sign-in, and on the
+  // account in case the app was closed since). Never overwrites what was typed.
+  const socialMeta = useAuthStore((st) => (social ? st.user?.user_metadata : undefined));
   useEffect(() => {
-    if (!apple || !visible) return;
-    const name = appleName(appleMeta);
+    if (!social || !visible) return;
+    const name = appleName(socialMeta);
     const form = useSignUpStore.getState();
     if (!form.firstName && name.firstName) form.setField('firstName', name.firstName);
     if (!form.lastName && name.lastName) form.setField('lastName', name.lastName);
     if (!form.displayName && name.displayName) form.setField('displayName', name.displayName);
-  }, [apple, visible, appleMeta]);
+  }, [social, visible, socialMeta]);
 
   // ── Step logging ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -399,7 +403,7 @@ export default function CreateAccountSheet({
       setError('Select at least one fitness goal.');
       return;
     }
-    if (!apple && enteredCode.length < OTP_LENGTH) {
+    if (!social && enteredCode.length < OTP_LENGTH) {
       setError('Go back and enter the code from your email again.');
       return;
     }
@@ -407,9 +411,9 @@ export default function CreateAccountSheet({
     setLoading(true);
     try {
       let userId: string;
-      if (appleUserId) {
-        // Signed in with Apple already: only the profile is left to save.
-        userId = appleUserId;
+      if (socialUserId) {
+        // Signed in with Apple or Google already: only the profile is left to save.
+        userId = socialUserId;
       } else {
         // 1. Create the confirmed auth user server-side. complete-signup only
         //    does so for a code verify-otp accepted in the last 30 minutes; an
@@ -463,12 +467,13 @@ export default function CreateAccountSheet({
       posthog.capture('signup_completed', {
         fitness_goals: fitnessGoals,
         joined_via: joinedVia,
-        method: apple ? 'apple' : 'email',
+        method: social ? (socialProvider ?? 'apple') : 'email',
         $set_once: { joined_via: joinedVia },
       });
       Sentry.addBreadcrumb({ category: 'signup', message: 'Account created', level: 'info' });
-      // Email: the code is spent. Apple: the form held this account's details, so it's cleared.
-      if (apple) resetForm();
+      // Email: the code is spent. Apple or Google: the form held this account's details, so it's
+      // cleared.
+      if (social) resetForm();
       else await clearOTP();
 
       // 5. onAuthStateChange in App.tsx fires from signInWithPassword above,
@@ -525,7 +530,7 @@ export default function CreateAccountSheet({
       <SafeAreaView style={[styles.root, { backgroundColor: bg }]}>
         {/* Progress dots */}
         <View style={styles.dots}>
-          {(apple ? [3, 4] : [1, 2, 3, 4]).map((n) => (
+          {(social ? [3, 4] : [1, 2, 3, 4]).map((n) => (
             <View
               key={n}
               style={[styles.dot, { backgroundColor: text, opacity: step === n ? 1 : ALPHA.a20 }]}
@@ -753,8 +758,8 @@ export default function CreateAccountSheet({
             <View style={styles.step}>
               <Text style={[styles.title, { color: text }]}>Getting started</Text>
 
-              {/* Apple accounts skip step 1, so the invite is said here instead. */}
-              {apple && invitePreview ? (
+              {/* Apple and Google accounts skip step 1, so the invite is said here instead. */}
+              {social && invitePreview ? (
                 <View style={[styles.inviteCard, { backgroundColor: inputBg }]}>
                   <Text style={[styles.inviteWho, { color: text }]}>
                     @{invitePreview.username} invited you
@@ -966,7 +971,7 @@ export default function CreateAccountSheet({
 
           {/* Navigation */}
           <View style={styles.navRow}>
-            {(step > firstStep || apple) && (
+            {(step > firstStep || social) && (
               <Pressable
                 style={({ pressed }) => [
                   styles.navBtn,
@@ -976,7 +981,7 @@ export default function CreateAccountSheet({
                 ]}
                 onPress={() => {
                   setError('');
-                  // An Apple account's first step has Cancel instead: it signs out.
+                  // An Apple or Google account's first step has Cancel instead: it signs out.
                   if (step === firstStep) handleDismiss();
                   else setStep((s) => s - 1);
                 }}

@@ -111,7 +111,7 @@ two-stage camera swipes and one camera gesture for both directions (13.29–13.3
 says why and keeps a locked shutter (13.28); lock reason uses the server's has-posted mark (13.31).
 Launch crashes in 13.08 and 13.19–13.20 were animation-thread mistakes (rules now in RULES.md, Design
 System), fixed in 13.09 and 13.21. Supabase is over the free plan's data allowance: the owner is to
-upgrade to Pro before 10 Oct. Build 14 list: liquid ink transitions (Skia). (Camera tab wiggle dropped by the owner, 2026-10-15.)
+upgrade to Pro before 10 Oct. Build 14 list: liquid ink transitions (Skia); native Google sign-in, off (switch `auth-google-signin`; owner steps in `docs/integrations.md`). (Camera tab wiggle dropped by the owner, 2026-10-15.)
 Nothing here has been checked on a phone by Claude.
 
 ## State on 2026-10-08 (earlier)

@@ -61,7 +61,7 @@ import CreateAccountSheet from '@/components/CreateAccountSheet';
 import ListState from '@/components/ListState';
 import {
   PROFILE_LOAD_ERROR,
-  isAppleUser,
+  socialProvider,
   profileStep,
   type ProfileStatus,
 } from '@/lib/appleSignIn';
@@ -120,11 +120,11 @@ async function hydrateForUser(
   onProfile: (status: ProfileStatus) => void
 ): Promise<void> {
   try {
-    // One retry for a bad signal: an Apple account whose read fails is shown an error step.
+    // One retry for a bad signal: an Apple or Google account whose read fails gets an error step.
     let { data, error } = await getProfile(userId);
     if (error) ({ data, error } = await getProfile(userId));
     if (error) reportError(error, { flow: 'auth', action: 'getProfile', extra: { userId } });
-    // A new Apple account has no profile row yet; App then shows the profile steps.
+    // A new Apple or Google account has no profile row yet; App then shows the profile steps.
     onProfile(error ? 'error' : data ? 'present' : 'missing');
     if (data) {
       if (data.is_banned) {
@@ -177,8 +177,8 @@ export default function App(): React.JSX.Element {
   });
 
   const { session, isLoading, setSession, setIsLoading } = useAuthStore();
-  // What the first profile read found: a new Apple account (no profile yet) goes through the
-  // profile steps before the app.
+  // What the first profile read found: a new Apple or Google account (no profile yet) goes through
+  // the profile steps before the app.
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('loading');
   const profileId = useUserStore((s) => s.profile?.id);
 
@@ -306,9 +306,10 @@ export default function App(): React.JSX.Element {
       .finally(() => setSplashDone(true));
   }, []);
 
-  const appleStep = session
+  const provider = session ? socialProvider(session.user) : null;
+  const signUpStep = session
     ? profileStep({
-        apple: isAppleUser(session.user),
+        social: provider != null,
         status: profileStatus,
         hasProfile: profileId === session.user.id,
       })
@@ -335,8 +336,8 @@ export default function App(): React.JSX.Element {
         <StatusBar style="auto" />
       </>
     );
-  } else if (session && appleStep === 'wait') {
-    // A signed-in Apple account while its profile loads: a plain wait, never the camera first.
+  } else if (session && signUpStep === 'wait') {
+    // A signed-in Apple or Google account while its profile loads: a plain wait, never the camera first.
     content = (
       <>
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
@@ -345,8 +346,8 @@ export default function App(): React.JSX.Element {
         <StatusBar style="auto" />
       </>
     );
-  } else if (session && appleStep === 'error') {
-    // An Apple account whose profile couldn't be read (tried twice): say so, with Try again,
+  } else if (session && signUpStep === 'error') {
+    // An Apple or Google account whose profile couldn't be read (tried twice): say so, with Try again,
     // rather than let it into the app where posting would quietly do nothing.
     const userId = session.user.id;
     content = (
@@ -367,15 +368,17 @@ export default function App(): React.JSX.Element {
         <StatusBar style="auto" />
       </>
     );
-  } else if (session && appleStep === 'profile') {
-    // A new Apple account: the same profile steps as an email sign-up (details, then username
-    // and goals), pre-filled with Apple's name. Cancel signs out, back to the welcome screen.
+  } else if (session && signUpStep === 'profile') {
+    // A new Apple or Google account: the same profile steps as an email sign-up (details, then
+    // username and goals), pre-filled with the name it gave. Cancel signs out, back to the
+    // welcome screen.
     content = (
       <>
         <View style={{ flex: 1, backgroundColor: colors.bg }} />
         <CreateAccountSheet
           visible
-          appleUserId={session.user.id}
+          socialUserId={session.user.id}
+          socialProvider={provider}
           onDismiss={() => {
             signOut()
               .then(({ error }) => {

@@ -242,6 +242,50 @@ All drag gestures use RNGH `Gesture.Pan` + Reanimated shared values, running on 
 
 ---
 
+## Google sign-in — `ui/src/hooks/useGoogleSignIn.ts`
+
+**Status: built into build 14, off** (switch `auth-google-signin`, default off; owner, 2026-10-15).
+Native sign-in with `@react-native-google-signin/google-signin` (the free "Original" API), iPhone only.
+
+**How it works.** The welcome screen's "Continue with Google" pill shows only when the switch is on and
+the build has the native module `RNGoogleSignin` (build 14+). OTA updates also reach builds 10–13, so
+the package is never imported at the top level: `ui/src/lib/googleAuthModule.ts` asks
+`TurboModuleRegistry.get('RNGoogleSignin')` first and only then requires it (tested in
+`nativeLoaders.test.ts`). A tap sets the library up once (`GoogleSignin.configure` with the iPhone and
+Web client IDs from `ui/src/lib/googleSignIn.ts`), opens Google's sheet, takes the identity token and
+calls `supabase.auth.signInWithIdToken({ provider: 'google', token })`. Supabase makes the account at the
+first sign-in (the Before User Created hook already lets `google` through); the app then opens the same
+profile steps as a new Apple account (`profileStep` / `socialProvider` in `ui/src/lib/appleSignIn.ts`),
+pre-filled with Google's first and last name. Google's own copy of the sign-in is then dropped from the
+phone (`GoogleSignin.signOut`); Mahi keeps only its Supabase session. Closing Google's sheet says
+nothing; any other failure says one plain line.
+
+**Client IDs (not secret).** iPhone: `951153820499-2ci6or7hpikj9ga6cfv8ajt8vs488dgf.apps.googleusercontent.com`.
+Web: `951153820499-isrnj5u7e3liq877c0ts761lbpktrodt.apps.googleusercontent.com`. Both live in
+`ui/src/lib/googleSignIn.ts` and can change by update. The iPhone one's turned-around form,
+`com.googleusercontent.apps.951153820499-2ci6or7hpikj9ga6cfv8ajt8vs488dgf`, is the build's URL scheme
+(`ui/app.config.js`, the plugin's `iosUrlScheme`), so a new iPhone client needs a new build; a test
+checks the two match. The Web client's secret stays with the owner and goes only into Supabase.
+
+**Nonce.** The free API can't hand Google a nonce, and Google's iPhone sign-in puts its own in the token,
+which Supabase can't match. So the Google provider runs with **Skip nonce check** on (Supabase's docs say
+the same for iPhone). The token is still checked for Google's signature, expiry and Mahi's client IDs;
+what is lost is protection against a stolen, still-valid Google token being replayed within its hour.
+Apple sign-in keeps its nonce.
+
+**Owner steps, after build 14 is out, in this order:**
+1. Supabase → Authentication → Sign In / Providers → Google: enable it. Client IDs (comma-separated, web
+   first): `951153820499-isrnj5u7e3liq877c0ts761lbpktrodt.apps.googleusercontent.com,951153820499-2ci6or7hpikj9ga6cfv8ajt8vs488dgf.apps.googleusercontent.com`.
+   Client Secret: the Web client's secret from Google Cloud (type it in yourself). Turn **Skip nonce
+   check** on. Save.
+2. Google Auth Platform → Audience → Publish app, so any Google account can sign in (in Testing, only
+   listed test users can).
+3. PostHog `auth-google-signin` → 100%. No new build or update needed.
+Check on a phone: Continue with Google → pick an account → the profile steps (name filled in) → the
+camera. In Supabase → Authentication → Users the account shows provider Google.
+
+---
+
 ## PostHog — `ui/src/lib/posthog.ts`
 
 **Status: Active**
