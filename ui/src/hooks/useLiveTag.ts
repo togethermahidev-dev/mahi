@@ -126,7 +126,6 @@ function setWidget(
  */
 export function syncLiveTag(
   enabled: boolean,
-  photosOn: boolean,
   again: () => void = () => {}
 ): number | null {
   const widgets = loadLiveTagWidgets();
@@ -138,7 +137,7 @@ export function syncLiveTag(
   const loaded = openTagsLoaded && profile != null;
   const now = Date.now();
   const mates = openTags.map((t) => t.username);
-  if (!enabled || !signedIn || !photosOn) deleteOldPhotos(widgets, null);
+  if (!enabled || !signedIn) deleteOldPhotos(widgets, null);
   else if (loaded) deleteOldPhotos(widgets, mates);
   const input = profile && {
     tags: openTags,
@@ -146,10 +145,10 @@ export function syncLiveTag(
     deviceNow: now,
     points: profile.streak_current,
     best: profile.streak_highest,
-    photos: photosOn ? photos : {},
+    photos,
     postedBefore: profile.has_posted_before !== false,
   };
-  if (enabled && signedIn && photosOn && loaded) savePhotos(widgets, openTags, again);
+  if (enabled && signedIn && loaded) savePhotos(widgets, openTags, again);
 
   // The widget: nothing personal when signed out or switched off; nothing until this session's
   // first read, so it never shows a guess.
@@ -235,8 +234,6 @@ export function syncLiveTag(
 export function useLiveTag(): void {
   // Default off and held back (owner 2026-10-08): only an explicit `live-activity` on turns it on.
   const enabled = useFeatureFlag('live-activity');
-  // The tagger's photo on the widget and Live Activity (kill switch, on for everyone).
-  const photosOn = useFeatureFlag('widget-tagger-photo');
 
   useEffect(() => {
     if (!loadLiveTagWidgets()) return;
@@ -244,7 +241,7 @@ export function useLiveTag(): void {
     const run = () => {
       if (timer) clearTimeout(timer);
       timer = undefined;
-      const next = syncLiveTag(enabled, photosOn, run);
+      const next = syncLiveTag(enabled, run);
       if (next !== null) timer = setTimeout(run, Math.max(0, next - Date.now()));
     };
     run();
@@ -257,5 +254,5 @@ export function useLiveTag(): void {
       if (timer) clearTimeout(timer);
       unsubscribe.forEach((u) => u());
     };
-  }, [enabled, photosOn]);
+  }, [enabled]);
 }

@@ -9,8 +9,7 @@
  * sign-up screen says who invited them and the invite is claimed after sign-up. Nothing else is
  * saved, and the invite itself is checked fresh with the server, never shown from the phone.
  *
- * Switch `app-clip`: off, the app drops the saved link unread. The clip itself is switched off in
- * App Store Connect (remove the App Clip experience), not here.
+ * The clip itself is switched off in App Store Connect (remove the App Clip experience).
  *
  * Pure and import-free apart from inviteLink, so it runs under the node-only jest harness.
  */
@@ -42,19 +41,4 @@ export function readClipHandover(raw: string | null | undefined, nowMs: number):
   }
   if (nowMs - savedAt * 1000 > CLIP_HANDOVER_MAX_AGE_MS) return null;
   return parseInviteLink(link);
-}
-
-/**
- * What to do with a saved hand-over, from switch `app-clip`'s raw PostHog value: take it once
- * PostHog says on, drop it when off (a switch missing from PostHog reads off), and wait while
- * PostHog hasn't answered — a fresh install has no saved switches, so reading the default would
- * miss an off switch. With no PostHog key everything is on, as for every switch.
- */
-export function clipHandoverDecision(
-  flagValue: boolean | undefined,
-  analyticsEnabled: boolean
-): 'take' | 'drop' | 'wait' {
-  if (!analyticsEnabled) return 'take';
-  if (flagValue === undefined) return 'wait';
-  return flagValue ? 'take' : 'drop';
 }

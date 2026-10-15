@@ -1,5 +1,5 @@
 /**
- * Apple's own icons (SF Symbols) on iPhone — flag `ios-sf-symbols`, default off, needs build 11.
+ * Apple's own icons (SF Symbols) on iPhone — needs build 11.
  *
  * Pure rules, unit-tested: when the app's drawn icons (src/components/ScreenIcons.tsx) swap to
  * Apple's, and which Apple icon each one becomes. The native side (is the symbols module in this
@@ -64,16 +64,12 @@ export const SF_SYMBOLS: Record<ScreenIconKey, SFSymbolName | null> = {
 export const SF_SYMBOL_WEIGHT: SymbolWeight = 'regular';
 
 /**
- * Apple's icons show only on iPhone, with the symbols native module in this build (build 11+),
- * and with the flag on. OTA updates also reach build 10, which has no such module: there, and on
- * Android, the app keeps today's drawings exactly.
+ * Apple's icons show only on iPhone, with the symbols native module in this build (build 11+).
+ * OTA updates also reach build 10, which has no such module: there, and on Android, the app keeps
+ * the drawings exactly.
  */
-export function symbolsAvailable(
-  platform: string,
-  nativeModulePresent: boolean,
-  flagOn: boolean
-): boolean {
-  return platform === 'ios' && nativeModulePresent && flagOn;
+export function symbolsAvailable(platform: string, nativeModulePresent: boolean): boolean {
+  return platform === 'ios' && nativeModulePresent;
 }
 
 /** The Apple icon to show for a drawing, or null to keep the drawing. */

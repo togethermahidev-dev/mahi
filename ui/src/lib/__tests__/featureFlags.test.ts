@@ -73,16 +73,66 @@ it('the twelve switches made standard on 2026-10-07 are gone', () => {
   }
 });
 
+// Owner, 2026-10-15: "1 and 2 remain on for everyone and can go now". These twenty were on for
+// everyone and are now standard, no switch.
+it('the twenty switches made standard on 2026-10-15 are gone', () => {
+  const removed = [
+    'contacts-finder',
+    'emoji-keyboard',
+    'message-reactions',
+    'point-fly-in',
+    'feed-develop',
+    'tag-drain-ring',
+    'answered-stamp',
+    'camera-tab-badge',
+    'miss-roll-down',
+    'profile-points-card',
+    'widget-tagger-photo',
+    'app-clip',
+    'share-to-mahi',
+    'shutter-sound',
+    'widget-background-refresh',
+    'ios-sf-symbols',
+    'private-accounts',
+    'share-sheet',
+    'profile-bio-and-counts',
+    'account-delete-reasons',
+  ];
+  for (const key of removed) {
+    expect(FEATURE_FLAGS as readonly string[]).not.toContain(key);
+    expect(DEFAULT_OFF_FLAGS as readonly string[]).not.toContain(key);
+  }
+});
+
+// The twelve switches still in the code (2026-10-15).
+it('keeps exactly the twelve remaining switches', () => {
+  expect([...FEATURE_FLAGS].sort()).toEqual(
+    [
+      'auth-apple-signin',
+      'auth-google-signin',
+      'camera-tap-focus',
+      'control-post-workout',
+      'identity-verification',
+      'live-activity',
+      'native-short-sheets',
+      'purchases',
+      'push-core',
+      'siri-shortcuts',
+      'spotlight',
+      'video-posts',
+    ].sort()
+  );
+});
+
 describe('default-off flags (video-posts)', () => {
   it('lists video-posts in the registry', () => {
     expect(FEATURE_FLAGS).toContain('video-posts');
   });
 
-  it('only the push, video, build-11 and build-13 flags default off', () => {
+  it('only the push, video, build-11 and held-back build-13 flags default off', () => {
     expect(DEFAULT_OFF_FLAGS).toEqual([
       'push-core',
       'video-posts',
-      'ios-sf-symbols',
       'camera-tap-focus',
       'identity-verification',
       'purchases',
@@ -92,32 +142,8 @@ describe('default-off flags (video-posts)', () => {
       'control-post-workout',
       'siri-shortcuts',
       'spotlight',
-      'private-accounts',
-      'profile-bio-and-counts',
       'native-short-sheets',
-      'account-delete-reasons',
     ]);
-  });
-
-  // Deleting an account through the reason sheet (owner, 2026-10-13): a new flow, so it starts
-  // off; until switched on, Delete account is the one-step pop-up it always was.
-  it('keeps account-delete-reasons off until switched on', () => {
-    expect(FEATURE_FLAGS).toContain('account-delete-reasons');
-    expect(flagDefaultOn('account-delete-reasons')).toBe(false);
-  });
-
-  // Follower and following counts and the bio on profiles (owner, 2026-10-10): a new feature, so
-  // it starts off and never shows for a moment while flags load. One switch covers both.
-  it('keeps profile-bio-and-counts off until switched on', () => {
-    expect(FEATURE_FLAGS).toContain('profile-bio-and-counts');
-    expect(flagDefaultOn('profile-bio-and-counts')).toBe(false);
-  });
-
-  // Public and private accounts (owner, 2026-10-08): Controls, the choice at sign-up, follow
-  // requests and removing a follower stay hidden until the owner switches it on.
-  it('keeps private-accounts off until switched on', () => {
-    expect(FEATURE_FLAGS).toContain('private-accounts');
-    expect(flagDefaultOn('private-accounts')).toBe(false);
   });
 
   // Google sign-in is a placeholder button that does nothing yet: it must never show on the
@@ -127,20 +153,11 @@ describe('default-off flags (video-posts)', () => {
     expect(flagDefaultOn('auth-google-signin')).toBe(false);
   });
 
-  // Finding mates from contacts needs build 13 and migration 20261007270000_contact_match, and the
-  // after-sign-up step must never pop up while flags load: off until PostHog says true.
-
   // The full-screen notifications page must never flash up while flags load, or before push is
   // set up on the server: off until PostHog says true.
   it('lists push-core in the registry, off by default', () => {
     expect(FEATURE_FLAGS).toContain('push-core');
     expect(flagDefaultOn('push-core')).toBe(false);
-  });
-
-  // Apple's icons need build 11; off until PostHog says true, so nothing swaps icons on cold start.
-  it('lists ios-sf-symbols in the registry, default off', () => {
-    expect(FEATURE_FLAGS).toContain('ios-sf-symbols');
-    expect(flagDefaultOn('ios-sf-symbols' as FeatureFlag)).toBe(false);
   });
 
   // Tap to focus needs build 11's native focus; it must not switch on by itself while flags load.
@@ -161,22 +178,9 @@ describe('default-off flags (video-posts)', () => {
     expect(resolveFlag(true, true, false)).toBe(true);
   });
 
-  it('flagDefaultOn tells the two kinds apart', () => {
-    expect(flagDefaultOn('video-posts')).toBe(false);
-    expect(flagDefaultOn('shutter-sound')).toBe(true);
-  });
-});
-
-// Build 13's native extras each have a kill switch, on for everyone (owner, 2026-10-07): they read
-// as on while flags load, and only an explicit false in PostHog turns one off.
-describe('build 13 native kill switches', () => {
-  const BUILD_13 = ['share-to-mahi', 'shutter-sound', 'widget-background-refresh'];
-
-  it('are in the registry and on by default', () => {
-    for (const key of BUILD_13) {
-      expect(FEATURE_FLAGS as readonly string[]).toContain(key);
-      expect(flagDefaultOn(key as FeatureFlag)).toBe(true);
-    }
+  // Since 2026-10-15 every switch left is held back: each reads as off until PostHog says true.
+  it('flagDefaultOn reads every remaining switch as off by default', () => {
+    for (const key of FEATURE_FLAGS) expect(flagDefaultOn(key)).toBe(false);
   });
 });
 
@@ -202,26 +206,6 @@ describe('pinch-zoom', () => {
   });
 });
 
-// Owner, 2026-10-07: every build 13 native moment has a kill switch, on for everyone.
-describe('build 13 kill switches', () => {
-  const KILL_SWITCHES = [
-    'point-fly-in',
-    'feed-develop',
-    'tag-drain-ring',
-    'answered-stamp',
-    'camera-tab-badge',
-    'miss-roll-down',
-    'profile-points-card',
-    'widget-tagger-photo',
-  ];
-  it('lists each one, on unless PostHog says off', () => {
-    for (const key of KILL_SWITCHES) {
-      expect(FEATURE_FLAGS as readonly string[]).toContain(key);
-      expect(flagDefaultOn(key as FeatureFlag)).toBe(true);
-    }
-  });
-});
-
 // Owner, 2026-10-08: not released yet. Off until PostHog says true — while flags load and with no
 // PostHog key too — so none of them shows for a moment on cold start.
 describe('build 13 features held back', () => {
@@ -237,15 +221,5 @@ describe('build 13 features held back', () => {
       expect(FEATURE_FLAGS as readonly string[]).toContain(key);
       expect(flagDefaultOn(key as FeatureFlag)).toBe(false);
     }
-  });
-});
-
-// Owner, 2026-10-10: the share sheet "like Instagram's". A kill switch, on for everyone: it reads
-// as on while flags load, and only an explicit false in PostHog brings back the old Share.
-describe('share-sheet', () => {
-  it('is in the registry and on by default', () => {
-    expect(FEATURE_FLAGS as readonly string[]).toContain('share-sheet');
-    expect(flagDefaultOn('share-sheet' as FeatureFlag)).toBe(true);
-    expect(DEFAULT_OFF_FLAGS as readonly string[]).not.toContain('share-sheet');
   });
 });

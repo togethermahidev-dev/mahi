@@ -6,7 +6,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { deleteAccount, signOut } from '@/api/auth';
-import { DELETE_ACCOUNT_CONFIRM } from '@/lib/account';
 import type { DeletionAnswer } from '@/lib/accountDeletion';
 import { trackAccountDeleted } from '@/lib/analytics';
 import { VERSION_LINE } from '@/lib/appBuild';
@@ -15,7 +14,7 @@ import BlockedUsersSheet from '@/components/BlockedUsersSheet';
 import DeleteAccountSheet from '@/components/DeleteAccountSheet';
 import MyInvitesSheet from '@/components/MyInvitesSheet';
 import FindMatesSheet from '@/components/FindMatesSheet';
-import { useContactsFinder } from '@/hooks/useContactsFinder';
+import { hasNativeContacts } from '@/lib/contactsModule';
 import CountBadge from '@/components/CountBadge';
 import { getMyInvites } from '@/api/invites';
 import { inviteBadgeCount, inviteSummary } from '@/lib/myInvites';
@@ -108,26 +107,23 @@ function Sheet({
     };
   }, [invitesOpen]);
   // "Find friends in your contacts" (build 13+, no switch).
-  const contactsFinder = useContactsFinder();
+  const contactsFinder = hasNativeContacts();
   const [findMatesOpen, setFindMatesOpen] = useState(false);
   // The page behind "Security and privacy": privacy controls, then account access.
   const [securityOpen, setSecurityOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   // Mahi sends no notifications while push is off: no row that leads nowhere until it's on.
   const pushOn = useFeatureFlag('push-core');
-  // Public and private accounts: the privacy controls (switch `private-accounts`).
-  const controlsOn = useFeatureFlag('private-accounts');
   const [deleting, setDeleting] = useState(false);
   // Delete account as a sheet: why you're leaving, tick what goes, type delete (owner,
-  // 2026-10-13). Off: the one-step pop-up.
-  const deleteSheetOn = useFeatureFlag('account-delete-reasons');
+  // 2026-10-13).
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Follow requests to a private account: read fresh while Settings is open, never kept. The
   // number shows on the row that leads to them here, and beside "Follow requests" on its page.
   const privateAccount = useUserStore((s) => s.profile?.is_private) === true;
   const [requestsOpen, setRequestsOpen] = useState(false);
-  const { requests } = useFollowRequests(controlsOn && privateAccount && !requestsOpen);
-  const requestCount = controlsOn && privateAccount ? (requests?.length ?? 0) : 0;
+  const { requests } = useFollowRequests(privateAccount && !requestsOpen);
+  const requestCount = privateAccount ? (requests?.length ?? 0) : 0;
 
   const handleLogout = () => {
     Alert.alert(
@@ -151,7 +147,7 @@ function Sheet({
 
   // The one place an account is deleted from. On success App.tsx's sign-out path resets every
   // store and shows the welcome screen; the deletion is counted with no link to the person.
-  const runDelete = async (why?: DeletionAnswer) => {
+  const runDelete = async (why: DeletionAnswer) => {
     if (deleting) return;
     setDeleting(true);
     const { error } = await deleteAccount(why);
@@ -161,30 +157,13 @@ function Sheet({
       Alert.alert('Couldn’t delete your account', error.message);
       return;
     }
-    trackAccountDeleted({ reason: why?.reason ?? 'not_given', note_added: Boolean(why?.note) });
+    trackAccountDeleted({ reason: why.reason, note_added: Boolean(why.note) });
   };
 
-  // Apple requires in-app deletion. With the switch on: the sheet (a reason, a tick for each
-  // thing that goes, the word typed). Off: one plain confirmation.
+  // Apple requires in-app deletion: the sheet (a reason, a tick for each thing that goes, the
+  // word typed).
   const handleDeleteAccount = () => {
-    if (deleting) return;
-    if (deleteSheetOn) {
-      setDeleteOpen(true);
-      return;
-    }
-    Alert.alert(
-      DELETE_ACCOUNT_CONFIRM.title,
-      DELETE_ACCOUNT_CONFIRM.message,
-      [
-        { text: DELETE_ACCOUNT_CONFIRM.cancel, style: 'cancel' },
-        {
-          text: DELETE_ACCOUNT_CONFIRM.confirm,
-          style: 'destructive',
-          onPress: () => void runDelete(),
-        },
-      ],
-      { cancelable: true }
-    );
+    if (!deleting) setDeleteOpen(true);
   };
 
   // Every row here does something: a row with nothing behind it stays out until it's built.
@@ -246,7 +225,6 @@ function Sheet({
           <>
             <PrivacySection
               dark={dark}
-              controlsOn={controlsOn}
               requestCount={requestCount}
               onOpenRequests={() => setRequestsOpen(true)}
               onOpenBlocked={() => setBlockedListOpen(true)}
@@ -457,18 +435,15 @@ function Control({
  * built 2026-10-08, server: 20261008170000_private_accounts): public or private, who sees your
  * workouts, who can tag you, your followers and follow requests, then who you blocked. Each
  * change shows at once and the server's saved answer replaces it; the server enforces every rule.
- * With the switch off, or on a server without the columns (the profile has no `is_private`),
- * only Blocked users shows.
+ * On a server without the columns (the profile has no `is_private`), only Blocked users shows.
  */
 function PrivacySection({
   dark,
-  controlsOn,
   requestCount,
   onOpenRequests,
   onOpenBlocked,
 }: {
   dark: boolean;
-  controlsOn: boolean;
   requestCount: number;
   onOpenRequests: () => void;
   onOpenBlocked: () => void;
@@ -487,7 +462,7 @@ function PrivacySection({
       dark={dark}
     />
   );
-  if (!controlsOn || !profile || isPrivate === undefined) {
+  if (!profile || isPrivate === undefined) {
     return (
       <Section title="Privacy controls" dark={dark}>
         {blocked}

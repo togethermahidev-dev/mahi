@@ -30,7 +30,6 @@ import Avatar from '@/components/Avatar';
 import CountBadge from '@/components/CountBadge';
 import FollowRequestsSheet from '@/components/FollowRequestsSheet';
 import { useFollowRequests } from '@/hooks/useFollowRequests';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { tagAcceptPopup } from '@/lib/accountControls';
 import {
   notificationAction,
@@ -146,14 +145,13 @@ export default function NotificationsScreen({
     onClose();
   };
 
-  // Follow requests (switch `private-accounts`): a row at the top while you're private or any
-  // wait, opening the list. Read fresh while this page is open; never kept on the phone.
-  const privateAccountsOn = useFeatureFlag('private-accounts');
+  // Follow requests: a row at the top while you're private or any wait, opening the list. Read
+  // fresh while this page is open; never kept on the phone.
   const isPrivate = useUserStore((s) => s.profile?.is_private === true);
   const [requestsOpen, setRequestsOpen] = useState(false);
-  const { requests } = useFollowRequests(visible && privateAccountsOn && !requestsOpen);
+  const { requests } = useFollowRequests(visible && !requestsOpen);
   const requestCount = requests?.length ?? 0;
-  const showRequestsRow = privateAccountsOn && (isPrivate || requestCount > 0);
+  const showRequestsRow = isPrivate || requestCount > 0;
 
   // After a yes to a tag request: accepting no longer makes you follow each other, so offer to
   // follow them back and, if their follow request waits, to accept it (the phone's own pop-up).

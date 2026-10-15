@@ -31,8 +31,6 @@ export default function RollingNumber({
   style,
   font,
   maxFontSizeMultiplier,
-  appleDigits = true,
-  rollDown = true,
 }: {
   value: number | null;
   /** Our text's style (also used for the dash). */
@@ -41,23 +39,17 @@ export default function RollingNumber({
   font: { family: string; size: number; color: string };
   /** The most the number grows with the phone's text size; Apple's digits keep to it too. */
   maxFontSizeMultiplier?: number;
-  /** Apple's rolling digits where the build has them (a kill switch can say no). */
-  appleDigits?: boolean;
-  /** Roll down when the number falls; otherwise it just changes. */
-  rollDown?: boolean;
 }): React.JSX.Element {
   const reduceMotion = useReducedMotion();
   const { fontScale } = useWindowDimensions();
-  const shown = useCountRoll(value, rollDown);
+  const shown = useCountRoll(value);
   // Apple's digits roll downwards when the number falls (after a miss).
   const last = useRef(value);
   const down = last.current !== null && value !== null && value < last.current;
   useEffect(() => {
     last.current = value;
   }, [value]);
-  const native =
-    appleDigits &&
-    nativeDigits({ platform: Platform.OS, expoUiPresent: hasNativeExpoUI(), reduceMotion });
+  const native = nativeDigits({ platform: Platform.OS, expoUiPresent: hasNativeExpoUI(), reduceMotion });
   const swift = native ? loadSwiftUI() : null;
   const lineHeight = StyleSheet.flatten(style)?.lineHeight;
   const box = numberBox({
@@ -87,16 +79,12 @@ export default function RollingNumber({
               sFont({ family: font.family, size: box.appleSize }),
               foregroundStyle(font.color),
               contentTransition('numericText', { countsDown: down }),
-              ...(down && !rollDown
-                ? []
-                : [
-                    animation(
-                      Animation.spring({
-                        duration: (down ? MOTION.countDownMs : MOTION.countUpMs) / 1000,
-                      }),
-                      value
-                    ),
-                  ]),
+              animation(
+                Animation.spring({
+                  duration: (down ? MOTION.countDownMs : MOTION.countUpMs) / 1000,
+                }),
+                value
+              ),
             ]}
           >
             {String(value)}

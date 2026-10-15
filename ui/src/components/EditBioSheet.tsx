@@ -29,7 +29,7 @@ interface EditBioSheetProps {
 }
 
 /**
- * "Edit bio", in the app's usual page sheet (switch `profile-bio-and-counts`): a field that grows
+ * "Edit bio", in the app's usual page sheet: a field that grows
  * with the words, a counter, and Save. A bio is one short paragraph of plain text, 150 characters
  * at most. The keyboard never covers the field or Save: the sheet ends with KeyboardInset.
  */

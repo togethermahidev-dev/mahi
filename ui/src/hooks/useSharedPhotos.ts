@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Linking } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { loadShareIntent } from '@/lib/shareIntentModule';
 import {
   SHARE_KEY,
@@ -22,17 +21,14 @@ export function deleteSharedFiles(uris: string[]): void {
 }
 
 /**
- * Photos shared from Photos to Mahi (build 13+, switch `share-to-mahi`): opens the Camera page with
- * them as the shots (CameraScreen takes the request). Off: the share is ignored — the copies are
- * deleted, the App Group entry cleared, and Mahi simply opens as it is. Does nothing on builds
- * without the share extension. Mounted once, beside the push routing.
+ * Photos shared from Photos to Mahi (build 13+): opens the Camera page with them as the shots
+ * (CameraScreen takes the request). A share that isn't 1–2 photos is let go: the copies are
+ * deleted and a toast says why. Does nothing on builds without the share extension. Mounted once,
+ * beside the push routing.
  */
 export function useSharedPhotos(openCamera: () => void): void {
-  const on = useFeatureFlag('share-to-mahi');
-  const onRef = useRef(on);
   const openRef = useRef(openCamera);
   useEffect(() => {
-    onRef.current = on;
     openRef.current = openCamera;
   });
 
@@ -42,9 +38,9 @@ export function useSharedPhotos(openCamera: () => void): void {
     const changed = share.addListener('onChange', ({ value }) => {
       share.clearShareIntent(SHARE_KEY);
       const verdict = sharedPhotos(value);
-      if (!onRef.current || !verdict.ok) {
+      if (!verdict.ok) {
         deleteSharedFiles(sharedFilePaths(value));
-        const problem = onRef.current && !verdict.ok ? sharedPhotoProblem(verdict.reason) : null;
+        const problem = sharedPhotoProblem(verdict.reason);
         if (problem) useToastStore.getState().show(problem);
         return;
       }

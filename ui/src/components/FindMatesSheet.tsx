@@ -72,7 +72,7 @@ interface FindMatesSheetProps {
 /**
  * "Find friends in your contacts": who in your contacts is on Mahi (follow them), and everyone else (invite them
  * by text). Shown only on builds with expo-contacts (build 13+; no switch)
- * (useContactsFinder). Contacts and matches can change, so nothing is kept on the phone: each open
+ * (hasNativeContacts). Contacts and matches can change, so nothing is kept on the phone: each open
  * asks the phone and the server again, with a loading state first.
  */
 export default function FindMatesSheet({
@@ -122,7 +122,7 @@ function FindMates({ onClose, dark }: { onClose: () => void; dark: boolean }) {
   const [query, setQuery] = useState('');
   const [asking, setAsking] = useState(false);
   const [linking, setLinking] = useState(false);
-  // "Invite by link": the link opens in Mahi's share sheet (switch `share-sheet`; off: the phone's).
+  // "Invite by link": the link opens in Mahi's share sheet.
   const { invite: inviteAMate, sheet: inviteSheet } = useInviteAMate();
   const [invitingId, setInvitingId] = useState<string | null>(null);
   // Contacts whose text was opened in Messages. Opening it doesn't mean it was sent, so the row

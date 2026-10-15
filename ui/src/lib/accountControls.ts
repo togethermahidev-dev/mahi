@@ -1,6 +1,6 @@
 /**
- * Public and private accounts — Settings → Security and privacy → Privacy controls (switch
- * `private-accounts`, owner 2026-10-08; moved off the main Settings list 2026-10-10).
+ * Public and private accounts — Settings → Security and privacy → Privacy controls (owner
+ * 2026-10-08; moved off the main Settings list 2026-10-10).
  * The words and small rules the controls, the sign-up choice and someone else's profile share.
  * The server enforces every rule (`set_account_controls`, `can_view_post`; migration
  * 20261008170000_private_accounts); these only say what each choice means.
@@ -192,13 +192,10 @@ export function tagAcceptPopup(answer: {
 }
 
 /**
- * The public / private choice after sign-up: only with the switch on and when the server says
- * nothing was chosen yet (null). Existing accounts were marked chosen by the migration; a server
- * without the column (undefined) never shows it.
+ * The public / private choice after sign-up: only when the server says nothing was chosen yet
+ * (null). Existing accounts were marked chosen by the migration; a server without the column
+ * (undefined) never shows it.
  */
-export function showPrivacyChoice(s: {
-  flagOn: boolean;
-  chosenAt: string | null | undefined;
-}): boolean {
-  return s.flagOn && s.chosenAt === null;
+export function showPrivacyChoice(chosenAt: string | null | undefined): boolean {
+  return chosenAt === null;
 }

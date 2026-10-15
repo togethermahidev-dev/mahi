@@ -332,7 +332,7 @@ export default function HorizontalNavigator({
       navigate(MESSAGES);
     },
   });
-  // Photos shared from Photos land on the Camera page as the shots (switch `share-to-mahi`).
+  // Photos shared from Photos land on the Camera page as the shots.
   useSharedPhotos(() => {
     setNotifOpen(false);
     setProfileUserId(null);

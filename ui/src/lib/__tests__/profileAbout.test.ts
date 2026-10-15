@@ -12,8 +12,7 @@ import {
   formatCount,
 } from '@/lib/profileAbout';
 
-// Follower and following counts and the bio on a profile (owner, 2026-10-10; switch
-// `profile-bio-and-counts`). The server has the last word (set_bio, get_profile_about,
+// Follower and following counts and the bio on a profile (owner, 2026-10-10). The server has the last word (set_bio, get_profile_about,
 // supabase/tests/profile_bio_test.sql uses the same examples); these are the app's side.
 
 describe('count wording', () => {

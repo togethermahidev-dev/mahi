@@ -95,7 +95,7 @@ function WorkoutCard({
   const [imgError, setImgError] = useState(false);
   // A muted square with a spinner until the photo arrives (slow networks).
   const [imgLoaded, setImgLoaded] = useState(false);
-  // Share: Mahi's share sheet (switch `share-sheet`; off: straight to the phone's).
+  // Share: Mahi's share sheet.
   const { share, sheet: shareSheet } = usePostShare();
   const badgeBg = dark
     ? withAlpha(COLORS.offBlack, ALPHA.a75)

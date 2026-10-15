@@ -159,7 +159,7 @@ export default function App(): React.JSX.Element {
   const [showCamera, setShowCamera] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   // Onboarding, in order (owner, 2026-10-09): intro animation → welcome cards → public or private
-  // (switch `private-accounts`) → turn on notifications (switch `push-core`) → camera. Each page
+  // → turn on notifications (switch `push-core`) → camera. Each page
   // opens once the one before is out of the way, and says when it is settled itself.
   const [welcomeSettled, setWelcomeSettled] = useState(false);
   const [privacySettled, setPrivacySettled] = useState(false);
@@ -190,7 +190,7 @@ export default function App(): React.JSX.Element {
   useLiveTag();
   // Build 13's iPhone extras: their switches, written where the extensions can read them.
   useAppleExtras();
-  // The widget and Live Activity, refreshed in the background (switch `widget-background-refresh`).
+  // The widget and Live Activity, refreshed in the background (build 13+).
   useWidgetRefresh();
   const [blockingGate, setBlockingGate] = useState<AppGate | null>(null);
   const { colorScheme, colors } = useAppTheme();

@@ -1,22 +1,18 @@
 import { symbolsAvailable, SF_SYMBOLS, sfSymbolFor } from '../sfSymbols';
 
-describe('symbolsAvailable — iPhone AND the symbols native module in this build AND the flag', () => {
-  it('is on only when all three are true', () => {
-    expect(symbolsAvailable('ios', true, true)).toBe(true);
+describe('symbolsAvailable — iPhone AND the symbols native module in this build', () => {
+  it('is on when both are true', () => {
+    expect(symbolsAvailable('ios', true)).toBe(true);
   });
 
   // Build 10 gets OTA updates too but has no symbols module: it must keep today's drawings.
-  it('is off on a build without the native module, even with the flag on', () => {
-    expect(symbolsAvailable('ios', false, true)).toBe(false);
-  });
-
-  it('is off when the flag is off', () => {
-    expect(symbolsAvailable('ios', true, false)).toBe(false);
+  it('is off on a build without the native module', () => {
+    expect(symbolsAvailable('ios', false)).toBe(false);
   });
 
   it('is off on Android and web, whatever else is true', () => {
-    expect(symbolsAvailable('android', true, true)).toBe(false);
-    expect(symbolsAvailable('web', true, true)).toBe(false);
+    expect(symbolsAvailable('android', true)).toBe(false);
+    expect(symbolsAvailable('web', true)).toBe(false);
   });
 });
 

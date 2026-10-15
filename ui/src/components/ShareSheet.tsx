@@ -22,14 +22,13 @@ import type { MateInvite } from '@/api/tagSlots';
 import { useAuthStore, useBlockStore, useFollowStore, useMessagesStore } from '@/store';
 import { useToastStore } from '@/store/toastStore';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { track } from '@/lib/analytics';
 import { canCopyLink } from '@/lib/copyLink';
 import { FREE_TEXT_PREDICTION } from '@/lib/emojiKeyboard';
 import { haptic } from '@/lib/haptics';
-import { discardUnsentLink, inviteAMate, makeMateLink, sendMateLinkVia } from '@/lib/inviteAMate';
+import { discardUnsentLink, makeMateLink, sendMateLinkVia } from '@/lib/inviteAMate';
 import { reportError } from '@/lib/sentry';
-import { sharePost, sharePostTo } from '@/lib/sharePost';
+import { sharePostTo } from '@/lib/sharePost';
 import {
   MAX_SHARE_NOTE,
   MAX_SHARE_RECIPIENTS,
@@ -112,25 +111,17 @@ export default function ShareSheet({ content, dark, onClose }: ShareSheetProps):
 }
 
 /**
- * A post menu's Share. Switch `share-sheet` on (everyone): Mahi's share sheet; put `sheet` in the
- * component's own tree, so it opens over whatever sheet or viewer the post is in. Off: straight to
- * the phone's share sheet, as before.
+ * A post menu's Share: Mahi's share sheet. Put `sheet` in the component's own tree, so it opens
+ * over whatever sheet or viewer the post is in.
  */
 export function usePostShare(): {
   share: (post: FeedPost) => void;
   sheet: React.JSX.Element | null;
 } {
-  const sheetOn = useFeatureFlag('share-sheet');
   const { dark } = useAppTheme();
   // The post itself, not its id: a list row reused for another post keeps the sheet on this one.
   const [post, setPost] = useState<FeedPost | null>(null);
-  const share = useCallback(
-    (shared: FeedPost) => {
-      if (sheetOn) setPost(shared);
-      else void sharePost(shared);
-    },
-    [sheetOn]
-  );
+  const share = useCallback((shared: FeedPost) => setPost(shared), []);
   const sheet = post ? (
     <ShareSheet content={{ kind: 'post', post }} dark={dark} onClose={() => setPost(null)} />
   ) : null;
@@ -138,17 +129,15 @@ export function usePostShare(): {
 }
 
 /**
- * "Invite a friend", for every place that offers it. Switch `share-sheet` on (everyone): a link is
- * made on tap, then Mahi's share sheet opens with it (put `sheet` in the component's own tree);
- * `invite` settles once the sheet is up, so a "making your link" state ends there. Off: the
- * phone's share sheet, as before (`inviteAMate`). `onSent` runs when the link went somewhere; a
+ * "Invite a friend", for every place that offers it: a link is made on tap, then Mahi's share
+ * sheet opens with it (put `sheet` in the component's own tree); `invite` settles once the sheet
+ * is up, so a "making your link" state ends there. `onSent` runs when the link went somewhere; a
  * link that went nowhere is taken back on the server.
  */
 export function useInviteAMate(onSent?: () => void): {
   invite: () => Promise<void>;
   sheet: React.JSX.Element | null;
 } {
-  const sheetOn = useFeatureFlag('share-sheet');
   const { dark } = useAppTheme();
   const [link, setLink] = useState<MateInvite | null>(null);
   const sent = useRef(onSent);
@@ -156,14 +145,10 @@ export function useInviteAMate(onSent?: () => void): {
     sent.current = onSent;
   }, [onSent]);
   const invite = useCallback(async (): Promise<void> => {
-    if (!sheetOn) {
-      if (await inviteAMate()) sent.current?.();
-      return;
-    }
     haptic('selection');
     const made = await makeMateLink();
     if (made) setLink(made);
-  }, [sheetOn]);
+  }, []);
   const close = (went: boolean) => {
     if (link && !went) discardUnsentLink(link.token);
     setLink(null);

@@ -78,7 +78,7 @@ public class MahiAppleExtrasModule: Module {
       return link
     }
 
-    // The shutter sound at the press (switch `shutter-sound`). A system sound: the phone's silent
+    // The shutter sound at the press. A system sound: the phone's silent
     // switch silences it, as it does the Camera app's.
     Function("playShutterSound") {
       AudioServicesPlaySystemSound(Self.shutterSound)

@@ -1,5 +1,5 @@
 /**
- * The bio read and write (20261010110000_profile_bio; switch `profile-bio-and-counts`). The app
+ * The bio read and write (20261010110000_profile_bio). The app
  * update can reach phones before the database change, so a server without get_profile_about is
  * not an error: it answers "no bio here" and the profile shows no bio line.
  */

@@ -23,7 +23,7 @@ import { GLYPH, TYPOGRAPHY } from '@/constants/typography';
 import { themeColors } from '@/lib/themeColors';
 
 /**
- * Follow requests to my private account (switch `private-accounts`): Confirm or Delete each,
+ * Follow requests to my private account: Confirm or Delete each,
  * the inline Accept / Not now pattern of the notifications list. Read fresh on every open, live
  * while open, never kept on the phone. Delete is silent: they aren't told.
  */

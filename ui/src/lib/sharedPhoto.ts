@@ -1,5 +1,5 @@
 /**
- * Share a photo from Photos to Mahi (build 13+, switch `share-to-mahi`). Picking Mahi in the share
+ * Share a photo from Photos to Mahi (build 13+). Picking Mahi in the share
  * sheet ("Post to Mahi") copies the one or two photos into the App Group and opens
  * `mahi://dataUrl=mahiShareKey…`; the app reads them (src/hooks/useSharedPhotos.ts), and the
  * Camera page puts them in as the shots. Nothing is kept: the copies are deleted as soon as they

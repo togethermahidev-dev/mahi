@@ -1,11 +1,10 @@
 /**
- * The background refresh of the widget and Live Activity (build 13+, switch
- * `widget-background-refresh`; rules in src/lib/widgetRefresh.ts).
+ * The background refresh of the widget and Live Activity (build 13+; rules in
+ * src/lib/widgetRefresh.ts).
  *
  * `defineWidgetRefreshTask()` runs at the top of index.ts: iOS may start Mahi in the background
  * just to run the task, and the task must be defined before anything else. `useWidgetRefresh()`
- * (App.tsx) registers it on launch and unregisters it when the switch is off. Builds without the
- * modules or the widget do nothing.
+ * (App.tsx) registers it on launch. Builds without the modules or the widget do nothing.
  */
 import { useEffect } from 'react';
 import { loadBackgroundTask } from './backgroundTaskModule';
@@ -14,13 +13,13 @@ import { WIDGET_REFRESH_MINUTES, WIDGET_REFRESH_TASK, widgetRefreshAction } from
 import { supabase } from './supabase';
 import { reportError } from './sentry';
 import { getProfile } from '@/api';
-import { isFlagOn, useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { isFlagOn } from '@/hooks/useFeatureFlag';
 import { syncLiveTag } from '@/hooks/useLiveTag';
 import { useAuthStore, useTagStore, useUserStore } from '@/store';
 
 /** Reads the open tags and the points again and brings the widget and Live Activity up to date. */
 async function refreshWidget(): Promise<void> {
-  if (!isFlagOn('widget-background-refresh') || !loadLiveTagWidgets()) return;
+  if (!loadLiveTagWidgets()) return;
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
   const session = data.session;
@@ -35,7 +34,7 @@ async function refreshWidget(): Promise<void> {
   if (profile.data) useUserStore.getState().setProfile(profile.data);
   // A failed read has already been reported by the tag store; keep what the widget shows.
   if (useTagStore.getState().openTagsError) return;
-  syncLiveTag(isFlagOn('live-activity'), isFlagOn('widget-tagger-photo'));
+  syncLiveTag(isFlagOn('live-activity'));
 }
 
 /** Defines the task, once, at startup. */
@@ -58,10 +57,8 @@ export function defineWidgetRefreshTask(): void {
   }
 }
 
-/** Registers the task on launch while the switch is on; unregisters it when it's off. */
+/** Registers the task on launch. */
 export function useWidgetRefresh(): void {
-  const on = useFeatureFlag('widget-background-refresh');
-
   useEffect(() => {
     const sdk = loadBackgroundTask();
     const available = sdk != null && loadLiveTagWidgets() != null;
@@ -70,14 +67,11 @@ export function useWidgetRefresh(): void {
     sdk.TaskManager.isTaskRegisteredAsync(WIDGET_REFRESH_TASK)
       .then((registered) => {
         if (!live) return;
-        const action = widgetRefreshAction({ on, available, registered });
+        const action = widgetRefreshAction({ available, registered });
         if (action === 'register') {
           return sdk.BackgroundTask.registerTaskAsync(WIDGET_REFRESH_TASK, {
             minimumInterval: WIDGET_REFRESH_MINUTES,
           });
-        }
-        if (action === 'unregister') {
-          return sdk.BackgroundTask.unregisterTaskAsync(WIDGET_REFRESH_TASK);
         }
       })
       .catch((err) =>
@@ -86,5 +80,5 @@ export function useWidgetRefresh(): void {
     return () => {
       live = false;
     };
-  }, [on]);
+  }, []);
 }

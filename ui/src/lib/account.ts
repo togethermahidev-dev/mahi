@@ -88,15 +88,6 @@ export function isPersonAuthAnswer(raw: string | null | undefined): boolean {
   return PERSON_ANSWERS.some((re) => re.test(m));
 }
 
-/** The one native confirmation before an account is deleted. */
-export const DELETE_ACCOUNT_CONFIRM = {
-  title: 'Delete your account?',
-  message:
-    'This deletes your profile, posts, photos, messages and points for good. It can’t be undone.',
-  cancel: 'Cancel',
-  confirm: 'Delete account',
-} as const;
-
 /** The username rule, the same one the server keeps (20261015130000_small_fixes). */
 export const USERNAME_RULE = 'Use 3 to 30 letters, numbers, dots or underscores.';
 

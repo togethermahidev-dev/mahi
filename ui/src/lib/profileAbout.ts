@@ -1,7 +1,6 @@
 /**
- * Follower and following counts and the bio on a profile (owner, 2026-10-10; switch
- * `profile-bio-and-counts`): the wording, the bio's tidy-up and length, and what a tap on a count
- * does. Pure, so it runs under the node-only tests. The server has the last word on all of it
+ * Follower and following counts and the bio on a profile (owner, 2026-10-10): the wording, the
+ * bio's tidy-up and length, and what a tap on a count does. Pure, so it runs under the node-only tests. The server has the last word on all of it
  * (`set_bio`, `get_profile_about`, `get_follow_data`; migration 20261010110000_profile_bio).
  */
 import { PROFILE_ABOUT } from '@/constants/tokens';

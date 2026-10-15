@@ -1,5 +1,5 @@
 /**
- * Deleting your account (owner, 2026-10-13; switch `account-delete-reasons`): the reasons a person
+ * Deleting your account (owner, 2026-10-13): the reasons a person
  * can pick, their own words with "Something else", the list they tick and the word they type.
  * Pure, so it runs under the node-only tests. The server has the last word on the reason
  * (`set_account_deletion_reason`; migration 20261013100000_account_deletion_reasons) and keeps

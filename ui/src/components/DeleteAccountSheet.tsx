@@ -49,8 +49,8 @@ interface DeleteAccountSheetProps {
 }
 
 /**
- * "Delete account", in the app's usual page sheet (switch `account-delete-reasons`; owner,
- * 2026-10-13: make it harder to do, and ask why). Two steps: why you're leaving (one quick pick;
+ * "Delete account", in the app's usual page sheet (owner, 2026-10-13: make it harder to do, and
+ * ask why). Two steps: why you're leaving (one quick pick;
  * "Something else" takes up to 180 characters of your own words), then tick each thing that is
  * deleted and type the word. Nothing is sent until the last button. The keyboard never covers a
  * field or its button: the page scrolls clear of it.

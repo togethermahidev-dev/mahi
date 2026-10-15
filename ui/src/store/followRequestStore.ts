@@ -13,7 +13,7 @@ import { useFollowStore } from './followStore';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 /**
- * Follow requests to my private account (switch `private-accounts`; server:
+ * Follow requests to my private account (server:
  * 20261008170000_private_accounts). Requests can be taken back, so the list is never kept on the
  * phone: memory only, `null` (a loading state) until this open's read arrives, live while a
  * screen shows it.

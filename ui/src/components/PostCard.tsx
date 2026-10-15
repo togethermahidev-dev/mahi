@@ -180,7 +180,7 @@ export default function PostCard({
   const canEditCaption = ownPost && canEditPostCaption(item.created_at);
   const [editingCaption, setEditingCaption] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  // Share: Mahi's share sheet (switch `share-sheet`; off: straight to the phone's).
+  // Share: Mahi's share sheet.
   const { share, sheet: shareSheet } = usePostShare();
 
   const removeOwnPost = useCallback(async () => {

@@ -13,7 +13,7 @@ export interface ProfileCounts {
 export interface UseProfileAboutResult {
   /**
    * `null`: the server hasn't answered this time (draw a dash, never a made-up number).
-   * `undefined`: no counts line (the switch is off, or the server keeps them back: a block).
+   * `undefined`: no counts line (the server keeps them back: a block).
    */
   counts: ProfileCounts | null | undefined;
   /**
@@ -29,15 +29,13 @@ export interface UseProfileAboutResult {
 }
 
 /**
- * What a profile's header shows under the name (switch `profile-bio-and-counts`): follower and
- * following counts, and the bio. Both are asked for again each time the profile comes on screen
+ * What a profile's header shows under the name: follower and following counts, and the bio. Both are asked for again each time the profile comes on screen
  * (`active`), held in memory only, and never kept on the phone. Your own counts also listen for
  * follow changes while your profile is on screen; someone else's move with your own follow taps,
  * as the follow button already does.
  */
 export function useProfileAbout(
   userId: string | undefined,
-  enabled: boolean,
   active = true
 ): UseProfileAboutResult {
   const viewerId = useAuthStore((s) => s.user?.id);
@@ -49,7 +47,7 @@ export function useProfileAbout(
   const saves = useRef(0);
 
   useEffect(() => {
-    if (!enabled || !active || !userId || !viewerId) return;
+    if (!active || !userId || !viewerId) return;
     let live = true;
     const savesAtStart = saves.current;
 
@@ -88,17 +86,16 @@ export function useProfileAbout(
       live = false;
       stop?.();
     };
-  }, [enabled, active, userId, viewerId]);
+  }, [active, userId, viewerId]);
 
-  const counts: ProfileCounts | null | undefined = !enabled
-    ? undefined
-    : countsFor !== userId
+  const counts: ProfileCounts | null | undefined =
+    countsFor !== userId
       ? null
       : stored
         ? { followers: stored.follower_count, following: stored.following_count }
         : undefined;
 
-  const current = enabled && answer && answer.userId === userId ? answer : null;
+  const current = answer && answer.userId === userId ? answer : null;
 
   const saveBio = async (text: string): Promise<{ error: Error | null }> => {
     // Only ever your own, and only once the server has said bios exist here.

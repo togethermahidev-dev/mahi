@@ -9,7 +9,6 @@ import { useToastStore } from '@/store/toastStore';
 import { reportError } from '@/lib/sentry';
 import { removeFollowerConfirm } from '@/lib/accountControls';
 import { unfollowConfirm } from '@/lib/followBack';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import ListState from '@/components/ListState';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import {
@@ -90,9 +89,8 @@ function Sheet({ onClose, userId, type, dark }: Omit<FollowListModalProps, 'visi
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const top = useSafeAreaInsets().top;
 
-  // Remove a follower (switch `private-accounts`): only on your own followers list.
-  const privateAccountsOn = useFeatureFlag('private-accounts');
-  const showRemove = privateAccountsOn && type === 'followers' && userId === currentUserId;
+  // Remove a follower: only on your own followers list.
+  const showRemove = type === 'followers' && userId === currentUserId;
 
   const fetchList = useCallback(async () => {
     const [{ data, error }, friends] = await Promise.all([

@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useUserStore } from '@/store';
 import { useToastStore } from '@/store/toastStore';
 import { reportError } from '@/lib/sentry';
@@ -24,7 +23,7 @@ import { TYPOGRAPHY } from '@/constants/typography';
 import { ALPHA, BORDER_WIDTH, COLORS, RADIUS, SIZE, SPACE } from '@/constants/tokens';
 
 /**
- * The public / private choice after sign-up (switch `private-accounts`, owner 2026-10-08): one
+ * The public / private choice after sign-up (owner 2026-10-08): one
  * screen, two cards saying what each means. It opens once the welcome cards close (`after`;
  * order owner 2026-10-09). Nothing is picked for the account: the person chooses. Who can tag
  * you isn't asked here (owner, 2026-10-09): the server's default stays, and Settings changes it.
@@ -41,10 +40,9 @@ export default function PrivacyChoiceStep({
   after: boolean;
   onSettled: (settled: boolean) => void;
 }): React.JSX.Element | null {
-  const flagOn = useFeatureFlag('private-accounts');
   const chosenAt = useUserStore((s) => s.profile?.privacy_chosen_at);
   // Still to choose; settled is told from this alone, so it never reads as done while waiting.
-  const needed = showPrivacyChoice({ flagOn, chosenAt });
+  const needed = showPrivacyChoice(chosenAt);
   const { colors, dark } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [isPrivate, setIsPrivate] = useState<boolean | null>(null);

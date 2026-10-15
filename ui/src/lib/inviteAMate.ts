@@ -16,7 +16,6 @@ import { copyLink } from '@/lib/copyLink';
 import { openRefusal, type ShareSheetTarget } from '@/lib/shareSheet';
 import type { InviteVia, ResendPlace } from '@/lib/myInvites';
 import { track } from '@/lib/analytics';
-import { haptic } from '@/lib/haptics';
 import { reportError } from '@/lib/sentry';
 import { useToastStore } from '@/store/toastStore';
 import { useUserStore } from '@/store/userStore';
@@ -161,16 +160,6 @@ export function discardUnsentLink(token: string | null | undefined): void {
       });
     }
   });
-}
-
-/** Make a link for a mate and share it. True only when it went somewhere. */
-export async function inviteAMate(): Promise<boolean> {
-  haptic('selection');
-  const link = await makeMateLink();
-  if (!link) return false;
-  const sent = await shareMateLink(link, 'shareMateInvite');
-  if (!sent) discardUnsentLink(link.token);
-  return sent;
 }
 
 /** Make a link for a mate (no tag behind it). Null, with a toast saying why, when it couldn't. */

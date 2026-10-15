@@ -27,11 +27,9 @@ import {
   lastAnsweredMates,
   mahiPointsWords,
   pointsStatsLabel,
-  pointsValue,
 } from '@/lib/mahiPoints';
 import RollingNumber from '@/components/RollingNumber';
 import PointsBar from '@/components/PointsBar';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { POINTS_RULE, pointsHint } from '@/lib/pointsHint';
 import { INVITE_A_FRIEND } from '@/lib/shareSheet';
 import ProfileMediaMap from '@/components/ProfileMediaMap';
@@ -124,31 +122,22 @@ function InfoIcon({ size, color }: { size: number; color: string }) {
 }
 
 /**
- * A points number on the profile: rolling (switch `profile-points-card`) or still, a dash until
- * it has loaded. Either way it keeps its own width in the row and grows only up to large text, so
- * the words beside it always have room (they wrap or shrink; the number never gives way).
+ * A rolling points number on the profile, a dash until it has loaded. It keeps its own width in
+ * the row and grows only up to large text, so the words beside it always have room (they wrap or
+ * shrink; the number never gives way).
  */
 function PointsNumber({
   value,
-  rolling,
   style,
   token,
   color,
 }: {
   value: number | null;
-  rolling: boolean;
   style: StyleProp<TextStyle>;
   /** The named text style `style` spreads: Apple's digits take its face and size. */
   token: (typeof TYPOGRAPHY)[TypographyName];
   color: string;
 }) {
-  if (!rolling) {
-    return (
-      <Text style={style} numberOfLines={1} maxFontSizeMultiplier={LAYOUT.largeTextScale}>
-        {pointsValue(value)}
-      </Text>
-    );
-  }
   return (
     <RollingNumber
       value={value}
@@ -180,7 +169,7 @@ export default function ProfileScreen({
   const [bioOpen, setBioOpen] = useState(false);
   // "Invite a friend" (core workflow step 24): one link at a time, so a double tap can't make two.
   const [inviting, setInviting] = useState(false);
-  // The link opens in Mahi's share sheet (switch `share-sheet`; off: the phone's).
+  // The link opens in Mahi's share sheet.
   const { invite: inviteAMate, sheet: inviteSheet } = useInviteAMate();
   const startInvite = () => {
     if (inviting) return;
@@ -228,19 +217,16 @@ export default function ProfileScreen({
   const { posts: myPosts } = useProfilePosts(userId ?? '', isActive && !!userId);
   // The last three mates you answered: only once your posts have been read (never a guess).
   const myPostsRead = useProfilePostsStore((s) => s.userId === userId && s.lastSyncedAt !== null);
-  // Kill switch: off, plain numbers, a still bar and no line about your last answers.
-  const cardOn = useFeatureFlag('profile-points-card');
-  const answeredMates = cardOn && myPostsRead ? lastAnsweredMates(myPosts) : [];
+  const answeredMates = myPostsRead ? lastAnsweredMates(myPosts) : [];
   const matesLine = answeredMatesLine(answeredMates);
 
   const hint = profile ? pointsHint(profile.streak_current, profile.streak_highest) : null;
   // One short line under the bar: where you stand, then who you last answered.
   const pointsNote = [hint, matesLine].filter(Boolean).join(' ');
 
-  // Follower and following counts and the bio (switch `profile-bio-and-counts`): asked for again
-  // each time this page comes on screen, never kept on the phone. Off: the header as it was.
-  const aboutOn = useFeatureFlag('profile-bio-and-counts');
-  const { counts, about, saveBio } = useProfileAbout(userId, aboutOn, isActive);
+  // Follower and following counts and the bio: asked for again each time this page comes on
+  // screen, never kept on the phone.
+  const { counts, about, saveBio } = useProfileAbout(userId, isActive);
   const myBio = about?.bio ?? null;
 
   // Save closes the sheet and shows the new bio at once; a refusal puts the old one back and
@@ -254,7 +240,7 @@ export default function ProfileScreen({
     });
   };
 
-  // "Your invites": under your name, or beside the invite button when the counts take that line.
+  // "Your invites": beside the invite button (the counts line is under your name).
   const invitesLink = (
     <Pressable
       style={({ pressed }) => [
@@ -312,7 +298,7 @@ export default function ProfileScreen({
               <InviteIcon size={ICON_SIZE.i22} color={bg} />
             )}
           </Pressable>
-          {aboutOn ? invitesLink : null}
+          {invitesLink}
         </View>
         <View style={styles.actions}>
           {onSearch ? (
@@ -348,7 +334,7 @@ export default function ProfileScreen({
       </View>
 
       {/* Who you are: name and @username on the left, your picture on the right (tap to see it,
-          Edit to change it), and the two short ways to your people under your name. */}
+          Edit to change it), and your counts and bio under your name. */}
       <ProfileIdentityCard
         dark={dark}
         displayName={displayName}
@@ -363,43 +349,19 @@ export default function ProfileScreen({
           />
         }
         about={
-          aboutOn ? (
-            // One line of counts with Friends at its end, then your bio or "Add a bio".
-            <ProfileAbout
-              dark={dark}
-              counts={counts}
-              whose="your"
-              onOpenList={openList}
-              onOpenFriends={() => openList('friends')}
-              bioLine={bioLine({ supported: about !== null, bio: myBio, isSelf: true })}
-              bio={myBio}
-              onEditBio={() => setBioOpen(true)}
-            />
-          ) : undefined
+          // One line of counts with Friends at its end, then your bio or "Add a bio".
+          <ProfileAbout
+            dark={dark}
+            counts={counts}
+            whose="your"
+            onOpenList={openList}
+            onOpenFriends={() => openList('friends')}
+            bioLine={bioLine({ supported: about !== null, bio: myBio, isSelf: true })}
+            bio={myBio}
+            onEditBio={() => setBioOpen(true)}
+          />
         }
-      >
-        {aboutOn ? null : (
-          <View style={styles.links}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.link,
-                { borderColor: border },
-                pressed && { opacity: ALPHA.a70 },
-              ]}
-              onPress={() => openList('friends')}
-              accessibilityRole="button"
-              accessibilityLabel="Friends"
-              accessibilityHint="Opens your friends list"
-              hitSlop={LINK_SLOP}
-            >
-              <Text style={[styles.linkText, { color: text }]} numberOfLines={1}>
-                Friends
-              </Text>
-            </Pressable>
-            {invitesLink}
-          </View>
-        )}
-      </ProfileIdentityCard>
+      />
 
       {/* Mahi points on one line: the number keeps its own width, the words take what is left
           and wrap or shrink, and Best sits at the far end. It explains itself on tap and never
@@ -426,7 +388,6 @@ export default function ProfileScreen({
         <View style={styles.pointsRow} pointerEvents="none">
           <PointsNumber
             value={profile ? currentPoints : null}
-            rolling={cardOn}
             style={[styles.pointsNumber, { color: profile ? text : muted }]}
             token={TYPOGRAPHY.h2}
             color={text}
@@ -449,7 +410,6 @@ export default function ProfileScreen({
             </Text>
             <PointsNumber
               value={profile ? bestPoints : null}
-              rolling={cardOn}
               style={[styles.bestNumber, { color: profile ? text : muted }]}
               token={TYPOGRAPHY.h3}
               color={text}
@@ -460,11 +420,7 @@ export default function ProfileScreen({
           </View>
         </View>
         <View style={[styles.progressTrack, { backgroundColor: iconSurface }]}>
-          {cardOn ? (
-            <PointsBar progress={progress} replay={isActive && !!profile} />
-          ) : (
-            <View style={[styles.progressFill, { width: `${progress}%` }]} />
-          )}
+          <PointsBar progress={progress} replay={isActive && !!profile} />
         </View>
         {pointsNote ? (
           <Text style={[styles.pointsNote, { color: muted }]} numberOfLines={PROFILE.noteLines}>
@@ -585,13 +541,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // The short links wrap onto a second line at large text instead of running under the picture.
-  links: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACE.s8,
-    marginTop: SPACE.s10,
-  },
   link: {
     minHeight: SIZE.z32,
     justifyContent: 'center',
@@ -647,11 +596,6 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
     marginTop: SPACE.s8,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accent,
   },
   pointsNote: {
     ...TYPOGRAPHY.small,

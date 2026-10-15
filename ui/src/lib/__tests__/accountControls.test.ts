@@ -228,11 +228,10 @@ describe('tagAcceptPopup (after accepting a tag request)', () => {
 });
 
 describe('showPrivacyChoice (onboarding)', () => {
-  it('only when the switch is on and the server says nothing was chosen yet', () => {
-    expect(showPrivacyChoice({ flagOn: true, chosenAt: null })).toBe(true);
-    expect(showPrivacyChoice({ flagOn: false, chosenAt: null })).toBe(false);
-    expect(showPrivacyChoice({ flagOn: true, chosenAt: '2026-10-08T12:00:00Z' })).toBe(false);
+  it('only when the server says nothing was chosen yet', () => {
+    expect(showPrivacyChoice(null)).toBe(true);
+    expect(showPrivacyChoice('2026-10-08T12:00:00Z')).toBe(false);
     // A server without the column (undefined) or no profile yet: never shown.
-    expect(showPrivacyChoice({ flagOn: true, chosenAt: undefined })).toBe(false);
+    expect(showPrivacyChoice(undefined)).toBe(false);
   });
 });

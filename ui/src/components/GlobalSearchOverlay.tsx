@@ -128,7 +128,7 @@ export default function GlobalSearchOverlay({
   const [loading, setLoading] = useState(false);
   // "Invite a friend" under a search that found no one: the link is being made.
   const [inviting, setInviting] = useState(false);
-  // The link opens in Mahi's share sheet (switch `share-sheet`; off: the phone's).
+  // The link opens in Mahi's share sheet.
   const { invite: inviteAMate, sheet: inviteSheet } = useInviteAMate();
   const [searched, setSearched] = useState(false);
   /** The last search failed: say so (never "no one called…"), with Try again. */

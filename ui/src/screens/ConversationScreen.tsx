@@ -43,7 +43,6 @@ import { messagePreviewText, messageWordsEditable } from '@/lib/sharedPost';
 import { useToastStore } from '@/store/toastStore';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { useConversation } from '@/hooks/useConversation';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useCoverRail } from '@/hooks/useChrome';
 import { useMessages } from '@/hooks/useMessages';
 import { groupMessagesByDate, type GroupedRow } from '@/lib/groupMessages';
@@ -149,9 +148,8 @@ function Conversation({
   const [editing, setEditing] = useState<Message | null>(null);
   // The message whose "+" (any emoji) sheet is open, if any.
   const [emojiFor, setEmojiFor] = useState<string | null>(null);
-  // A post shared into the chat shows as a card that opens full screen (switch `share-sheet`;
-  // off: a plain bubble with its words). From it, someone's profile can open over the chat.
-  const sharedPostsOn = useFeatureFlag('share-sheet');
+  // A post shared into the chat shows as a card that opens full screen. From it, someone's
+  // profile can open over the chat.
   const [viewerPost, setViewerPost] = useState<FeedPost | null>(null);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const closeViewer = () => {
@@ -245,9 +243,7 @@ function Conversation({
   const canSend = draft || !isRequest;
   const waiting = isRequest && !isReceiver;
   // Reactions live in an open chat: not a draft, not a waiting request, not a closed one.
-  // `message-reactions`: the owner's off switch (on for everyone, 2026-10-07).
-  const reactionsOn = useFeatureFlag('message-reactions');
-  const canReact = reactionsOn && !draft && status === 'active';
+  const canReact = !draft && status === 'active';
 
   const handleSend = async () => {
     const content = inputText.trim();
@@ -508,7 +504,7 @@ function Conversation({
                   canEdit: canStillEdit(msg.created_at) && canSend && messageWordsEditable(msg),
                 });
                 const reactions = reactionsOf(msg);
-                const shared = sharedPostsOn ? (msg.post ?? null) : null;
+                const shared = msg.post ?? null;
                 const openPost = shared?.available ? shared.post : null;
                 return (
                   <View
@@ -549,15 +545,13 @@ function Conversation({
                         </View>
                       )}
                     </MessageHoldMenu>
-                    {reactionsOn ? (
-                      <ReactionBadges
-                        messageId={msg.id}
-                        reactions={reactions}
-                        own={isOwn}
-                        dark={dark}
-                        onToggle={(emoji) => void onReact(msg.id, emoji)}
-                      />
-                    ) : null}
+                    <ReactionBadges
+                      messageId={msg.id}
+                      reactions={reactions}
+                      own={isOwn}
+                      dark={dark}
+                      onToggle={(emoji) => void onReact(msg.id, emoji)}
+                    />
                     {item.showTime || msg.edited_at ? (
                       <Text style={[styles.bubbleTime, { color: muted }]}>
                         {[

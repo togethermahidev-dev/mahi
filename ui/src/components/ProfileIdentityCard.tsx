@@ -9,12 +9,10 @@ interface ProfileIdentityCardProps {
   avatar: React.ReactNode;
   displayName: string;
   username?: string | null;
-  /** Straight under the handle: the counts line and the bio (switch `profile-bio-and-counts`). */
+  /** Straight under the handle: the counts line and the bio. */
   about?: React.ReactNode;
   /** A line under the handle (someone else's profile). */
   supportingText?: string;
-  /** Under the handle on your own profile: the short links to Friends and Your invites. */
-  children?: React.ReactNode;
 }
 
 /**
@@ -29,7 +27,6 @@ export default function ProfileIdentityCard({
   username,
   about,
   supportingText,
-  children,
 }: ProfileIdentityCardProps): React.JSX.Element {
   const { text, muted } = themeColors(dark);
 
@@ -55,7 +52,6 @@ export default function ProfileIdentityCard({
         {supportingText ? (
           <Text style={[styles.supportingText, { color: muted }]}>{supportingText}</Text>
         ) : null}
-        {children}
       </View>
       {avatar}
     </View>

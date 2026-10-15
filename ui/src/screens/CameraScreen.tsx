@@ -92,7 +92,7 @@ import PostVideo, { SoundButton } from '@/components/PostVideo';
 import TagSlotsSheet from '@/components/TagSlotsSheet';
 import MyInvitesSheet from '@/components/MyInvitesSheet';
 import FindMatesSheet from '@/components/FindMatesSheet';
-import { useContactsFinder } from '@/hooks/useContactsFinder';
+import { hasNativeContacts } from '@/lib/contactsModule';
 import CountBadge from '@/components/CountBadge';
 import { getMyInvites } from '@/api/invites';
 import { inviteBadgeCount } from '@/lib/myInvites';
@@ -242,9 +242,6 @@ function PointsCounter({
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const lastCount = useRef<number | null>(null);
   const known = count !== null;
-  // Kill switches: Apple's rolling digits come with the +1 flying in; the roll down after a miss.
-  const appleDigits = useFeatureFlag('point-fly-in');
-  const missRoll = useFeatureFlag('miss-roll-down');
 
   // The landing: once, when the number is first known (the dash just fades in before that).
   useEffect(() => {
@@ -277,7 +274,7 @@ function PointsCounter({
     const before = lastCount.current;
     lastCount.current = count;
     const way = pointsRoll(before, count);
-    if (way === 'down' && missRoll) haptic('warning');
+    if (way === 'down') haptic('warning');
     if (way !== 'up' || reduceMotion) return;
     scaleAnim.setValue(SCALE.s1_3);
     Animated.spring(scaleAnim, { toValue: 1, ...SPRING.land, useNativeDriver: true }).start();
@@ -309,8 +306,6 @@ function PointsCounter({
             color: COLORS.white,
           }}
           maxFontSizeMultiplier={LAYOUT.largeTextScale}
-          appleDigits={appleDigits}
-          rollDown={missRoll}
         />
         <Text
           style={styles.pointsLabel}
@@ -584,7 +579,6 @@ function DualPhotoPreview({
   // "Answered @sam", pressed onto the photo as an answer posts; cleared for the next preview —
   // before it is drawn, so photos handed back after a failed post never show "Answered".
   const [stamp, setStamp] = useState<string | null>(null);
-  const stampOn = useFeatureFlag('answered-stamp');
   useLayoutEffect(() => {
     if (frontPhoto) setStamp(null);
   }, [frontPhoto]);
@@ -924,7 +918,7 @@ function DualPhotoPreview({
     const front = frozenFront.current;
     const rear = frozenRear.current;
     if (!front || !rear) return;
-    const words = stampOn ? answeredStamp(answering) : null;
+    const words = answeredStamp(answering);
     if (!words) return onPost(front, rear, tags);
     setStamp(words);
     setTimeout(() => onPost(front, rear, tags), MOTION.stampHoldMs);
@@ -1656,8 +1650,6 @@ export default function CameraScreen({
     return () => clearTimeout(id);
   }, [answeredTick]);
   const rootRef = useRef<View>(null);
-  // Kill switch: off, every point gets today's full-screen moment.
-  const flyOn = useFeatureFlag('point-fly-in');
   // The first photo, shown in the small window on the live camera until the second is taken.
   const [guidePhotoUri, setGuidePhotoUri] = useState<string | null>(null);
   const [guideIsVideo, setGuideIsVideo] = useState(false);
@@ -1767,11 +1759,11 @@ export default function CameraScreen({
   // Nothing to answer: you can still bring a mate in (owner, 2026-10-07). A link with no tag
   // behind it, made on tap; joining from it makes you follow each other, and no tag starts.
   const [invitingMate, setInvitingMate] = useState(false);
-  // The link opens in Mahi's share sheet (switch `share-sheet`; off: the phone's).
+  // The link opens in Mahi's share sheet.
   const { invite: inviteAMate, sheet: inviteSheet } = useInviteAMate();
   const [invitesOpen, setInvitesOpen] = useState(false);
   // "Find friends in your contacts" from contacts (build 13+, no switch).
-  const contactsFinder = useContactsFinder();
+  const contactsFinder = hasNativeContacts();
   const [findMatesOpen, setFindMatesOpen] = useState(false);
   // The number on "See your invites": read fresh each time the waiting card shows (and after the
   // list closes), never kept on the phone; no number until the server has answered.
@@ -1918,10 +1910,8 @@ export default function CameraScreen({
   // Tap to focus (flag `camera-tap-focus`): switch on, an iPhone, and a build whose camera can
   // focus on a point (build 11+). OTA updates also reach build 10, which can't: there it's off.
   const tapFocusOn = useFeatureFlag('camera-tap-focus');
-  // Apple's shutter sound at the press (switch `shutter-sound`, build 13+); off = today's.
-  const shutterSoundOn = useFeatureFlag('shutter-sound');
+  // Apple's shutter sound at the press (build 13+; older builds keep the camera's own).
   const shutterSound = shutterSoundPlan({
-    flagOn: shutterSoundOn,
     platform: Platform.OS,
     hasModule: loadAppleExtras() != null,
   });
@@ -2394,10 +2384,7 @@ export default function CameraScreen({
     const firstPostNow = hasPosted === false;
     const optimisticPoints =
       profile.streak_current + (firstPostNow || answersATag(openTags, serverOffsetMs) ? 1 : 0);
-    if (
-      flyOn &&
-      willFly({ firstPost: firstPostNow, answersTag: answersATag(openTags, serverOffsetMs) })
-    ) {
+    if (willFly({ firstPost: firstPostNow, answersTag: answersATag(openTags, serverOffsetMs) })) {
       setHeldPoints(profile.streak_current);
     }
     const captionValue = caption || null;
@@ -2534,13 +2521,11 @@ export default function CameraScreen({
       useFeedStore.getState().confirmPending(tempId, posted);
       // Tags reached friends, then (when the server says so) a Mahi point was earned. A point
       // that flies into the counter is felt when it lands instead.
-      const moment = flyOn
-        ? pointMoment({
-            firstPost: firstPostNow,
-            answered: result.answered.length,
-            replayed: result.replayed === true,
-          })
-        : null;
+      const moment = pointMoment({
+        firstPost: firstPostNow,
+        answered: result.answered.length,
+        replayed: result.replayed === true,
+      });
       hapticSequence(
         postedMoments({
           tags: taggedUsersSnapshot.length + slotsSnapshot.length,
@@ -2726,7 +2711,7 @@ export default function CameraScreen({
     onComposingRef.current?.(hasPreview);
   }, [hasPreview]);
 
-  // Photos shared from Photos (switch `share-to-mahi`, src/hooks/useSharedPhotos.ts) become the
+  // Photos shared from Photos (src/hooks/useSharedPhotos.ts) become the
   // shots: two fill the preview; one is the first shot and the selfie side takes the second. Same
   // posting rules as the shutter. The share extension's copies are deleted once read.
   // Spotlight's Your invites / Find friends in your contacts (switch `spotlight`) open their sheets here.

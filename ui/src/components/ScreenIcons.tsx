@@ -2,7 +2,6 @@ import React from 'react';
 import { Platform } from 'react-native';
 import Svg, { Path, Circle, Line, G, Rect } from 'react-native-svg';
 import { COLORS, ALPHA, STROKE } from '@/constants/tokens';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import {
   SF_SYMBOL_WEIGHT,
   sfSymbolFor,
@@ -17,15 +16,15 @@ export interface IconProps {
 }
 
 /*
- * Each plain icon below has two looks: today's drawing, and on iPhone Apple's own icon (SF Symbol,
- * flag `ios-sf-symbols`, build 11+). The exported icons at the bottom pick one, so call sites don't
+ * Each plain icon below has two looks: the drawing, and on iPhone Apple's own icon (SF Symbol,
+ * build 11+). The exported icons at the bottom pick one, so call sites don't
  * change. The brand "echo" icons (CommentIcon, MessagesIcon) are always drawn.
  * Mapping and rules: src/lib/sfSymbols.ts.
  */
 
 /**
- * Apple's icon at the same size and colour when this iPhone build has it and the flag is on;
- * otherwise the drawing (Android, build 10, flag off). Hidden from VoiceOver like the drawings:
+ * Apple's icon at the same size and colour when this iPhone build has it; otherwise the drawing
+ * (Android, build 10). Hidden from VoiceOver like the drawings:
  * the button around each icon carries the label.
  */
 function SymbolOr({
@@ -34,8 +33,7 @@ function SymbolOr({
   color,
   children,
 }: IconProps & { icon: ScreenIconKey; children: React.ReactElement }) {
-  const flagOn = useFeatureFlag('ios-sf-symbols');
-  const name = sfSymbolFor(icon, symbolsAvailable(Platform.OS, hasNativeSymbols(), flagOn));
+  const name = sfSymbolFor(icon, symbolsAvailable(Platform.OS, hasNativeSymbols()));
   const symbols = name ? loadExpoSymbols() : null;
   if (!name || !symbols) return children;
   return (

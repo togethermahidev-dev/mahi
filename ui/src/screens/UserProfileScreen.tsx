@@ -30,7 +30,6 @@ import { useAuthStore, useFollowStore, useBlockStore, useProfilePostsStore } fro
 import { useToastStore } from '@/store/toastStore';
 import { pointsCount } from '@/lib/mahiPoints';
 import { useCoverRail } from '@/hooks/useChrome';
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useProfileAbout } from '@/hooks/useProfileAbout';
 import { bioLine, countTap, type CountKind } from '@/lib/profileAbout';
 import { posthog } from '@/lib/posthog';
@@ -111,7 +110,6 @@ export default function UserProfileScreen({
     s.userId === userId && s.restricted ? s.posts.length : 0
   );
   const isPrivate = useFollowStore((s) => s.privateById[userId] ?? false);
-  const loadFollowData = useFollowStore((s) => s.loadFollowData);
   const toggleFollow = useFollowStore((s) => s.toggleFollow);
 
   const isBlockedByMe = useBlockStore((s) => s.blockedByMe.has(userId));
@@ -212,15 +210,9 @@ export default function UserProfileScreen({
     else x.value = withSpring(0, PAGE_SPRING);
   }, [x, fade, reduceMotion]);
 
-  // Follower and following counts and the bio (switch `profile-bio-and-counts`): read fresh each
-  // time this profile opens, never kept on the phone. Off: the header as it was.
-  const aboutOn = useFeatureFlag('profile-bio-and-counts');
-  const { counts, about } = useProfileAbout(userId, aboutOn);
-
-  // With the counts on, the read above is this same one (it also says when the counts are fresh).
-  useEffect(() => {
-    if (currentUserId && !aboutOn) loadFollowData(currentUserId, userId);
-  }, [userId, currentUserId, loadFollowData, aboutOn]);
+  // Follower and following counts and the bio: read fresh each time this profile opens, never
+  // kept on the phone. The same read loads the follow state (and says when the counts are fresh).
+  const { counts, about } = useProfileAbout(userId);
 
   // A follow that lets you in (or an unfollow that shuts you out) reads their workouts again.
   const followState = isFollowing ? 'following' : isRequested ? 'requested' : 'none';
@@ -479,17 +471,15 @@ export default function UserProfileScreen({
         displayName={displayName}
         username={profile?.username}
         about={
-          aboutOn ? (
-            // A count opens its list only where the server lets you read it; else it is plain text.
-            <ProfileAbout
-              dark={dark}
-              counts={counts}
-              whose={isSelf ? 'your' : `${handle}’s`}
-              onOpenList={countTap(isSelf, about?.listsOpen) === 'open' ? openList : undefined}
-              bioLine={bioLine({ supported: about !== null, bio: about?.bio, isSelf: false })}
-              bio={about?.bio}
-            />
-          ) : undefined
+          // A count opens its list only where the server lets you read it; else it is plain text.
+          <ProfileAbout
+            dark={dark}
+            counts={counts}
+            whose={isSelf ? 'your' : `${handle}’s`}
+            onOpenList={countTap(isSelf, about?.listsOpen) === 'open' ? openList : undefined}
+            bioLine={bioLine({ supported: about !== null, bio: about?.bio, isSelf: false })}
+            bio={about?.bio}
+          />
         }
         supportingText="Follow each other to share tags and keep moving together."
         avatar={

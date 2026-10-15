@@ -39,7 +39,7 @@ interface ProfileAboutProps {
 }
 
 /**
- * Under the name and @username on a profile (switch `profile-bio-and-counts`): one line of
+ * Under the name and @username on a profile: one line of
  * follower and following counts, then the bio in three lines at most. Kept short so the grid of
  * posts still shows without scrolling (owner, 2026-10-10). Shared by your profile and the
  * profiles you visit.

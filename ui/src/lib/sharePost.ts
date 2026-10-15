@@ -1,7 +1,7 @@
 /**
  * Sharing a post outside Mahi. `sharePost` sends the post's photo itself (see `shareTarget`) and
- * its link through the iPhone share sheet: the share sheet's "Share to…", and Share itself while
- * the `share-sheet` switch is off. Post links expire within the hour, so the file is fetched to
+ * its link through the iPhone share sheet (the share sheet's "Share to…"). Post links expire
+ * within the hour, so the file is fetched to
  * the phone's cache only for the share sheet and deleted as soon as it closes.
  * `sharePostTo` is one round button on Mahi's share sheet.
  */

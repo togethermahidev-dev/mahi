@@ -53,7 +53,7 @@ import ListState from '@/components/ListState';
 import MateCircles from '@/components/MateCircles';
 import UserProfileScreen from '@/screens/UserProfileScreen';
 import FindMatesSheet from '@/components/FindMatesSheet';
-import { useContactsFinder } from '@/hooks/useContactsFinder';
+import { hasNativeContacts } from '@/lib/contactsModule';
 import { GLYPH, TYPOGRAPHY } from '@/constants/typography';
 import {
   ALPHA,
@@ -119,7 +119,7 @@ function Sheet({ onClose, dark }: Omit<MyInvitesSheetProps, 'visible'>) {
   const [inviting, setInviting] = useState(false);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   // "Find friends in your contacts" (build 13+, no switch): opened over this sheet.
-  const contactsFinder = useContactsFinder();
+  const contactsFinder = hasNativeContacts();
   const [findMatesOpen, setFindMatesOpen] = useState(false);
   // Server time minus phone time, so "Resend in 5h" counts on the server's clock.
   const [offset, setOffset] = useState(0);
@@ -157,7 +157,7 @@ function Sheet({ onClose, dark }: Omit<MyInvitesSheetProps, 'visible'>) {
     void load();
   }, [load]);
 
-  // A new link opens in Mahi's share sheet (switch `share-sheet`; off: the phone's); once it has
+  // A new link opens in Mahi's share sheet; once it has
   // gone somewhere the list is read again, so it shows.
   const { invite: inviteAMate, sheet: inviteSheet } = useInviteAMate(() => void load());
 

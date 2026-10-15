@@ -70,7 +70,7 @@ describe('followStore', () => {
     expect(useFollowStore.getState().counts.target.follower_count).toBe(8);
   });
 
-  // Counts on a profile (switch `profile-bio-and-counts`): the screen waits for this read before
+  // Counts on a profile: the screen waits for this read before
   // it shows a number, and the server keeps the counts back across a block.
   describe('loading the counts', () => {
     const answer = {

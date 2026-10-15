@@ -575,7 +575,7 @@ export const PROFILE = {
   noteLines: 3,
 } as const;
 
-// ─── Follower / following counts and the bio on a profile (switch `profile-bio-and-counts`) ───
+// ─── Follower / following counts and the bio on a profile ───
 export const PROFILE_ABOUT = {
   /** The most characters a bio holds; the server refuses more (`set_bio`). */
   bioMax: 150,
@@ -585,7 +585,7 @@ export const PROFILE_ABOUT = {
   fieldMinHeight: SIZE.z96,
 } as const;
 
-// ─── Deleting your account (switch `account-delete-reasons`) ───
+// ─── Deleting your account ───
 export const ACCOUNT_DELETION = {
   /** The most characters of their own words with "Something else"; the server refuses more. */
   noteMax: 180,

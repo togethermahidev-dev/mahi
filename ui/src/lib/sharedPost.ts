@@ -44,8 +44,8 @@ export function readSharedPost(raw: unknown): RawSharedPost | null {
 type PostMessageWords = { content: string; post_id?: string | null };
 
 /**
- * A message as one line of words: the inbox's last message, and the plain bubble when the
- * `share-sheet` switch is off. A post with no note reads "Sent a post" (as `get_inbox` does).
+ * A message as one line of words: the inbox's last message, and a plain bubble. A post with no
+ * note reads "Sent a post" (as `get_inbox` does).
  */
 export function messagePreviewText(message: PostMessageWords): string {
   return message.post_id && !message.content.trim() ? 'Sent a post' : message.content;
