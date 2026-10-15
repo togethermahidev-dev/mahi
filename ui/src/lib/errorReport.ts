@@ -4,7 +4,8 @@
  *
  * The title reads "<flow>.<action> failed: <what the server or code said> [code …]" so an issue
  * list says where it broke and why without opening it. Supabase's code, details, hint and HTTP
- * status are lifted out of the error; the original stays attached as `cause` for its stack.
+ * status are lifted out of the error; the original stays attached as `cause` for its stack. A
+ * database error is the exception: values a person typed never leave the phone (`withoutValues`).
  */
 
 export type ErrorLevel = 'fatal' | 'error' | 'warning';
@@ -70,12 +71,23 @@ function kindOf(raw: unknown, name: string | undefined, message: string): ErrorK
   return 'app';
 }
 
+/**
+ * Postgres puts what a person typed into its messages: a quoted value, a `(key)=(value)` pair or a
+ * whole "Failing row contains (…)". None of it goes to Sentry (docs/security.md).
+ */
+function withoutValues(message: string): string {
+  return message
+    .replace(/(Failing row contains)[\s\S]*/i, '$1 <v>')
+    .replace(/\)=\([\s\S]*\)/g, ')=(<v>)')
+    .replace(/"[^"]*"/g, '<v>');
+}
+
 /** Ids, numbers and quoted values change per person; strip them so one bug is one issue. */
 function groupingKey(message: string): string {
-  return message
+  return withoutValues(message)
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
     .replace(/\d+/g, '<n>')
-    .replace(/"[^"]*"|'[^']*'/g, '<v>')
+    .replace(/'[^']*'/g, '<v>')
     .slice(0, 200);
 }
 
@@ -92,10 +104,13 @@ function detailSource(raw: unknown): unknown {
 }
 
 export function buildErrorReport(raw: unknown, ctx: ErrorContext): ErrorReport {
-  const message = rawMessage(raw);
   const source = detailSource(raw);
   const rawName = source instanceof Error ? source.name : field(source, 'name');
-  const kind = kindOf(source, rawName, message);
+  const kind = kindOf(source, rawName, rawMessage(raw));
+  // A database error's message loses its values; its details and hint, and the original error
+  // (Sentry sends a cause's message too), are left out. The stack frames are kept below.
+  const database = kind === 'database';
+  const message = database ? withoutValues(rawMessage(raw)) : rawMessage(raw);
   const code = field(source, 'code');
   const status = field(source, 'status');
 
@@ -103,7 +118,7 @@ export function buildErrorReport(raw: unknown, ctx: ErrorContext): ErrorReport {
   if (code) title += ` [code ${code}]`;
   if (status) title += ` [HTTP ${status}]`;
 
-  const error = new Error(title, raw instanceof Error ? { cause: raw } : undefined);
+  const error = new Error(title, raw instanceof Error && !database ? { cause: raw } : undefined);
   error.name = rawName && rawName !== 'Error' ? rawName : KIND_NAMES[kind];
   if (raw instanceof Error && raw.stack) {
     // Keep the original frames; the first line is replaced by the clearer title.
@@ -119,8 +134,8 @@ export function buildErrorReport(raw: unknown, ctx: ErrorContext): ErrorReport {
     action: ctx.action,
     original_message: message,
     ...(code && { code }),
-    ...(field(source, 'details') && { details: field(source, 'details') }),
-    ...(field(source, 'hint') && { hint: field(source, 'hint') }),
+    ...(!database && field(source, 'details') && { details: field(source, 'details') }),
+    ...(!database && field(source, 'hint') && { hint: field(source, 'hint') }),
     ...(status && { status }),
     ...cleanExtra(ctx.extra),
   };

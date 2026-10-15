@@ -28,7 +28,8 @@ describe('buildErrorReport', () => {
       kind: 'database',
       code: '42501',
     });
-    expect(r.context).toMatchObject({ details: 'Failing row contains (…)' });
+    expect(r.context).not.toHaveProperty('details');
+    expect(r.context).not.toHaveProperty('hint');
     expect(r.level).toBe('error');
   });
 
@@ -132,7 +133,91 @@ describe('buildErrorReport', () => {
       'posts.load failed: permission denied for table posts [code 42501]'
     );
     expect(r.tags).toMatchObject({ kind: 'database', code: '42501' });
-    expect(r.context).toMatchObject({ details: 'd', hint: 'h' });
+    expect(r.context).not.toHaveProperty('details');
+    expect(r.context).not.toHaveProperty('hint');
+  });
+
+  describe('never sends the values inside a database error', () => {
+    /** Everything that reaches Sentry: the title, the stack, the context and any linked cause. */
+    function sent(raw: unknown) {
+      const r = buildErrorReport(raw, { flow: 'signup', action: 'create_account' });
+      // Sentry's linked errors send each cause's message too, so walk the chain.
+      const causes: unknown[] = [];
+      for (
+        let c = (r.error as Error & { cause?: unknown }).cause;
+        c && causes.length < 5;
+        c = (c as { cause?: unknown }).cause
+      ) {
+        causes.push({ ...(c as object), message: (c as Error).message });
+      }
+      return JSON.stringify([r.error.message, r.error.stack, r.context, r.fingerprint, causes]);
+    }
+
+    /** CreateAccountSheet wraps the profile insert error like this. */
+    function wrapped(message: string, fields: Record<string, unknown>) {
+      const db = supabaseError('PostgrestError', message, fields);
+      return new Error('Profile save failed: ' + db.message, { cause: db });
+    }
+
+    it('a username clash: no username', () => {
+      const raw = wrapped(
+        'duplicate key value violates unique constraint "profiles_username_key"',
+        { code: '23505', details: 'Key (username)=(joe) already exists.', hint: null }
+      );
+      const out = sent(raw);
+      expect(out).not.toMatch(/\(joe\)|=\(joe/);
+      expect(out).not.toContain('profiles_username_key');
+      const r = buildErrorReport(raw, { flow: 'signup', action: 'create_account' });
+      expect(r.error.message).toBe(
+        'signup.create_account failed: Profile save failed: duplicate key value violates unique constraint <v> [code 23505]'
+      );
+      expect(r.tags).toMatchObject({ kind: 'database', code: '23505' });
+    });
+
+    it('the (key)=(value) form in a message loses the value', () => {
+      const r = buildErrorReport(
+        supabaseError('PostgrestError', 'Key (lower(username::text))=(joe) already exists.', {
+          code: '23505',
+        }),
+        { flow: 'f', action: 'a' }
+      );
+      expect(r.error.message).toBe(
+        'f.a failed: Key (lower(username::text))=(<v>) already exists. [code 23505]'
+      );
+    });
+
+    it('a bad date: no date', () => {
+      const out = sent(
+        wrapped('date/time field value out of range: "2000-02-31"', {
+          code: '22008',
+          details: null,
+          hint: 'Perhaps you need a different "datestyle" setting.',
+        })
+      );
+      expect(out).not.toContain('2000-02-31');
+      expect(out).not.toContain('datestyle');
+    });
+
+    it('a failing row: none of the row', () => {
+      const row =
+        'Failing row contains (1b2c3d4e-0000-4000-8000-000000000001, sam_k, Samantha, Kowalski, 2000-01-01, 07700900000).';
+      const out = sent(
+        wrapped(`new row for relation "profiles" violates check constraint "names_length". ${row}`, {
+          code: '23514',
+          details: row,
+        })
+      );
+      expect(out).toContain('Failing row contains <v>');
+      for (const v of ['sam_k', 'Kowalski', '2000-01-01', '07700900000', '1b2c3d4e']) {
+        expect(out).not.toContain(v);
+      }
+    });
+
+    it('keeps the stack frames of the original error', () => {
+      const raw = wrapped('x "y"', { code: '23505' });
+      const r = buildErrorReport(raw, { flow: 'f', action: 'a' });
+      expect(r.error.stack?.split('\n').slice(1)).toEqual(raw.stack?.split('\n').slice(1));
+    });
   });
 
   it('lets the caller choose the level', () => {
