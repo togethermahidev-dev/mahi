@@ -7,6 +7,10 @@
  *   - every native build: pnpm release:prepare                (build +1, this back to 0)
  *
  * History (newest first):
+ *   build 13 · 56 — security fixes: comments go through the server (500 characters, no double
+ *     posts, limits), reactions arrive with their message, sign-up shows the username rule; one
+ *     shared profile picture everywhere; the contacts screen says what is kept when you text an
+ *     invite; crash reports leave out typed values (2026-10-15)
  *   build 13 · 55 — invite links show who sent them: togethermahi.com/i/<username>/<code> instead
  *     of a long key; older links still open (2026-10-15)
  *   build 13 · 54 — deleting your account takes two steps: say why you're leaving (or write it,
@@ -210,4 +214,4 @@
  *   build 10 · 11 — tag picker says "tagged you, can't tag back" (2026-09-28)
  *   build 10 · 09 — carried over from the hand-typed counter in Settings (2026-09-23)
  */
-export const OTA_NUMBER = 55;
+export const OTA_NUMBER = 56;
