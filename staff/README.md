@@ -51,6 +51,12 @@ then asks the database `my_staff_role()`. Anyone not on the list is signed strai
 never gets past the sign-in page. Every page checks again on the server, and the database refuses
 every staff call from non-staff anyway.
 
+The password is not enough: staff then enter a 6-digit code from an authenticator app (Supabase
+Auth TOTP, `/login/code`). The first time, that page sets the app up (a QR code, or a key to type
+in). Only after the code (session level `aal2`) are pages and actions open; `requireStaff` sends
+anyone at password-only level back to the code step. Supabase Auth must have TOTP MFA turned on.
+Sign-out is the button (a POST from this site); a link can't sign anyone out.
+
 | Role | Can |
 | --- | --- |
 | Moderator | Everything except ban and unban |

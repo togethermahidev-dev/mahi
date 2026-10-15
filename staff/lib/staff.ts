@@ -1,31 +1,37 @@
 // The server-side staff check every portal page and action runs first.
-// Signed in + on staff_users → allowed. Signed in but not staff → signed out (/signout).
-// Not signed in → the sign-in page.
+// Signed in + on staff_users + the authenticator code given (aal2) → allowed.
+// Staff who have only given their password (aal1) → the code step (/login/code).
+// Signed in but not staff → signed out (/signout). Not signed in → the sign-in page.
 
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { ACCESS_COOKIE, supabaseAs } from './supabase';
-import { accessFor, parseRole, type StaffRole } from './guard';
+import { accessFor, parseRole, tokenAal, type StaffRole } from './guard';
 
 export type Staff = { db: SupabaseClient; user: User; role: StaffRole };
 
-const readStaff = cache(async (): Promise<{ db: SupabaseClient; user: User | null; role: StaffRole | null }> => {
+type Session = { db: SupabaseClient; user: User | null; role: StaffRole | null; aal: string | null };
+
+/** Who the cookies belong to, checked with Supabase Auth: their account, staff role and aal. */
+export const readStaff = cache(async (): Promise<Session> => {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   const db = supabaseAs(token);
-  if (!token) return { db, user: null, role: null };
-  // getUser checks the token with Supabase Auth; a forged or revoked cookie fails here.
+  if (!token) return { db, user: null, role: null, aal: null };
+  // getUser checks the token with Supabase Auth; a forged or revoked cookie fails here, so the
+  // aal read from it afterwards can be trusted.
   const { data, error } = await db.auth.getUser(token);
-  if (error || !data.user) return { db, user: null, role: null };
+  if (error || !data.user) return { db, user: null, role: null, aal: null };
   const { data: role } = await db.rpc('my_staff_role');
-  return { db, user: data.user, role: parseRole(role) };
+  return { db, user: data.user, role: parseRole(role), aal: tokenAal(token) };
 });
 
 export async function requireStaff(): Promise<Staff> {
-  const { db, user, role } = await readStaff();
-  const access = accessFor({ signedIn: !!user, role });
+  const { db, user, role, aal } = await readStaff();
+  const access = accessFor({ signedIn: !!user, role, aal });
   if (access === 'sign-in') redirect('/login');
-  if (access === 'sign-out') redirect('/signout?reason=not-staff');
+  if (access === 'sign-out') redirect('/signout');
+  if (access === 'second-step') redirect('/login/code');
   return { db, user: user as User, role: role as StaffRole };
 }

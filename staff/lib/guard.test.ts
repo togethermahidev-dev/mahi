@@ -1,21 +1,64 @@
 // Run: pnpm test:staff (node's own test runner; no packages needed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessFor, canDo, parseRole, safeNext, tokenExpiresSoon } from './guard.ts';
+import { accessFor, canDo, parseRole, readCode, safeNext, secondStep, tokenAal, tokenExpiresSoon } from './guard.ts';
 
 test('a person not signed in goes to the sign-in page', () => {
-  assert.equal(accessFor({ signedIn: false, role: null }), 'sign-in');
+  assert.equal(accessFor({ signedIn: false, role: null, aal: null }), 'sign-in');
   // A role without a session means nothing: still sign in.
-  assert.equal(accessFor({ signedIn: false, role: 'admin' }), 'sign-in');
+  assert.equal(accessFor({ signedIn: false, role: 'admin', aal: 'aal2' }), 'sign-in');
 });
 
 test('a signed-in person who is not staff is signed out', () => {
-  assert.equal(accessFor({ signedIn: true, role: null }), 'sign-out');
+  assert.equal(accessFor({ signedIn: true, role: null, aal: 'aal1' }), 'sign-out');
+  assert.equal(accessFor({ signedIn: true, role: null, aal: 'aal2' }), 'sign-out');
 });
 
-test('admins and moderators are let in', () => {
-  assert.equal(accessFor({ signedIn: true, role: 'admin' }), 'allow');
-  assert.equal(accessFor({ signedIn: true, role: 'moderator' }), 'allow');
+test('admins and moderators are let in only after the authenticator code', () => {
+  assert.equal(accessFor({ signedIn: true, role: 'admin', aal: 'aal2' }), 'allow');
+  assert.equal(accessFor({ signedIn: true, role: 'moderator', aal: 'aal2' }), 'allow');
+});
+
+test('staff with only a password (or an unknown level) are sent to the code step', () => {
+  for (const aal of ['aal1', null, '', 'AAL2', 'aal3']) {
+    assert.equal(accessFor({ signedIn: true, role: 'admin', aal }), 'second-step', String(aal));
+    assert.equal(accessFor({ signedIn: true, role: 'moderator', aal }), 'second-step', String(aal));
+  }
+});
+
+test('the code step: done at aal2, a code when an authenticator is set up, else set one up', () => {
+  const totp = (id: string, status: string) => ({ id, factor_type: 'totp', status });
+  assert.deepEqual(secondStep('aal2', [totp('f1', 'verified')]), { step: 'done' });
+  assert.deepEqual(secondStep('aal1', [totp('f1', 'verified')]), { step: 'code', factorId: 'f1' });
+  // The first verified authenticator app is used; half-finished ones are ignored.
+  assert.deepEqual(secondStep('aal1', [totp('f0', 'unverified'), totp('f1', 'verified'), totp('f2', 'verified')]), {
+    step: 'code',
+    factorId: 'f1',
+  });
+  assert.deepEqual(secondStep('aal1', []), { step: 'enrol' });
+  assert.deepEqual(secondStep('aal1', undefined), { step: 'enrol' });
+  assert.deepEqual(secondStep('aal1', [totp('f0', 'unverified')]), { step: 'enrol' });
+  // A verified phone factor is not an authenticator app.
+  assert.deepEqual(secondStep('aal1', [{ id: 'p1', factor_type: 'phone', status: 'verified' }]), { step: 'enrol' });
+  assert.deepEqual(secondStep(null, [totp('f1', 'verified')]), { step: 'code', factorId: 'f1' });
+});
+
+test('a 6-digit code is read with spaces allowed; anything else is refused', () => {
+  assert.equal(readCode('123456'), '123456');
+  assert.equal(readCode(' 123 456 '), '123456');
+  for (const bad of [null, '', '12345', '1234567', '12345a', '١٢٣٤٥٦', '123-456']) {
+    assert.equal(readCode(bad), null, String(bad));
+  }
+});
+
+test("a token's assurance level is read from it; anything unreadable has none", () => {
+  const token = (payload: object) => `x.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.y`;
+  assert.equal(tokenAal(token({ aal: 'aal2' })), 'aal2');
+  assert.equal(tokenAal(token({ aal: 'aal1' })), 'aal1');
+  assert.equal(tokenAal(token({})), null);
+  assert.equal(tokenAal(token({ aal: 2 })), null);
+  assert.equal(tokenAal('not-a-token'), null);
+  assert.equal(tokenAal(undefined), null);
 });
 
 test('only the two known roles count; anything else is not staff', () => {
@@ -64,6 +107,10 @@ test('after sign-in, only a path on this site is followed; otherwise the overvie
   assert.equal(safeNext('//evil.example'), '/');
   assert.equal(safeNext('/\\evil.example'), '/');
   assert.equal(safeNext('/login'), '/');
+  // The code step is part of signing in: going back to it after would loop.
+  assert.equal(safeNext('/login/code'), '/');
+  assert.equal(safeNext('/login/code?next=%2F'), '/');
+  assert.equal(safeNext('/loginx'), '/loginx');
   // Browsers drop tabs and newlines in a URL, so "/\t/evil.example" would become "//evil.example".
   assert.equal(safeNext('/\t/evil.example'), '/');
   assert.equal(safeNext('/\n/evil.example'), '/');

@@ -22,6 +22,17 @@ export function supabaseAs(accessToken?: string): SupabaseClient {
   });
 }
 
+/**
+ * A client holding the person's whole session, for the authenticator-code calls (supabase.auth.mfa),
+ * which read the session from the client rather than from a header. Kept in memory only, for this
+ * one request. Null when Supabase doesn't accept the session.
+ */
+export async function supabaseWithSession(accessToken: string, refreshToken: string): Promise<SupabaseClient | null> {
+  const client = supabaseAs();
+  const { error } = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+  return error ? null : client;
+}
+
 /** Ends the session on Supabase too, so a stolen cookie stops working. Never throws. */
 export async function revokeSession(accessToken: string): Promise<void> {
   try {

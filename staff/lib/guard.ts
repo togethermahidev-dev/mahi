@@ -26,10 +26,37 @@ export function parseRole(value: unknown): StaffRole | null {
   return value === 'admin' || value === 'moderator' ? value : null;
 }
 
-/** What to do with a request: let it in, send to sign-in, or sign a non-staff person out. */
-export function accessFor(input: { signedIn: boolean; role: StaffRole | null }): 'allow' | 'sign-in' | 'sign-out' {
+/**
+ * What to do with a request: let it in, send to sign-in, sign a non-staff person out, or send
+ * staff who have only given their password to the authenticator-code step. Staff pages need the
+ * session's assurance level to be aal2 (password + code); the database checks it too.
+ */
+export function accessFor(input: {
+  signedIn: boolean;
+  role: StaffRole | null;
+  aal: string | null;
+}): 'allow' | 'sign-in' | 'sign-out' | 'second-step' {
   if (!input.signedIn) return 'sign-in';
-  return input.role ? 'allow' : 'sign-out';
+  if (!input.role) return 'sign-out';
+  return input.aal === 'aal2' ? 'allow' : 'second-step';
+}
+
+export type Factor = { id: string; factor_type: string; status: string };
+
+/** The code step after the password: done at aal2, else a code from a set-up app, else set one up. */
+export function secondStep(
+  aal: string | null,
+  factors: readonly Factor[] | undefined,
+): { step: 'done' } | { step: 'code'; factorId: string } | { step: 'enrol' } {
+  if (aal === 'aal2') return { step: 'done' };
+  const app = factors?.find((f) => f.factor_type === 'totp' && f.status === 'verified');
+  return app ? { step: 'code', factorId: app.id } : { step: 'enrol' };
+}
+
+/** The 6 digits typed in (spaces allowed), or null. */
+export function readCode(value: string | null | undefined): string | null {
+  const code = (value ?? '').replace(/ /g, '');
+  return /^[0-9]{6}$/.test(code) ? code : null;
 }
 
 export function canDo(role: StaffRole | null, action: StaffAction): boolean {
@@ -45,16 +72,28 @@ export function safeNext(next: string | null | undefined): string {
   // control character before checking the start.
   if (!next || /[\u0000-\u001f\u007f]/.test(next)) return HOME;
   if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return HOME;
-  if (next === '/login' || next.startsWith('/login?')) return HOME;
+  if (next === '/login' || next.startsWith('/login?') || next.startsWith('/login/')) return HOME;
   return next;
+}
+
+// A token's claims, unchecked: only use them for a token Supabase Auth has already accepted.
+function claims(token: string | undefined): Record<string, unknown> | null {
+  try {
+    const payload = JSON.parse(atob(token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload && typeof payload === 'object' ? payload : null;
+  } catch {
+    return null;
+  }
 }
 
 /** True when a Supabase access token ends within a minute (or can't be read) and needs refreshing. */
 export function tokenExpiresSoon(token: string, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return typeof payload.exp !== 'number' || payload.exp - nowSeconds < 60;
-  } catch {
-    return true;
-  }
+  const exp = claims(token)?.exp;
+  return typeof exp !== 'number' || exp - nowSeconds < 60;
+}
+
+/** The session's assurance level from its access token: 'aal1' (password) or 'aal2' (password + code). */
+export function tokenAal(token: string | undefined): string | null {
+  const aal = claims(token)?.aal;
+  return typeof aal === 'string' ? aal : null;
 }
