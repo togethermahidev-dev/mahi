@@ -8,14 +8,22 @@
 // hook_require_verified_signup refuses an email sign-up without a stamp from the last 5 minutes,
 // which keeps the public sign-up endpoint closed (20261008130000_security_followups). Deploy this
 // right after that migration: it writes the new otp_codes.signup_claimed_at column.
+// The password must pass the same rule as reset-password before the code is tried, so a weak
+// password does not use up a try. Limits: none once the email is out of sign-up tries for the day
+// (TRIES_PER_DAY); 5 per network address per minute and 10 per hour.
 import {
   admin,
+  getClientIp,
   INVALID_CODE,
+  isStrongPassword,
   isValidEmail,
   json,
   normalizeEmail,
+  outOfTriesToday,
   signupUserAttributes,
+  TOO_MANY_TRIES,
   tryVerifiedCode,
+  withinIpLimit,
 } from "../_shared/otp.ts";
 
 Deno.serve(async (req: Request) => {
@@ -24,12 +32,17 @@ Deno.serve(async (req: Request) => {
   try {
     const { email: rawEmail, password, code } = await req.json().catch(() => ({}));
     if (!isValidEmail(rawEmail)) return json({ error: "Valid email required" }, 400);
-    if (typeof password !== "string" || password.length < 8) {
-      return json({ error: "Password must be at least 8 characters" }, 400);
+    if (!isStrongPassword(password)) {
+      return json({ error: "Use 8 or more characters with two of: a capital letter, a number, a symbol." }, 400);
     }
     if (typeof code !== "string" || !/^\d{6}$/.test(code)) return json({ error: INVALID_CODE }, 400);
     const email = normalizeEmail(rawEmail);
     const db = admin();
+
+    if (!(await withinIpLimit(db, getClientIp(req), "complete-signup", 5, 10))) {
+      return json({ error: "Too many requests. Please try again later." }, 429);
+    }
+    if (await outOfTriesToday(db, email, "signup")) return json({ error: TOO_MANY_TRIES }, 429);
 
     if (!(await tryVerifiedCode(db, email, code))) {
       return json({ error: "Your code has expired. Go back and ask for a new one." }, 400);

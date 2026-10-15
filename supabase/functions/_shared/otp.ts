@@ -12,6 +12,10 @@ export const VERIFIED_WINDOW_MS = 30 * 60 * 1000;
 // sign-up endpoint, which can't set app_metadata, stays closed even inside the 30 minutes.
 export const SIGNUP_VIA = "complete-signup";
 export const INVALID_CODE = "Invalid or expired code";
+// Wrong tries one email may make per kind of code over the last 24 hours, across all its codes.
+// Five tries a code and five codes an hour alone allowed ~600 guesses a day (review 2026-10-15).
+export const TRIES_PER_DAY = 15;
+export const TOO_MANY_TRIES = "Too many tries. Please try again tomorrow.";
 
 export function admin(): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "");
@@ -21,8 +25,11 @@ export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
+// No characters that could break out of an email header or a page (<>,;"'()), and at most 254.
 export function isValidEmail(email: unknown): email is string {
-  return typeof email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  if (typeof email !== "string") return false;
+  const trimmed = email.trim();
+  return trimmed.length <= 254 && /^[^\s@<>,;"'()]+@[^\s@<>,;"'()]+\.[^\s@<>,;"'()]+$/.test(trimmed);
 }
 
 // otp_codes.purpose (migration 20261001100000): sign-up and reset codes never count for each other.
@@ -97,8 +104,29 @@ export async function withinIpLimit(
   return true;
 }
 
-// Per-email send limits for one kind of code: 1 a minute, 5 an hour. The message, or null.
+// Every try on a code that was never verified was a wrong one: a right try stamps verified_at.
+export function triesUsedUp(rows: { attempts: number }[]): boolean {
+  return rows.reduce((sum, row) => sum + row.attempts, 0) >= TRIES_PER_DAY;
+}
+
+// The daily cap on wrong tries, checked before a code is sent (emailLimitMessage) and before one
+// is tried. Codes are stored for any email, account or not, so the answer says nothing about
+// whether an account exists. Fails closed if the lookup errors.
+export async function outOfTriesToday(db: SupabaseClient, email: string, purpose: CodePurpose) {
+  const { data, error } = await db.from("otp_codes").select("attempts")
+    .eq("email", email).eq("purpose", purpose).is("verified_at", null)
+    .gte("created_at", new Date(Date.now() - 24 * 3_600_000).toISOString());
+  if (error) {
+    console.error("[otp] daily tries lookup failed:", error);
+    return true;
+  }
+  return triesUsedUp(data ?? []);
+}
+
+// Per-email send limits for one kind of code: none once out of tries for the day, then 1 a
+// minute, 5 an hour. The message, or null.
 export async function emailLimitMessage(db: SupabaseClient, email: string, purpose: CodePurpose) {
+  if (await outOfTriesToday(db, email, purpose)) return TOO_MANY_TRIES;
   for (const [ms, max, message] of [
     [60_000, 1, "Please wait a minute before asking for another code."],
     [3_600_000, 5, "Too many codes requested. Please try again later."],

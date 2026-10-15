@@ -4,14 +4,19 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
   attemptPatch,
   bearerToken,
+  emailLimitMessage,
   generateCode,
   getClientIp,
   isStrongPassword,
   isValidEmail,
   MAX_ATTEMPTS,
+  outOfTriesToday,
   setPasswordAndSignOut,
   sha256,
   signupUserAttributes,
+  TOO_MANY_TRIES,
+  TRIES_PER_DAY,
+  triesUsedUp,
   tryVerifiedCode,
 } from "./otp.ts";
 
@@ -48,6 +53,17 @@ Deno.test("email check", () => {
   assert(!isValidEmail(42));
 });
 
+Deno.test("email check: refuses characters that could break out of a header or a page, and over 254", () => {
+  for (const c of ["<", ">", ",", ";", '"', "'", "(", ")"]) {
+    assert(!isValidEmail(`a${c}b@c.co`), `local part with ${c}`);
+    assert(!isValidEmail(`ab@c${c}d.co`), `domain with ${c}`);
+  }
+  assert(!isValidEmail("a@b.co>, x@y.co"));
+  const domain = "@" + "d".repeat(60) + ".co";
+  assert(isValidEmail("a".repeat(254 - domain.length) + domain), "254 characters is fine");
+  assert(!isValidEmail("a".repeat(255 - domain.length) + domain), "255 is not");
+});
+
 Deno.test("client address: Cloudflare header first, then the last forwarded hop", () => {
   const req = (h: Record<string, string>) => new Request("http://x", { headers: h });
   assertEquals(getClientIp(req({ "cf-connecting-ip": "1.1.1.1", "x-forwarded-for": "9.9.9.9" })), "1.1.1.1");
@@ -80,7 +96,7 @@ function fakeDb(results: unknown[]) {
   const query = (first: unknown[]) => {
     calls.push(first);
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "gt", "lt", "lte", "order", "limit", "update"]) {
+    for (const m of ["select", "eq", "gt", "gte", "is", "lt", "lte", "order", "limit", "update"]) {
       q[m] = (...args: unknown[]) => {
         calls.push([m, ...args]);
         return q;
@@ -131,6 +147,47 @@ Deno.test("checked code: the right code loses to a parallel try that was counted
   const row = { id: "r1", code_hash: await sha256("111111"), attempts: 1 };
   const { db } = fakeDb([{ data: [row], error: null }, { data: [], error: null }]);
   assertEquals(await tryVerifiedCode(db, "a@b.co", "111111"), false);
+});
+
+Deno.test("daily cap: wrong tries add up across codes, refused from the fifteenth", () => {
+  assertEquals(TRIES_PER_DAY, 15);
+  assert(!triesUsedUp([]));
+  assert(!triesUsedUp([{ attempts: 5 }, { attempts: 5 }, { attempts: 4 }]));
+  assert(triesUsedUp([{ attempts: 5 }, { attempts: 5 }, { attempts: 5 }]));
+  assert(triesUsedUp([{ attempts: 5 }, { attempts: 5 }, { attempts: 3 }, { attempts: 2 }]));
+});
+
+Deno.test("daily cap: counts only this email's never-verified codes of this kind from the last 24 hours", async () => {
+  const { db, calls } = fakeDb([{ data: [{ attempts: 5 }, { attempts: 5 }, { attempts: 5 }], error: null }]);
+  const before = Date.now();
+  assertEquals(await outOfTriesToday(db, "a@b.co", "reset"), true);
+  assertEquals(calls.find((c) => c[0] === "select"), ["select", "attempts"]);
+  assert(calls.some((c) => c[0] === "eq" && c[1] === "email" && c[2] === "a@b.co"));
+  assert(calls.some((c) => c[0] === "eq" && c[1] === "purpose" && c[2] === "reset"));
+  assert(calls.some((c) => c[0] === "is" && c[1] === "verified_at" && c[2] === null), "right tries stamp verified_at");
+  const since = calls.find((c) => c[0] === "gte" && c[1] === "created_at")?.[2] as string;
+  assert(Math.abs(before - Date.parse(since) - 24 * 3_600_000) < 5_000, "the last 24 hours");
+});
+
+Deno.test("daily cap: under the cap, tries go ahead", async () => {
+  const { db } = fakeDb([{ data: [{ attempts: 4 }], error: null }]);
+  assertEquals(await outOfTriesToday(db, "a@b.co", "signup"), false);
+});
+
+Deno.test("daily cap: refuses when the lookup fails", async () => {
+  const { db } = fakeDb([{ data: null, error: { message: "boom" } }]);
+  assertEquals(await outOfTriesToday(db, "a@b.co", "signup"), true);
+});
+
+Deno.test("sending a code: refused for the day once the email is out of tries", async () => {
+  const { db } = fakeDb([{ data: [{ attempts: 5 }, { attempts: 5 }, { attempts: 5 }], error: null }]);
+  assertEquals(await emailLimitMessage(db, "a@b.co", "signup"), TOO_MANY_TRIES);
+  assertEquals(TOO_MANY_TRIES, "Too many tries. Please try again tomorrow.");
+});
+
+Deno.test("sending a code: with tries left, the minute and hour limits still apply", async () => {
+  const { db } = fakeDb([{ data: [], error: null }, { count: 1 }]);
+  assertEquals(await emailLimitMessage(db, "a@b.co", "reset"), "Please wait a minute before asking for another code.");
 });
 
 function fakeAdmin(updateError: unknown, rpcError: unknown = null) {

@@ -94,7 +94,12 @@ means "trusted": always ask what a stranger with a fresh account could read or w
     when the secret is missing.
 - The service role key stays on the server. Never `EXPO_PUBLIC_*` or `NEXT_PUBLIC_*`.
 - **Codes** (sign-up, reset): store only the hash, expire in 10 minutes, and count tries on EVERY
-  endpoint that checks a code (5 tries).
+  endpoint that checks a code (5 tries). Each email gets 15 wrong tries a day per kind of code
+  (`outOfTriesToday`); after that both sending and checking codes are refused until the 24 hours
+  pass. Every endpoint that sends or checks a code, and `check-email`, has a per-address limit
+  (`withinIpLimit`). The email check refuses `<>,;"'()` and anything over 254 characters.
+- **One password rule** (`isStrongPassword`) on every endpoint that sets a password, checked
+  before the code is tried.
 - **Accounts are created only by `complete-signup`.** It stamps the checked code
   (`otp_codes.signup_claimed_at`) right before creating the account, and the Before User Created
   hook refuses an email sign-up without a stamp from the last 5 minutes, so the public sign-up

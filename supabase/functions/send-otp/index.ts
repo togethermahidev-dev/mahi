@@ -1,8 +1,8 @@
 // send-otp — makes a 6-digit sign-up code, stores only its hash, emails the code via Resend.
 //
 // Body: { email }. A `code` sent by old app builds is ignored; the server always makes the code.
-// Limits: 1 code per email per minute and 5 per hour; 5 per network address per minute and 30
-// per hour. A new code retires the older ones, so verify-otp only ever sees the latest.
+// Limits: 1 code per email per minute and 5 per hour, and none once the email has made 15 wrong
+// tries in the last 24 hours (TRIES_PER_DAY); 5 per network address per minute and 30 per hour. A new code retires the older ones, so verify-otp only ever sees the latest.
 // Only sign-up codes (purpose 'signup') count here; reset codes are send-reset-code's.
 // Secrets: RESEND_API_KEY, plus the built-in SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
 import { codeEmailHtml, sendEmail } from "../_shared/email.ts";

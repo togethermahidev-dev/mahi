@@ -4,8 +4,9 @@
 // same answer AND the same work (a code is stored and emailed either way, so even the response
 // time is the same); the email's words make sense with or without an account. reset-password
 // only changes a password for an account that exists.
-// Limits as send-otp: 1 code per email per minute and 5 per hour (reset codes only); 5 per
-// network address per minute and 30 per hour. Stores only the code's hash (purpose 'reset').
+// Limits as send-otp: 1 code per email per minute and 5 per hour, none after 15 wrong tries in
+// 24 hours (reset codes only; counted the same with or without an account, so the limit doesn't
+// tell either); 5 per network address per minute and 30 per hour. Stores only the code's hash (purpose 'reset').
 // Secrets: RESEND_API_KEY, plus the built-in SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
 import { codeEmailHtml, sendEmail } from "../_shared/email.ts";
 import {

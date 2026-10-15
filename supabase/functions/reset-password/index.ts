@@ -8,15 +8,21 @@
 // session of the account is signed out (setPasswordAndSignOut → revoke_user_sessions), so
 // whoever else was signed in loses access. A wrong code, an expired one, and an email without an
 // account all get the same answer.
+// Limits: 15 wrong tries per email in 24 hours (TRIES_PER_DAY; counted the same with or without
+// an account); 5 per network address per minute and 10 per hour.
 import {
   admin,
+  getClientIp,
   INVALID_CODE,
   isStrongPassword,
   isValidEmail,
   json,
   normalizeEmail,
+  outOfTriesToday,
   setPasswordAndSignOut,
+  TOO_MANY_TRIES,
   tryCode,
+  withinIpLimit,
 } from "../_shared/otp.ts";
 
 Deno.serve(async (req: Request) => {
@@ -31,6 +37,11 @@ Deno.serve(async (req: Request) => {
     }
     const email = normalizeEmail(rawEmail);
     const db = admin();
+
+    if (!(await withinIpLimit(db, getClientIp(req), "reset-password", 5, 10))) {
+      return json({ error: "Too many requests. Please try again later." }, 429);
+    }
+    if (await outOfTriesToday(db, email, "reset")) return json({ error: TOO_MANY_TRIES }, 429);
 
     if (!(await tryCode(db, email, code, "reset"))) return json({ error: INVALID_CODE }, 400);
 
