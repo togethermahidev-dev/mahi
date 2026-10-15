@@ -17,7 +17,7 @@ $$;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated')::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 -- Signed out, calling from one address (the proxy appends the real one last).
 create function pg_temp.signed_out_from(p_ip text) returns void language sql as $$

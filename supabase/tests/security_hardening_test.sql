@@ -18,7 +18,7 @@ $$;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated')::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 create function pg_temp.post(p text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000000f5a' || lpad((ascii(p) - 96)::text, 2, '0'))::uuid

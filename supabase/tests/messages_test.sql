@@ -22,11 +22,12 @@ create function pg_temp.convo() returns uuid language sql as $$
     and participant_two = '00000000-0000-0000-0000-0000000a100b'
 $$;
 
--- A opens a request to B (the app's existing path).
-select pg_temp.as_user('a');
+-- A request from A to B, opened as the owner (the app can't write conversations itself since
+-- 20261008100000; start_conversation opens them).
 insert into public.conversations (participant_one, participant_two, initiated_by)
 values ('00000000-0000-0000-0000-0000000a100a', '00000000-0000-0000-0000-0000000a100b',
         '00000000-0000-0000-0000-0000000a100a');
+select pg_temp.as_user('a');
 
 -- 1. Sending.
 select lives_ok($$select public.send_message(pg_temp.convo(), '22222222-0000-0000-0000-000000000001', 'hey')$$,
@@ -46,7 +47,7 @@ select throws_ok($$update public.conversations set status = 'active' where id = 
 select pg_temp.as_user('b');
 select is((select unread_count from public.get_inbox('requested') where id = pg_temp.convo()), 1,
   'B sees the request unread');
-select lives_ok($$update public.conversations set status = 'active' where id = pg_temp.convo()$$,
+select lives_ok($$select public.accept_message_request(pg_temp.convo())$$,
   'the receiver can accept');
 reset role;
 select is((select status from public.conversations where id = pg_temp.convo()), 'active', 'the request is now active');

@@ -9,7 +9,7 @@ $$;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated')::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
 $$;
 create function pg_temp.signed_in(p text) returns int language sql as $$
   select (select count(*)::int from auth.sessions where user_id = pg_temp.uid(p))
