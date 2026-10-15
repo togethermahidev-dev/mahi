@@ -109,7 +109,8 @@ means "trusted": always ask what a stranger with a fresh account could read or w
   on-screen confirm that says what will happen (for invites: "you'll automatically follow each
   other"). Not now = nothing written.
 - **No personal data to PostHog or Sentry:** the account id only. No email, phone number, contacts,
-  tokens, codes, search text or messages, and no city or postcode (`$geoip_disable`). A deleted
+  tokens, codes, search text or messages. PostHog may record a rough city from the phone's network
+  address on some events (owner, 2026-10-15: keep it); never a postcode or exact place. A deleted
   account is counted (`account_deleted`: the reason, never their words) only after PostHog has
   forgotten the account (`trackAccountDeleted`).
 - **Unreleased features start off:** their switch is in `DEFAULT_OFF_FLAGS` and off in PostHog, and
@@ -206,7 +207,7 @@ website XSS or open redirect; no High finding.
 | Sign-in codes: 5 tries a code and 5 codes an hour per email, but no daily cap, so slow guessing across many accounts adds up | Medium | Cap failed tries per email per day; address limit on verify, reset and complete-signup; rate-limit `check-email` | Open |
 | Staff powers need only a password: `require_staff` doesn't ask for a second step (`aal2`) | Medium | `require_staff` refuses without `aal2`; a code step at staff sign-in | Open |
 | Contacts texted an invite: name and number kept while the app said nothing is saved | Medium | Declared on the contacts screen and in the permission text (owner chose to keep and declare) | Fixed in the app 2026-10-15; permission text needs build 14 |
-| PostHog can geolocate some events (no `disableGeoip`), against the rule above | Medium | `disableGeoip: true` where PostHog is set up | Owner to decide |
+| PostHog can geolocate some events (no `disableGeoip`), against the rule above | Medium | Owner chose to keep it: the rule and the privacy draft now say so | Accepted 2026-10-15 |
 | Usernames and names have no server-side format check (lookalikes, "Mahi Team" as a name in pushes) | Medium–low | Username format and case-blind unique index; clean and cap names | Open |
 | Smaller: sign-up accepts weaker passwords than reset; a private account's next post shows to a stranger who tagged it; blocking escapes a tag; reaction removals and "declined" visible through live updates; suggestions with no page cap; no caption cap on new posts; error details to Sentry; `db.sh try` and backups hardening; staff sign-out by link | Low | One small fix each | Open |
 
