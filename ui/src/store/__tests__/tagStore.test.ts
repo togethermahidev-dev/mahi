@@ -5,23 +5,27 @@
 jest.mock('@/api', () => ({
   getOpenTags: jest.fn(),
   getLatePost: jest.fn(),
+  getQuietPost: jest.fn(),
   getTagRules: jest.fn(),
   getTaggableFriends: jest.fn(),
 }));
 jest.mock('@/lib/sentry', () => ({ reportError: jest.fn() }));
 
-import { getLatePost, getOpenTags } from '@/api';
+import { getLatePost, getOpenTags, getQuietPost } from '@/api';
 import { reportError } from '@/lib/sentry';
 import { useTagStore } from '@/store/tagStore';
 
 const mockGetOpenTags = getOpenTags as jest.Mock;
 const mockGetLatePost = getLatePost as jest.Mock;
+const mockGetQuietPost = getQuietPost as jest.Mock;
 
 beforeEach(() => {
   useTagStore.getState().reset();
   mockGetOpenTags.mockReset();
   mockGetLatePost.mockReset();
   mockGetLatePost.mockResolvedValue({ data: null, error: null });
+  mockGetQuietPost.mockReset();
+  mockGetQuietPost.mockResolvedValue({ data: false, error: null });
   (reportError as jest.Mock).mockClear();
 });
 
@@ -135,5 +139,30 @@ describe('latePost — one late post after a missed tag (owner, 2026-11-11)', ()
     await useTagStore.getState().syncOpenTags();
     useTagStore.getState().reset();
     expect(useTagStore.getState().latePost).toBeNull();
+  });
+});
+
+describe('quietPost — one post after 3 days with no tag (owner, 2026-11-11)', () => {
+  it('is read with the open tags, fresh each time', async () => {
+    mockGetOpenTags.mockResolvedValue({ data: [], error: null });
+    mockGetQuietPost.mockResolvedValue({ data: true, error: null });
+    await useTagStore.getState().syncOpenTags();
+    expect(useTagStore.getState().quietPost).toBe(true);
+
+    mockGetQuietPost.mockResolvedValue({ data: false, error: null });
+    await useTagStore.getState().syncOpenTags();
+    expect(useTagStore.getState().quietPost).toBe(false);
+  });
+
+  it('a failed read means none, and it is cleared on reset', async () => {
+    mockGetOpenTags.mockResolvedValue({ data: [], error: null });
+    mockGetQuietPost.mockResolvedValue({ data: false, error: new Error('no such function') });
+    await useTagStore.getState().syncOpenTags();
+    expect(useTagStore.getState().quietPost).toBe(false);
+
+    mockGetQuietPost.mockResolvedValue({ data: true, error: null });
+    await useTagStore.getState().syncOpenTags();
+    useTagStore.getState().reset();
+    expect(useTagStore.getState().quietPost).toBe(false);
   });
 });

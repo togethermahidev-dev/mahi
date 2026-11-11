@@ -48,21 +48,33 @@ Owner, 2026-10-09. This is the product's source of truth; RULES.md summarises it
 
 ## Owner changes (2026-11-11, from people using Mahi)
 
-The steps above are the owner's words from 2026-10-09. These two changes replace what they say:
+The steps above are the owner's words from 2026-10-09. These changes replace what they say:
 
 - **60 hours, not 48.** Every "48 hours" above is now 60 hours: tagged at 7am on Monday, an
   evening workout on Wednesday still counts. Tags already running keep the deadline they had.
 - **A late post.** If you miss a tag and have not posted since, you can still post once, late. The
-  post says "Posted 2 days late", tags 3 friends, opens your feed for 24 hours and earns no point
-  (missing the tag already put your points back to 0). After it, it goes back to how it was:
-  you wait for a tag. Without this, someone who missed a tag could never post again unless
-  somebody tagged them.
+  post says "Posted 2 days late", tags 3 friends, opens your feed for 24 hours and earns a point
+  (owner, later the same day: "make it they do get a point still"). After it, it goes back to how
+  it was: you wait for a tag. Without this, someone who missed a tag could never post again
+  unless somebody tagged them.
+- **A quiet post.** If nobody has tagged you and your last post was 3 days ago, you can post once
+  without a tag. It tags 3 friends, opens your feed for 24 hours and earns a point. After it, you
+  wait for a tag again (or 3 more quiet days). Without this, people who never missed a tag but
+  were never tagged again could not post.
+
+The whole flow (owner confirmed, 2026-11-11): sign up → onboarding → first post (tag 1 friend) →
++1 point, feed open 24 hours → wait for a tag → a friend tags you → 60 hours to post → post and tag
+3 → +1 point, feed open 24 hours → wait again. Miss the 60 hours → points back to 0 → one late post
+(tag 3, +1 point, "Posted 2 days late") → wait again. Nobody tags you for 3 days → one post without
+a tag (tag 3, +1 point) → wait again.
 
 Server: migration `20261111100000_late_posts_and_60_hour_tags` (`app_config.tag_window`,
 `late_post_deadline`, `reactive_posting_open`, `get_late_post`, `posts.late_deadline`, `feed_item`
 `late_seconds`). App: `lib/reactivePosting.ts`, `lib/openTagsBanner.ts`, `lib/answerTiming.ts`,
 `lib/feedLock.ts`, `store/tagStore.ts`, `screens/CameraScreen.tsx`. Switch: `late-posts` (off until
-released). Decisions #232 to #236.
+released). Quiet posts: migration `20261111110000_quiet_posts_and_late_points`
+(`app_config.quiet_post_after`, `last_posted`, `quiet_post_open`, `get_quiet_post`; late and quiet
+posts earn a point), switch `quiet-posts`. Decisions #232 to #238.
 
 ## Owner answers (2026-10-09)
 

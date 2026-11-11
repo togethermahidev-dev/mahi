@@ -20,6 +20,14 @@ describe('the point earned moment (#116)', () => {
       expect(pointMoment({ firstPost: false, answered: 1, replayed: false })).toBe('fly');
       expect(pointMoment({ firstPost: false, answered: 3, replayed: false })).toBe('fly');
     });
+    it('flies the +1 for a late or quiet post, which earn a point too (owner, 2026-11-11)', () => {
+      expect(pointMoment({ firstPost: false, answered: 0, replayed: false, ownPoint: true })).toBe(
+        'fly'
+      );
+      expect(
+        pointMoment({ firstPost: false, answered: 0, replayed: true, ownPoint: true })
+      ).toBeNull();
+    });
     it('gives nothing to a post that earned no point', () => {
       expect(pointMoment({ firstPost: false, answered: 0, replayed: false })).toBeNull();
     });
@@ -67,6 +75,17 @@ describe('the point earned moment (#116)', () => {
       for (const d of dots) expect(Math.hypot(d.x, d.y)).toBeCloseTo(MOTION.burstSpread);
       expect(dots[0]).toEqual({ x: MOTION.burstSpread, y: 0 });
       expect(dots[MOTION.burstDots / 2].x).toBeCloseTo(-MOTION.burstSpread);
+    });
+  });
+
+  describe('flightCard: a late or quiet post (owner, 2026-11-11)', () => {
+    it('a late post is back on track; a quiet post kept itself going', () => {
+      expect(flightCard({ tagger: null, points: 1, bestBefore: 4, kind: 'late' }).title).toBe(
+        'Posted late. Back on track'
+      );
+      expect(flightCard({ tagger: null, points: 5, bestBefore: 9, kind: 'quiet' }).title).toBe(
+        'You kept yourself going'
+      );
     });
   });
 

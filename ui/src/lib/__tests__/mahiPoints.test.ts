@@ -427,7 +427,7 @@ describe('missMoment — the moment after a miss', () => {
 
   it('with late posts on: you can still post late', () => {
     expect(missMoment({ tagger: 'sam', best: 5, canPostLate: true }).lines).toEqual([
-      'You can still post late. It earns no point, then you wait for your next tag.',
+      'You can still post late and earn a point. Then you wait for your next tag.',
     ]);
   });
 });
@@ -508,7 +508,7 @@ describe('pointsAfterDelete — the points delete_post returns', () => {
 });
 
 describe('postedToast — a late post (owner, 2026-11-11)', () => {
-  it('says it was late and earned no point, who it tagged, and that the feed is open', () => {
+  it('says it was late, who it tagged, and that the feed is open', () => {
     expect(
       postedToast({
         answered: [],
@@ -518,7 +518,7 @@ describe('postedToast — a late post (owner, 2026-11-11)', () => {
         late: true,
       })
     ).toBe(
-      `Posted late, so no point this time. ${postedToast({ answered: [], points: 0, bestBefore: 4, tagged: { friends: 3, links: 0 } }).replace('Posted. ', '')}`
+      `Posted late. ${postedToast({ answered: [], points: 0, bestBefore: 4, tagged: { friends: 3, links: 0 } }).replace('Posted. ', '')}`
     );
   });
 });

@@ -13,6 +13,8 @@ export interface UseOpenTagsResult {
    * tag it was. Null when not, and while the `late-posts` switch is off.
    */
   late: LatePost | null;
+  /** One post without a tag is open after 3 days (owner, 2026-11-11); false while `quiet-posts` is off. */
+  quiet: boolean;
 }
 
 /**
@@ -25,5 +27,7 @@ export function useOpenTags(): UseOpenTagsResult {
   const loaded = useTagStore((s) => s.openTagsLoaded);
   const latePost = useTagStore((s) => s.latePost);
   const late = useFeatureFlag('late-posts') ? latePost : null;
-  return { openTags, serverOffsetMs, loaded, late };
+  const quietPost = useTagStore((s) => s.quietPost);
+  const quiet = useFeatureFlag('quiet-posts') && quietPost;
+  return { openTags, serverOffsetMs, loaded, late, quiet };
 }

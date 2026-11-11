@@ -1,6 +1,6 @@
 -- Late posts and the 60-hour tag (owner, 2026-11-11).
 -- 1. A tag gives 60 hours (app_config.tag_window), so "two days later, in the evening" still counts.
--- 2. Someone whose tag ran out, and who has not posted since, may post once, late: no point, the
+-- 2. Someone whose tag ran out, and who has not posted since, may post once, late: a point (20261111110000), the
 --    usual tags, and the post is marked with the deadline it missed (posts.late_deadline; the feed
 --    sends late_seconds). After that they wait for a tag again.
 -- Migration: 20261111100000_late_posts_and_60_hour_tags.
@@ -10,6 +10,8 @@ select plan(31);
 update public.app_config set tags_required = true, tag_count = 3, invite_links_enabled = true,
   feed_lock_enabled = false, quiet_start = '00:00', quiet_end = '00:00',
   max_open_invites = 20;
+-- Quiet posts (3 days without a tag, 20261111110000) are tested on their own; here they never open.
+update public.app_config set quiet_post_after = '30 days';
 
 -- m missed a tag and posts late; n has posted and was never tagged (a stranger to the rule);
 -- c's missed tag was cancelled; o missed one tag and has another still open; f has never posted;
@@ -105,8 +107,8 @@ select throws_ok($$select pg_temp.post('m', 2, 0)$$, '22023', null, 'a late post
 reset role;
 select lives_ok($$select pg_temp.post('m', 2, 3)$$, 'the late post goes');
 reset role;
-select is(pg_temp.streak('m'), '0/1', 'a late post earns no point; the miss put the points back to 0');
-select is((pg_temp.last_post('m')).earned_point, false, 'the post is not marked as earning a point');
+select is(pg_temp.streak('m'), '1/1', 'the miss put the points back to 0; a late post earns a point (owner, 2026-11-11)');
+select is((pg_temp.last_post('m')).earned_point, true, 'the post is marked as earning it');
 select is((pg_temp.last_post('m')).late_deadline, now() - interval '2 days',
   'the post keeps the deadline it missed');
 select is((public.feed_item(pg_temp.last_post('m'), pg_temp.uid('t'), false) ->> 'late_seconds')::int,

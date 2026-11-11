@@ -113,6 +113,8 @@ export function lockPill(
     postedBefore?: boolean;
     /** One late post is open after a missed tag (owner, 2026-11-11): the way out is the camera. */
     late?: boolean;
+    /** One quiet post is open after 3 days with no tag (owner, 2026-11-11). */
+    quiet?: boolean;
   }
 ): { line: string; button: string; target: LockCard['target'] } | null {
   const card = lockExplainer(input);
@@ -127,6 +129,9 @@ export function lockPill(
   }
   if (input.late && (input.unlockedUntil || input.postedBefore)) {
     return { line: 'Locked. Post late to open it.', button: 'Post late', target: 'camera' };
+  }
+  if (input.quiet && (input.unlockedUntil || input.postedBefore)) {
+    return { line: 'Locked. Post to open it.', button: 'Post', target: 'camera' };
   }
   if (input.unlockedUntil || input.postedBefore) {
     return { line: 'Locked until a friend tags you.', button: 'Find friends', target: 'friends' };

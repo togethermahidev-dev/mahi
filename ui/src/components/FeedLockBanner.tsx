@@ -101,7 +101,7 @@ function LockedCard({
     );
   }, [shake, reduceMotion, shakeX]);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
-  const { openTags, loaded, late } = useOpenTags();
+  const { openTags, loaded, late, quiet } = useOpenTags();
   // The tag clock ticks every second, like every tag countdown.
   const deviceNow = useSecondTick(openTags.length > 0);
   // The server's mark: someone who has posted is never asked for a first workout.
@@ -115,6 +115,7 @@ function LockedCard({
         deviceNow,
         postedBefore,
         late: late !== null,
+        quiet,
       })
     : null;
   // The first locked feed: a one-time tip on this pill.

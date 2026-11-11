@@ -1,4 +1,10 @@
-import { answersATag, hasPostedBefore, postIsLate, reactivePostingGate } from '../reactivePosting';
+import {
+  answersATag,
+  hasPostedBefore,
+  postIsLate,
+  postIsQuiet,
+  reactivePostingGate,
+} from '../reactivePosting';
 
 const HOUR = 3600 * 1000;
 const deviceNow = Date.parse('2026-10-01T12:00:00.000Z');
@@ -99,5 +105,24 @@ describe('postIsLate — the next post is a late one', () => {
     expect(postIsLate({ ...late, hasPosted: false })).toBe(false);
     expect(postIsLate({ ...late, hasPosted: null })).toBe(false);
     expect(postIsLate({ ...late, latePost: false })).toBe(false);
+  });
+});
+
+describe('a quiet post: nobody has tagged you for 3 days (owner, 2026-11-11)', () => {
+  const base = { tagsLoaded: true, openTags: [], serverOffsetMs: 0, deviceNow, hasPosted: true };
+  const quiet = { ...base, latePost: false, quietPost: true };
+
+  it('the camera opens while the server says a quiet post is open', () => {
+    expect(reactivePostingGate(quiet)).toBe('open');
+    expect(reactivePostingGate({ ...quiet, quietPost: false })).toBe('closed');
+    expect(reactivePostingGate({ ...quiet, tagsLoaded: false })).toBe('loading');
+  });
+
+  it('the next post is a quiet one only with nothing to answer and no late post', () => {
+    expect(postIsQuiet(quiet)).toBe(true);
+    expect(postIsQuiet({ ...quiet, openTags: [tag(HOUR)] })).toBe(false);
+    expect(postIsQuiet({ ...quiet, latePost: true })).toBe(false);
+    expect(postIsQuiet({ ...quiet, hasPosted: false })).toBe(false);
+    expect(postIsQuiet({ ...quiet, quietPost: false })).toBe(false);
   });
 });

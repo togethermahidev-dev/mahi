@@ -323,3 +323,21 @@ describe('lockPill — a late post is open (owner, 2026-11-11)', () => {
     expect(lockPill(base)?.line).toBe('Locked until a friend tags you.');
   });
 });
+
+describe('lockPill — a quiet post is open (owner, 2026-11-11)', () => {
+  const base = {
+    locked: true,
+    unlockedUntil: null,
+    openTags: [],
+    serverOffsetMs: 0,
+    postedBefore: true,
+  };
+
+  it('the way out is posting, not waiting for a tag', () => {
+    expect(lockPill({ ...base, quiet: true })).toEqual({
+      line: 'Locked. Post to open it.',
+      button: 'Post',
+      target: 'camera',
+    });
+  });
+});

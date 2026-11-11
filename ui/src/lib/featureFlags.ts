@@ -40,7 +40,8 @@ export const FEATURE_FLAGS = [
   'native-short-sheets', // Invite a friend opens as the phone's own short sheet on builds that have it (default OFF until seen on a phone)
 
   // Tag loop (owner, 2026-11-11)
-  'late-posts', // after a missed tag the camera opens for one late post, which earns no point (default OFF, not released yet; off: the camera keeps waiting for a tag)
+  'late-posts', // after a missed tag the camera opens for one late post, which earns a point (default OFF, not released yet; off: the camera keeps waiting for a tag)
+  'quiet-posts', // after 3 days with no tag the camera opens for one post, which earns a point (default OFF, not released yet; off: the camera keeps waiting for a tag)
 ] as const;
 
 /** A known PostHog feature flag key. */
@@ -60,7 +61,7 @@ export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
  * Spotlight: not released yet (owner, 2026-10-08), so none of
  * them shows for a moment on cold start.
  * `native-short-sheets`: off until seen on a phone.
- * `late-posts`: not released yet (2026-11-11), and the server rule must be live first.
+ * `late-posts`, `quiet-posts`: not released yet (2026-11-11), and the server rules must be live first.
  */
 export const DEFAULT_OFF_FLAGS: readonly FeatureFlag[] = [
   'push-core',
@@ -76,6 +77,7 @@ export const DEFAULT_OFF_FLAGS: readonly FeatureFlag[] = [
   'spotlight',
   'native-short-sheets',
   'late-posts',
+  'quiet-posts',
 ];
 
 /** Whether a flag reads as on before PostHog has answered (true for all but DEFAULT_OFF_FLAGS). */

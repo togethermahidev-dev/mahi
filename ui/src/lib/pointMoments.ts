@@ -13,6 +13,7 @@ export function pointMoment({
   firstPost,
   answered,
   replayed,
+  ownPoint = false,
 }: {
   /** The person's first ever post (it earns the first point). */
   firstPost: boolean;
@@ -20,10 +21,12 @@ export function pointMoment({
   answered: number;
   /** The server had already counted this post (a retry): no second moment. */
   replayed: boolean;
+  /** A late or quiet post: it earns a point without answering a tag (owner, 2026-11-11). */
+  ownPoint?: boolean;
 }): 'celebrate' | 'fly' | null {
   if (replayed) return null;
   if (firstPost) return 'celebrate';
-  return answered > 0 ? 'fly' : null;
+  return answered > 0 || ownPoint ? 'fly' : null;
 }
 
 /**
@@ -80,7 +83,10 @@ export function flightCard({
   tagger,
   points,
   bestBefore,
+  kind,
 }: {
+  /** A late or quiet post (owner, 2026-11-11): its own title. */
+  kind?: 'late' | 'quiet';
   /** The mate whose tag this answered (the oldest), or null. */
   tagger: string | null;
   /** Points after the post. */
@@ -88,7 +94,14 @@ export function flightCard({
   /** The best before the post. */
   bestBefore: number;
 }): { title: string; line: string; milestone: boolean; liveText: string } {
-  const title = tagger ? `@${tagger} kept you going` : 'A friend kept you going';
+  const title =
+    kind === 'late'
+      ? 'Posted late. Back on track'
+      : kind === 'quiet'
+        ? 'You kept yourself going'
+        : tagger
+          ? `@${tagger} kept you going`
+          : 'A friend kept you going';
   const total = mahiPointsCount(points);
   const newBest = points > bestBefore;
   const line = newBest

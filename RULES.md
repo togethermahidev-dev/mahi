@@ -15,11 +15,17 @@
 - A tag gives 60 hours (owner, 2026-11-11; it was 48): tagged at 7am on Monday, an evening
   workout on Wednesday still counts. Server: `app_config.tag_window`.
 - One late post after a miss (owner, 2026-11-11): someone whose tag ran out, and who has not
-  posted since, may post once more. It tags 3 like any answer, earns no point (the miss already
-  put the points back to 0), opens the feed for 24 hours and shows "Posted 2 days late". After it
-  they wait for a tag again. Server: `late_post_deadline`, `reactive_posting_open`,
+  posted since, may post once more. It tags 3 like any answer, earns a point (owner, 2026-11-11:
+  "make it they do get a point still"), opens the feed for 24 hours and shows "Posted 2 days
+  late". After it they wait for a tag again. Server: `late_post_deadline`, `reactive_posting_open`,
   `posts.late_deadline`, `get_late_post`; the feed sends `late_seconds`. App: switch `late-posts`
   (off until released), `postIsLate`, `lateLine`.
+- One quiet post (owner, 2026-11-11): someone who has posted before, has nothing to answer and no
+  late post, and whose last post was 3 days ago or more, may post once without a tag. It tags 3,
+  earns a point and opens the feed for 24 hours. After it they wait for a tag again (or 3 more
+  quiet days). Deleting a post never reopens it early. Server: `app_config.quiet_post_after`,
+  `last_posted`, `quiet_post_open`, `reactive_posting_open`, `get_quiet_post`. App: switch
+  `quiet-posts` (off until released), `postIsQuiet`.
 - Every answer tags 3. One post answers every open tag; the countdown shows the earliest deadline.
 - Each post earns at most 1 point. Deleting a post takes its point back (`delete_post`); Best never
   drops.

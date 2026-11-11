@@ -20,6 +20,8 @@ insert into public.profiles (id, username, timezone) values
   ('00000000-0000-0000-0000-0000000fa203', 'iam_m', 'Europe/London'),
   ('00000000-0000-0000-0000-0000000fa204', 'iam_t', 'Europe/London');
 update public.profiles set has_posted_before = true where id = '00000000-0000-0000-0000-0000000fa201';
+-- A posted just now, so no quiet post (3 days without a tag, 20261111110000) is open either.
+insert into public.last_posted (user_id, posted_at) values ('00000000-0000-0000-0000-0000000fa201', now());
 insert into storage.objects (bucket_id, name)
 values ('posts', '00000000-0000-0000-0000-0000000fa201/a1.jpg');
 

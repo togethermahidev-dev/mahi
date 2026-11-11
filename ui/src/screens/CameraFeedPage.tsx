@@ -524,7 +524,7 @@ function LockedGap({
   feed: 'loading' | 'error' | 'loaded';
 }): React.JSX.Element {
   const { colors } = useAppTheme();
-  const { openTags, loaded, late } = useOpenTags();
+  const { openTags, loaded, late, quiet } = useOpenTags();
   const unlockedUntil = useFeedStore((s) => s.unlockedUntil);
   const serverOffsetMs = useFeedStore((s) => s.serverOffsetMs);
   // The tag clock ticks every second, like every tag countdown.
@@ -541,6 +541,7 @@ function LockedGap({
         deviceNow,
         postedBefore,
         late: late !== null,
+        quiet,
       })
     : null;
   // Never blank (owner, 2026-10-09): checking while the tags load, Try again if they couldn't.

@@ -790,6 +790,13 @@ export type Database = {
           username: string;
         }[];
       };
+      get_quiet_post: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          last_post_at: string;
+          server_now: string;
+        }[];
+      };
       get_late_post: {
         Args: Record<PropertyKey, never>;
         Returns: {

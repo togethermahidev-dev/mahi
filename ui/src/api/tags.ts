@@ -74,6 +74,16 @@ export async function getLatePost(): Promise<{ data: LatePost | null; error: Err
   return { data: ((data ?? []) as LatePost[])[0] ?? null, error: null };
 }
 
+/**
+ * Whether you may post once without a tag, after 3 days with nothing to answer (owner,
+ * 2026-11-11): `get_quiet_post` sends one row when so. Read fresh with the open tags.
+ */
+export async function getQuietPost(): Promise<{ data: boolean; error: Error | null }> {
+  const { data, error } = await supabase.rpc('get_quiet_post');
+  if (error) return { data: false, error: new Error(error.message, { cause: error }) };
+  return { data: ((data ?? []) as unknown[]).length > 0, error: null };
+}
+
 /** One of your tags whose 60 hours are running: a mate on the clock to answer you. */
 export type MateOnClock = {
   challenge_id: string;

@@ -104,7 +104,7 @@ it('the twenty switches made standard on 2026-10-15 are gone', () => {
   }
 });
 
-// The switches still in the code (twelve on 2026-10-15, late-posts added 2026-11-11).
+// The switches still in the code (twelve on 2026-10-15, late-posts and quiet-posts added 2026-11-11).
 it('keeps exactly the remaining switches', () => {
   expect([...FEATURE_FLAGS].sort()).toEqual(
     [
@@ -118,6 +118,7 @@ it('keeps exactly the remaining switches', () => {
       'native-short-sheets',
       'purchases',
       'push-core',
+      'quiet-posts',
       'siri-shortcuts',
       'spotlight',
       'video-posts',
@@ -145,6 +146,7 @@ describe('default-off flags (video-posts)', () => {
       'spotlight',
       'native-short-sheets',
       'late-posts',
+      'quiet-posts',
     ]);
   });
 

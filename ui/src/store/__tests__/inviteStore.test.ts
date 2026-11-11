@@ -9,6 +9,7 @@ jest.mock('@/api', () => ({
   getInvitePreview: jest.fn(),
   getOpenTags: jest.fn().mockResolvedValue({ data: [], error: null }),
   getLatePost: jest.fn().mockResolvedValue({ data: null, error: null }),
+  getQuietPost: jest.fn().mockResolvedValue({ data: false, error: null }),
   getTagRules: jest.fn(),
   getTaggableFriends: jest.fn(),
 }));

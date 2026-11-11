@@ -14,6 +14,8 @@
  * colour and the note says "Only 05:59:59 left to answer @sam." (a first post keeps its note).
  * - A tag ran out and nothing else is open (owner, 2026-11-11): "You missed @sam’s tag. You can
  *   still post late." and what a late post earns.
+ * - Nothing to answer for 3 days (owner, 2026-11-11): "Nobody has tagged you for 3 days. Post one
+ *   yourself." and what it earns.
  * `openTagReminder` is the in-app nudge when Mahi opens away from the camera.
  */
 import { msLeft } from './countdown';
@@ -54,6 +56,7 @@ export function openTagsBanner({
   points = null,
   isPrivate = null,
   late = null,
+  quiet = false,
 }: {
   openTags: { username: string; expires_at: string }[];
   serverOffsetMs: number;
@@ -66,6 +69,8 @@ export function openTagsBanner({
   isPrivate?: boolean | null;
   /** A late post is open (owner, 2026-11-11): whose tag ran out. Open tags come first. */
   late?: { username: string } | null;
+  /** A quiet post is open (owner, 2026-11-11): 3 days with nothing to answer. Late comes first. */
+  quiet?: boolean;
 }): OpenTagsBannerContent | null {
   if (openTags.length === 0) {
     if (!firstPost && late) {
@@ -74,7 +79,16 @@ export function openTagsBanner({
           { text: `You missed @${late.username}’s tag. ` },
           { text: 'You can still post late.', accent: true },
         ],
-        note: 'A late post earns no point. After it, you wait for your next tag.',
+        note: 'A late post still earns a point. After it, you wait for your next tag.',
+      };
+    }
+    if (!firstPost && quiet) {
+      return {
+        parts: [
+          { text: 'Nobody has tagged you for 3 days. ' },
+          { text: 'Post one yourself.', accent: true },
+        ],
+        note: 'It earns a point. After it, you wait for your next tag.',
       };
     }
     if (!firstPost) return null;

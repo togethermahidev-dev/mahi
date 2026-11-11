@@ -60,6 +60,7 @@ export default function OpenTagsBanner({
   firstPost = false,
   answered = null,
   late = null,
+  quiet = false,
 }: {
   openTags: OpenTag[];
   serverOffsetMs: number;
@@ -72,6 +73,8 @@ export default function OpenTagsBanner({
   answered?: string | null;
   /** A late post is open after a missed tag: whose tag it was (null otherwise). */
   late?: { username: string } | null;
+  /** A quiet post is open: 3 days with nothing to answer (owner, 2026-11-11). */
+  quiet?: boolean;
 }): React.JSX.Element | null {
   const { colors } = useAppTheme();
   // Just under the app header, whose height follows the status bar / notch.
@@ -100,6 +103,7 @@ export default function OpenTagsBanner({
     points,
     isPrivate,
     late,
+    quiet,
   });
 
   // The last 6 hours: the soonest tag's face in a draining ring; one gentle tap as the last hour

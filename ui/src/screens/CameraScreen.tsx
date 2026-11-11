@@ -145,6 +145,7 @@ import {
   answersATag,
   hasPostedBefore,
   postIsLate,
+  postIsQuiet,
   reactivePostingGate,
 } from '@/lib/reactivePosting';
 import { nudgeLabel } from '@/lib/tagNudge';
@@ -1634,7 +1635,13 @@ export default function CameraScreen({
   const setProfile = useUserStore((s) => s.setProfile);
   const requiredTags = useTagStore((s) => s.requiredTags);
   const tagCount = useTagStore((s) => s.maxTags);
-  const { openTags, serverOffsetMs, loaded: tagsLoaded, late: latePost } = useOpenTags();
+  const {
+    openTags,
+    serverOffsetMs,
+    loaded: tagsLoaded,
+    late: latePost,
+    quiet: quietOpen,
+  } = useOpenTags();
   // Slots filled on the tag screen before posting. Read fresh from the server whenever a preview
   // opens — never kept on the phone (they expire).
   const [slots, setSlots] = useState<ScreenSlot[]>([]);
@@ -1711,8 +1718,9 @@ export default function CameraScreen({
     feedLoaded,
     unlockedUntil,
   });
-  // One late post after a missed tag (owner, 2026-11-11; switch `late-posts`). The server says
-  // whether it is open, read fresh with the tags; it earns no point.
+  // One late post after a missed tag (switch `late-posts`), or one post after 3 days with no tag
+  // (switch `quiet-posts`), owner 2026-11-11. The server says whether each is open, read fresh
+  // with the tags; both earn a point.
   const lateOpen = latePost !== null;
   const gate = reactivePostingGate({
     hasPosted,
@@ -1720,8 +1728,17 @@ export default function CameraScreen({
     openTags,
     serverOffsetMs,
     latePost: lateOpen,
+    quietPost: quietOpen,
   });
   const lateNow = postIsLate({ hasPosted, latePost: lateOpen, openTags, serverOffsetMs });
+  const quietNow = postIsQuiet({
+    hasPosted,
+    latePost: lateOpen,
+    quietPost: quietOpen,
+    openTags,
+    serverOffsetMs,
+  });
+  const ownPointNow = lateNow || quietNow;
   const blocked = gate !== 'open';
   // The first post tags 1 mate; every answer passes accountability on to the tag count.
   const firstPostKnown = hasPosted === null ? null : !hasPosted;
@@ -2390,11 +2407,12 @@ export default function CameraScreen({
     haptic('postSent');
 
     const tempId = `pending_${Date.now()}`;
-    // A Mahi point for your first ever post, or for a post that answers a tag (one either way).
+    // A Mahi point for your first ever post, a post that answers a tag, or a late or quiet post
+    // (one either way).
     const firstPostNow = hasPosted === false;
-    const optimisticPoints =
-      profile.streak_current + (firstPostNow || answersATag(openTags, serverOffsetMs) ? 1 : 0);
-    if (willFly({ firstPost: firstPostNow, answersTag: answersATag(openTags, serverOffsetMs) })) {
+    const earnsNow = answersATag(openTags, serverOffsetMs) || ownPointNow;
+    const optimisticPoints = profile.streak_current + (firstPostNow || earnsNow ? 1 : 0);
+    if (willFly({ firstPost: firstPostNow, answersTag: earnsNow })) {
       setHeldPoints(profile.streak_current);
     }
     const captionValue = caption || null;
@@ -2535,6 +2553,7 @@ export default function CameraScreen({
         firstPost: firstPostNow,
         answered: result.answered.length,
         replayed: result.replayed === true,
+        ownPoint: ownPointNow,
       });
       hapticSequence(
         postedMoments({
@@ -2618,6 +2637,7 @@ export default function CameraScreen({
         toastAfterFlight.current = taggedClockLine(taggedNow);
         launchFlight({
           ...flightCard({
+            kind: lateNow ? 'late' : quietNow ? 'quiet' : undefined,
             tagger: tagger?.username ?? null,
             points: result.streak.streak_current,
             bestBefore: profile.streak_highest,
@@ -2985,6 +3005,7 @@ export default function CameraScreen({
             firstPost={hasPosted === false && tagsLoaded}
             answered={answeredTick}
             late={lateNow && latePost ? { username: latePost.tagger_username } : null}
+            quiet={quietNow}
           />
         )}
 

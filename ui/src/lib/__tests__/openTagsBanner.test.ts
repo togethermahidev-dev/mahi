@@ -326,7 +326,7 @@ describe('openTagsBanner — a late post after a missed tag (owner, 2026-11-11)'
       late: { username: 'sam' },
     });
     expect(b && bannerText(b)).toBe('You missed @sam’s tag. You can still post late.');
-    expect(b?.note).toBe('A late post earns no point. After it, you wait for your next tag.');
+    expect(b?.note).toBe('A late post still earns a point. After it, you wait for your next tag.');
     expect(b?.firstPost).toBeUndefined();
   });
 
@@ -338,5 +338,31 @@ describe('openTagsBanner — a late post after a missed tag (owner, 2026-11-11)'
       late: { username: 'sam' },
     });
     expect(b && bannerText(b)).toContain('@kim is waiting on you');
+  });
+});
+
+describe('openTagsBanner — a quiet post after 3 days with no tag (owner, 2026-11-11)', () => {
+  it('says nobody has tagged you, that you can post yourself, and what it earns', () => {
+    const b = openTagsBanner({ openTags: [], serverOffsetMs: 0, deviceNow, quiet: true });
+    expect(b && bannerText(b)).toBe('Nobody has tagged you for 3 days. Post one yourself.');
+    expect(b?.note).toBe('It earns a point. After it, you wait for your next tag.');
+  });
+
+  it('a late post and an open tag come first', () => {
+    const late = openTagsBanner({
+      openTags: [],
+      serverOffsetMs: 0,
+      deviceNow,
+      quiet: true,
+      late: { username: 'sam' },
+    });
+    expect(late && bannerText(late)).toContain('You missed @sam’s tag.');
+    const open = openTagsBanner({
+      openTags: [tag('kim', 5 * HOUR + 30 * MIN)],
+      serverOffsetMs: 0,
+      deviceNow,
+      quiet: true,
+    });
+    expect(open && bannerText(open)).toContain('@kim is waiting on you');
   });
 });

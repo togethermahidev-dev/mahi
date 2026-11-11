@@ -99,12 +99,12 @@ export function postedToast({
   bestBefore: number | null;
   /** What this post tagged: friends (in-app requests too) and people sent a link. */
   tagged?: { friends: number; links: number };
-  /** A late post after a missed tag (owner, 2026-11-11): it earns no point. */
+  /** A late post after a missed tag (owner, 2026-11-11). Its point flies in; this is a retry. */
   late?: boolean;
 }): string {
   if (answered.length === 0) {
     const line = tagged ? taggedLine(tagged) : null;
-    const posted = late ? 'Posted late, so no point this time.' : 'Posted.';
+    const posted = late ? 'Posted late.' : 'Posted.';
     return `${posted}${line ? ` ${line}` : ''} Your feed is open for 24 hours.`;
   }
   const others = answered.length - 1;
@@ -261,7 +261,7 @@ export function missMoment({
     total: `Your points are back to 0. Your best${best && best > 0 ? ` of ${best}` : ''} stays.`,
     lines: [
       canPostLate
-        ? 'You can still post late. It earns no point, then you wait for your next tag.'
+        ? 'You can still post late and earn a point. Then you wait for your next tag.'
         : 'Post when a friend tags you to start again.',
     ],
     badge: '0',
