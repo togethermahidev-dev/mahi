@@ -104,8 +104,8 @@ it('the twenty switches made standard on 2026-10-15 are gone', () => {
   }
 });
 
-// The twelve switches still in the code (2026-10-15).
-it('keeps exactly the twelve remaining switches', () => {
+// The switches still in the code (twelve on 2026-10-15, late-posts added 2026-11-11).
+it('keeps exactly the remaining switches', () => {
   expect([...FEATURE_FLAGS].sort()).toEqual(
     [
       'auth-apple-signin',
@@ -113,6 +113,7 @@ it('keeps exactly the twelve remaining switches', () => {
       'camera-tap-focus',
       'control-post-workout',
       'identity-verification',
+      'late-posts',
       'live-activity',
       'native-short-sheets',
       'purchases',
@@ -143,6 +144,7 @@ describe('default-off flags (video-posts)', () => {
       'siri-shortcuts',
       'spotlight',
       'native-short-sheets',
+      'late-posts',
     ]);
   });
 

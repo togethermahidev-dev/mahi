@@ -160,7 +160,7 @@ describe('mateInviteErrorText', () => {
 describe('slotShareMessage', () => {
   it('keeps the invitation low-pressure and leaves out the signup code', () => {
     expect(slotShareMessage('https://togethermahi.com/i/t1', 'ABC234')).toBe(
-      'I tagged you on Mahi. You’ll have 48 hours from when you join to post any workout back. We’ll keep each other going.\nhttps://togethermahi.com/i/t1'
+      'I tagged you on Mahi. You’ll have 60 hours from when you join to post any workout back. We’ll keep each other going.\nhttps://togethermahi.com/i/t1'
     );
   });
 });
@@ -322,7 +322,7 @@ describe('tagScreenWords', () => {
     expect(tagScreenWords(1)).toEqual({
       title: 'Tag 1 mate',
       prompt: 'Pick 1 mate you want to see show up on Mahi.',
-      footer: 'Your mate gets 48 hours to answer. You can edit your caption for 1 hour.',
+      footer: 'Your mate gets 60 hours to answer. You can edit your caption for 1 hour.',
     });
   });
 
@@ -330,7 +330,7 @@ describe('tagScreenWords', () => {
     expect(tagScreenWords(3)).toEqual({
       title: 'Tag 3 friends',
       prompt: 'Pick 3 friends you want to see show up on Mahi.',
-      footer: 'Your mates get 48 hours to answer. You can edit your caption for 1 hour.',
+      footer: 'Your mates get 60 hours to answer. You can edit your caption for 1 hour.',
     });
   });
 });

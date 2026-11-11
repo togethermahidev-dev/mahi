@@ -524,7 +524,7 @@ function LockedGap({
   feed: 'loading' | 'error' | 'loaded';
 }): React.JSX.Element {
   const { colors } = useAppTheme();
-  const { openTags, loaded } = useOpenTags();
+  const { openTags, loaded, late } = useOpenTags();
   const unlockedUntil = useFeedStore((s) => s.unlockedUntil);
   const serverOffsetMs = useFeedStore((s) => s.serverOffsetMs);
   // The tag clock ticks every second, like every tag countdown.
@@ -533,7 +533,15 @@ function LockedGap({
   const postedBefore = useUserStore((st) => st.profile?.has_posted_before ?? false);
   const tagsError = useTagStore((st) => st.openTagsError);
   const pill = loaded
-    ? lockPill({ locked: true, unlockedUntil, openTags, serverOffsetMs, deviceNow, postedBefore })
+    ? lockPill({
+        locked: true,
+        unlockedUntil,
+        openTags,
+        serverOffsetMs,
+        deviceNow,
+        postedBefore,
+        late: late !== null,
+      })
     : null;
   // Never blank (owner, 2026-10-09): checking while the tags load, Try again if they couldn't.
   const gap = lockedGapContent({ pill, loaded, error: tagsError, feed });

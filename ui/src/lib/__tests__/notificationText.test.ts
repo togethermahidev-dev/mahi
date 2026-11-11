@@ -60,7 +60,7 @@ describe('notification list wording', () => {
     expect(notificationText('follow_accepted', 'sam')).toBe('@sam accepted your follow request');
   });
 
-  // Usability walkthrough 2026-10-07: a row is read later, so no "48 hours" that is out of date.
+  // Usability walkthrough 2026-10-07: a row is read later, so no "60 hours" that is out of date.
   it('a tag says who tagged you and what to do', () => {
     expect(notificationText('tag', 'sam')).toBe('@sam tagged you. Post your answer.');
   });

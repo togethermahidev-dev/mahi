@@ -12,6 +12,8 @@
  * (`serverOffsetMs` = server − device). `note` is one line under the message.
  * Under 6 hours left the banner turns urgent (owner, 2026-10-07): the clock takes the warning
  * colour and the note says "Only 05:59:59 left to answer @sam." (a first post keeps its note).
+ * - A tag ran out and nothing else is open (owner, 2026-11-11): "You missed @sam’s tag. You can
+ *   still post late." and what a late post earns.
  * `openTagReminder` is the in-app nudge when Mahi opens away from the camera.
  */
 import { msLeft } from './countdown';
@@ -51,6 +53,7 @@ export function openTagsBanner({
   firstPost = false,
   points = null,
   isPrivate = null,
+  late = null,
 }: {
   openTags: { username: string; expires_at: string }[];
   serverOffsetMs: number;
@@ -61,8 +64,19 @@ export function openTagsBanner({
   points?: number | null;
   /** The account is private (null until the profile has loaded): who sees a first post. */
   isPrivate?: boolean | null;
+  /** A late post is open (owner, 2026-11-11): whose tag ran out. Open tags come first. */
+  late?: { username: string } | null;
 }): OpenTagsBannerContent | null {
   if (openTags.length === 0) {
+    if (!firstPost && late) {
+      return {
+        parts: [
+          { text: `You missed @${late.username}’s tag. ` },
+          { text: 'You can still post late.', accent: true },
+        ],
+        note: 'A late post earns no point. After it, you wait for your next tag.',
+      };
+    }
     if (!firstPost) return null;
     const who =
       isPrivate === null || isPrivate === undefined
@@ -80,7 +94,7 @@ export function openTagsBanner({
   const others = openTags.length - 1;
   const who = `@${first.username}${others > 0 ? ` and ${others} more` : ''}`;
   const tags = others === 1 ? 'both' : `all ${others + 1}`;
-  // The 10-minute grace after the 48 hours: never "missed" before the server says so.
+  // The 10-minute grace after the 60 hours: never "missed" before the server says so.
   const ms = msLeft(first.expires_at, serverOffsetMs, deviceNow);
   const clock = ms > 0 ? clockText(ms) : null;
   const urgent = ms < URGENT_TAG_MS;

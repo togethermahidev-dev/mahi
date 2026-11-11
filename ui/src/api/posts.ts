@@ -50,6 +50,8 @@ export type FeedPost = PostRow & {
   answered?: AnswerTiming | null;
   /** The poster's first ever post. */
   first_post?: boolean;
+  /** A late post: seconds past the deadline it missed (null or missing: in time). */
+  late_seconds?: number | null;
   /** Every tag this post answered, oldest first: "Replying to @joe, @sam." (missing: older server). */
   answered_taggers?: AnsweredTagger[];
   /** Link invites on this post nobody has joined from yet: initials only (missing: older server). */
@@ -96,6 +98,8 @@ export type FeedItem = {
   /** Absent from servers before 20261007250000_answer_timing. */
   answered?: AnswerTiming | null;
   first_post?: boolean;
+  /** Absent from servers before 20261111100000_late_posts_and_60_hour_tags. */
+  late_seconds?: number | null;
   /** Absent from servers before 20261009100000_first_post_tag_and_post_points. */
   answered_taggers?: AnsweredTagger[];
   pending_invites?: PendingInvite[];
@@ -174,6 +178,7 @@ export async function toPosts(items: FeedItem[]): Promise<FeedPost[]> {
     response: i.response,
     answered: i.answered,
     first_post: i.first_post,
+    late_seconds: i.late_seconds ?? null,
     answered_taggers: i.answered_taggers ?? [],
     pending_invites: i.pending_invites ?? [],
     locked: i.locked,
@@ -321,7 +326,7 @@ export async function removePostPhotos(paths: string[]): Promise<void> {
 
 /**
  * Create a post in ONE server call: the server dates it, records the points, saves the
- * tags with their 48-hour deadlines, queues the pushes, and answers any tags waiting for
+ * tags with their 60-hour deadlines, queues the pushes, and answers any tags waiting for
  * this user. Retrying with the same `clientId` returns the same post.
  *
  * Errors: "reactive posting: not tagged" (no open tag and not a first post); "tag N

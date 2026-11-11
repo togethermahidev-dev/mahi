@@ -57,7 +57,24 @@ export async function getOpenTags(): Promise<{ data: OpenTag[] | null; error: Er
   return { data: (data ?? []) as OpenTag[], error: null };
 }
 
-/** One of your tags whose 48 hours are running: a mate on the clock to answer you. */
+/** A late post is open: the deadline you missed and whose tag it was (`get_late_post`). */
+export type LatePost = {
+  missed_deadline: string;
+  tagger_username: string;
+  server_now: string;
+};
+
+/**
+ * Whether you may post once, late, after a missed tag (owner, 2026-11-11): null when not. Read
+ * fresh with the open tags, never kept on the phone (it ends with your next post).
+ */
+export async function getLatePost(): Promise<{ data: LatePost | null; error: Error | null }> {
+  const { data, error } = await supabase.rpc('get_late_post');
+  if (error) return { data: null, error: new Error(error.message, { cause: error }) };
+  return { data: ((data ?? []) as LatePost[])[0] ?? null, error: null };
+}
+
+/** One of your tags whose 60 hours are running: a mate on the clock to answer you. */
 export type MateOnClock = {
   challenge_id: string;
   user_id: string;

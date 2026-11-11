@@ -141,7 +141,12 @@ import {
   type FlashChoice,
 } from '@/lib/cameraCapture';
 import { loadAppleExtras } from '@/lib/appleExtrasModule';
-import { answersATag, hasPostedBefore, reactivePostingGate } from '@/lib/reactivePosting';
+import {
+  answersATag,
+  hasPostedBefore,
+  postIsLate,
+  reactivePostingGate,
+} from '@/lib/reactivePosting';
 import { nudgeLabel } from '@/lib/tagNudge';
 import { cantTagReason, maxTagsFor, postTagsRequired } from '@/lib/tagRules';
 import {
@@ -199,7 +204,7 @@ import { feedCueLeft, feedCueShows } from '@/lib/feedCue';
  */
 const NO_TAGS_TITLE = 'Waiting for your next tag';
 const NO_TAGS_LINE =
-  'On Mahi you post when a friend tags you, so you keep each other going. Answer within 48 hours to earn a Mahi point.';
+  'On Mahi you post when a friend tags you, so you keep each other going. Answer within 60 hours to earn a Mahi point.';
 /** The locked camera with no tag, with Find friends under it. */
 const QUIET_LINE = 'A friend’s tag unlocks your next workout.';
 /** The tags or the feed couldn't be read (no connection). */
@@ -1629,7 +1634,7 @@ export default function CameraScreen({
   const setProfile = useUserStore((s) => s.setProfile);
   const requiredTags = useTagStore((s) => s.requiredTags);
   const tagCount = useTagStore((s) => s.maxTags);
-  const { openTags, serverOffsetMs, loaded: tagsLoaded } = useOpenTags();
+  const { openTags, serverOffsetMs, loaded: tagsLoaded, late: latePost } = useOpenTags();
   // Slots filled on the tag screen before posting. Read fresh from the server whenever a preview
   // opens — never kept on the phone (they expire).
   const [slots, setSlots] = useState<ScreenSlot[]>([]);
@@ -1706,12 +1711,17 @@ export default function CameraScreen({
     feedLoaded,
     unlockedUntil,
   });
+  // One late post after a missed tag (owner, 2026-11-11; switch `late-posts`). The server says
+  // whether it is open, read fresh with the tags; it earns no point.
+  const lateOpen = latePost !== null;
   const gate = reactivePostingGate({
     hasPosted,
     tagsLoaded,
     openTags,
     serverOffsetMs,
+    latePost: lateOpen,
   });
+  const lateNow = postIsLate({ hasPosted, latePost: lateOpen, openTags, serverOffsetMs });
   const blocked = gate !== 'open';
   // The first post tags 1 mate; every answer passes accountability on to the tag count.
   const firstPostKnown = hasPosted === null ? null : !hasPosted;
@@ -2581,7 +2591,7 @@ export default function CameraScreen({
         friends: taggedUsersSnapshot.length + slotsSnapshot.filter((x) => x.kind !== 'link').length,
         links: slotsSnapshot.filter((x) => x.kind === 'link').length,
       };
-      // The mates whose 48 hours start now, named (in-app requests start once accepted).
+      // The mates whose 60 hours start now, named (in-app requests start once accepted).
       const taggedNow = {
         ...taggedCounts,
         names: [
@@ -2603,7 +2613,7 @@ export default function CameraScreen({
           });
       useTagStore.getState().syncOpenTags();
       if (moment === 'fly') {
-        // The words saying whose 48 hours this post just started wait until the card has gone
+        // The words saying whose 60 hours this post just started wait until the card has gone
         // (the card itself only names the tagger): one thing at a time.
         toastAfterFlight.current = taggedClockLine(taggedNow);
         launchFlight({
@@ -2630,6 +2640,7 @@ export default function CameraScreen({
           // The best before this post (`profile` was read before posting).
           bestBefore: profile.streak_highest,
           tagged: taggedCounts,
+          late: lateNow,
         }),
         // A toast with a button stays long enough to reach it (at least as long as toastLong).
         cheer ? { action: cheer } : WAIT.toastLong
@@ -2973,6 +2984,7 @@ export default function CameraScreen({
             // Never posted (not even a deleted post): "Post your first Mahi.", or who tagged you.
             firstPost={hasPosted === false && tagsLoaded}
             answered={answeredTick}
+            late={lateNow && latePost ? { username: latePost.tagger_username } : null}
           />
         )}
 

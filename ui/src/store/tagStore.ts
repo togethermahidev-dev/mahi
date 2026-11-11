@@ -1,11 +1,23 @@
 import { create } from 'zustand';
-import { getOpenTags, getTagRules, getTaggableFriends, type OpenTag } from '@/api';
+import {
+  getLatePost,
+  getOpenTags,
+  getTagRules,
+  getTaggableFriends,
+  type LatePost,
+  type OpenTag,
+} from '@/api';
 import { requiredTagCount } from '@/lib/tagRules';
 import { reportError } from '@/lib/sentry';
 
 interface TagState {
   /** Tags waiting for this user's post. In memory only — they expire. */
   openTags: OpenTag[];
+  /**
+   * One late post is open after a missed tag (owner, 2026-11-11); null when not, and when the
+   * read failed. In memory only: it ends with the next post.
+   */
+  latePost: LatePost | null;
   /** server clock − device clock, from the last read. */
   serverOffsetMs: number;
   /** True once this session's first read of open tags has landed. */
@@ -25,6 +37,7 @@ interface TagState {
 
 const initial = {
   openTags: [],
+  latePost: null,
   serverOffsetMs: 0,
   openTagsLoaded: false,
   openTagsError: false,
@@ -41,7 +54,10 @@ export const useTagStore = create<TagState>((set, get) => ({
     if (get().isSyncing) return;
     set({ isSyncing: true });
     const requestedAt = Date.now();
-    const { data, error } = await getOpenTags();
+    const [{ data, error }, late] = await Promise.all([getOpenTags(), getLatePost()]);
+    // A failed late-post read (or a server without it yet) means none: the camera keeps waiting.
+    if (late.error) console.log('[tagStore] getLatePost failed', late.error.message);
+    set({ latePost: late.data });
     if (error) {
       console.log('[tagStore] syncOpenTags failed', error.message);
       reportError(error, { flow: 'tags', action: 'syncOpenTags', extra: { rpc: 'get_open_tags' } });

@@ -3,7 +3,7 @@
  *
  * An invite fills a tag slot with someone who isn't on Mahi yet. The link and its 6-character
  * code both point at the same invite, and `claim_invite` takes either. Claiming is what starts
- * the 48-hour clock, so it only ever works for an account made in the last day — the server
+ * the 60-hour clock, so it only ever works for an account made in the last day — the server
  * decides that, not the app.
  */
 
@@ -52,7 +52,7 @@ export async function getInvitePreview(
   return { data: (data as unknown as InvitePreview | null) ?? null, error: null };
 }
 
-/** Take the invite: follow each other, and start the tag's 48 hours. */
+/** Take the invite: follow each other, and start the tag's 60 hours. */
 export async function claimInvite(
   token: string
 ): Promise<{ data: InviteClaim | null; error: Error | null }> {

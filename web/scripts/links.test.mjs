@@ -140,13 +140,13 @@ test('who sent the invite, or a friend when that cannot be read', () => {
   assert.equal(inviteHeadline(null), 'A friend invited you to Mahi');
 });
 
-// Usability walkthrough 2026-10-07: a link with a tag behind it says so, and the 48 hours.
+// Usability walkthrough 2026-10-07: a link with a tag behind it says so, and the 60 hours.
 test('a tag link says who tagged you and what to do; a friend link says you will follow each other', () => {
   const tagged = { username: 'sam', display_name: 'Sam', open: true, tag: true };
   assert.equal(inviteHeadline(tagged), '@sam tagged you on Mahi');
   assert.equal(
     inviteLine(tagged),
-    'Join and you’ll have 48 hours to post any workout back. You’ll follow each other and keep each other going.'
+    'Join and you’ll have 60 hours to post any workout back. You’ll follow each other and keep each other going.'
   );
   const mate = { username: 'sam', display_name: 'Sam', open: true, tag: false };
   assert.equal(inviteHeadline(mate), '@sam invited you to Mahi');
@@ -157,7 +157,7 @@ test('a tag link says who tagged you and what to do; a friend link says you will
     '@sam invited you to Mahi'
   );
   assert.equal(inviteLine(null), 'When you join, you’ll automatically follow each other.');
-  // A used or ended link: no 48 hours to promise.
+  // A used or ended link: no 60 hours to promise.
   assert.equal(inviteHeadline({ ...tagged, open: false }), '@sam invited you to Mahi');
 });
 

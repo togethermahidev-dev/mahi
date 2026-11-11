@@ -111,6 +111,8 @@ export function lockPill(
     /** The server's "has posted before" mark: when true, never ask for a first workout, even if
      *  none of your posts is in the feed any more (owner, 2026-10-08). */
     postedBefore?: boolean;
+    /** One late post is open after a missed tag (owner, 2026-11-11): the way out is the camera. */
+    late?: boolean;
   }
 ): { line: string; button: string; target: LockCard['target'] } | null {
   const card = lockExplainer(input);
@@ -122,6 +124,9 @@ export function lockPill(
       button: card.button,
       target: 'camera',
     };
+  }
+  if (input.late && (input.unlockedUntil || input.postedBefore)) {
+    return { line: 'Locked. Post late to open it.', button: 'Post late', target: 'camera' };
   }
   if (input.unlockedUntil || input.postedBefore) {
     return { line: 'Locked until a friend tags you.', button: 'Find friends', target: 'friends' };

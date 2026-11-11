@@ -12,12 +12,20 @@
 - After the first post, you can post only while a tag on you is open. The camera says "Waiting for
   your next tag". Answering the tag **is** the next workout post; never present answering and
   posting as separate jobs.
+- A tag gives 60 hours (owner, 2026-11-11; it was 48): tagged at 7am on Monday, an evening
+  workout on Wednesday still counts. Server: `app_config.tag_window`.
+- One late post after a miss (owner, 2026-11-11): someone whose tag ran out, and who has not
+  posted since, may post once more. It tags 3 like any answer, earns no point (the miss already
+  put the points back to 0), opens the feed for 24 hours and shows "Posted 2 days late". After it
+  they wait for a tag again. Server: `late_post_deadline`, `reactive_posting_open`,
+  `posts.late_deadline`, `get_late_post`; the feed sends `late_seconds`. App: switch `late-posts`
+  (off until released), `postIsLate`, `lateLine`.
 - Every answer tags 3. One post answers every open tag; the countdown shows the earliest deadline.
 - Each post earns at most 1 point. Deleting a post takes its point back (`delete_post`); Best never
   drops.
 - A tagger loses nothing when their mates don't answer.
 - The tag screen's Post button is the confirmation; there is no separate pop-up. Its footer says
-  your mate(s) get 48 hours and the caption can be edited for 1 hour.
+  your mate(s) get 60 hours and the caption can be edited for 1 hour.
 - The feed is earned, not browsed by default: it stays locked until the first post, then reopens
   through accountable check-ins under the feed-lock rules below.
 - Tags are calls to show up. An answer passes accountability onwards by tagging friends for their
@@ -75,7 +83,7 @@
   first post (`profiles.has_posted_before` is permanent). Captions remain editable for one hour
   through `update_post_caption` (an edited caption is checked by moderation again).
 - The tag screen's Post button is the confirmation (owner, 2026-10-09); there is no separate
-  pop-up. Its footer says the tagged mates get 48 hours and the caption can be edited for 1 hour.
+  pop-up. Its footer says the tagged mates get 60 hours and the caption can be edited for 1 hour.
   A post never goes without the person seeing that footer.
 - A post can be sent into a chat (owner, 2026-10-10; `share_post`, 1 to 10 people, migration
   `20261010100000_share_post_in_message`). The message carries `post_id`; its words are the optional
@@ -290,8 +298,8 @@
 
 ## Reactive posting and Mahi points
 
-- You can post only while you have an open tag you can still answer (48 hours + 10 minutes grace); your very
-  first post is the exception and tags exactly 1 (`app_config.first_post_tags`). No daily limit — the one-a-day unique index is dropped (`20261001120000_reactive_posting`)
+- You can post only while you have an open tag you can still answer (60 hours + 10 minutes grace), or once,
+  late, after a missed tag (see Core loop); your very first post is the exception and tags exactly 1 (`app_config.first_post_tags`). No daily limit — the one-a-day unique index is dropped (`20261001120000_reactive_posting`)
 - Server rule: `public.reactive_posting_open(user)`, checked inside `create_post`. App rule: `reactivePostingGate()`
   in `ui/src/lib/reactivePosting.ts`
 - Mahi points (founder, 2026-10-02: "This is not streaks"): +1 for the first post and for each post that answers at

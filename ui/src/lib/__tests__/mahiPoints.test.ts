@@ -248,8 +248,8 @@ describe('pointCelebration — the moment a post earns a point', () => {
       title: 'Your first Mahi point!',
       total: 'You have 1 Mahi point.',
       lines: [
-        'Send your 3 links next. Each friend gets 48 hours once they join.',
-        'Your feed is now open! If you get tagged, you have 48 hours to reply with a Mahi of you exercising to get another point. Miss the 48 hours and your points go back to 0.',
+        'Send your 3 links next. Each friend gets 60 hours once they join.',
+        'Your feed is now open! If you get tagged, you have 60 hours to reply with a Mahi of you exercising to get another point. Miss the 60 hours and your points go back to 0.',
       ],
     });
   });
@@ -264,7 +264,7 @@ describe('pointCelebration — the moment a post earns a point', () => {
         tagged: { friends: 0, links: 0 },
       })?.lines
     ).toEqual([
-      'Your feed is now open! If you get tagged, you have 48 hours to reply with a Mahi of you exercising to get another point. Miss the 48 hours and your points go back to 0.',
+      'Your feed is now open! If you get tagged, you have 60 hours to reply with a Mahi of you exercising to get another point. Miss the 60 hours and your points go back to 0.',
     ]);
   });
 
@@ -278,12 +278,12 @@ describe('pointCelebration — the moment a post earns a point', () => {
     });
     expect(c?.title).toBe('Your first Mahi point!');
     expect(c?.lines[0]).toBe(
-      'You answered @sam’s tag. Your 3 friends have 48 hours to answer you.'
+      'You answered @sam’s tag. Your 3 friends have 60 hours to answer you.'
     );
   });
 
   // Usability walkthrough 2026-10-07: name who is now on the clock.
-  it('names the friends it tagged, who now have 48 hours', () => {
+  it('names the friends it tagged, who now have 60 hours', () => {
     const c = pointCelebration({
       answered: [],
       points: 1,
@@ -291,7 +291,7 @@ describe('pointCelebration — the moment a post earns a point', () => {
       firstPost: true,
       tagged: { friends: 3, links: 0, names: ['a', 'b', 'c'] },
     });
-    expect(c?.lines[0]).toBe('@a, @b and @c now have 48 hours to answer you.');
+    expect(c?.lines[0]).toBe('@a, @b and @c now have 60 hours to answer you.');
   });
 
   it('names and links together keep the links line', () => {
@@ -303,7 +303,7 @@ describe('pointCelebration — the moment a post earns a point', () => {
       tagged: { friends: 1, links: 2, names: ['a'] },
     });
     expect(c?.lines[0]).toBe(
-      '@a now has 48 hours to answer you. Send your 2 links next. Each friend gets 48 hours once they join.'
+      '@a now has 60 hours to answer you. Send your 2 links next. Each friend gets 60 hours once they join.'
     );
   });
 
@@ -318,7 +318,7 @@ describe('pointCelebration — the moment a post earns a point', () => {
       })?.lines
     ).toEqual([
       'You answered @sam.',
-      '@a, @b and @c now have 48 hours to answer you.',
+      '@a, @b and @c now have 60 hours to answer you.',
       'Keep answering every tag to grow your points.',
     ]);
   });
@@ -377,21 +377,21 @@ describe('pointCelebration — the moment a post earns a point', () => {
 });
 
 // Usability walkthrough 2026-10-07: the next open after a miss says so, once.
-// Walkthrough 2026-10-07: with the +1 flight on, an answer never said whose 48 hours it started.
+// Walkthrough 2026-10-07: with the +1 flight on, an answer never said whose 60 hours it started.
 // The words shown after the flight's card are the full-screen moment's own.
-describe('taggedClockLine — who now has 48 hours', () => {
+describe('taggedClockLine — who now has 60 hours', () => {
   it('names the friends', () => {
     expect(taggedClockLine({ friends: 3, links: 0, names: ['jo', 'kim', 'lee'] })).toBe(
-      '@jo, @kim and @lee now have 48 hours to answer you.'
+      '@jo, @kim and @lee now have 60 hours to answer you.'
     );
     expect(taggedClockLine({ friends: 1, links: 0, names: ['jo'] })).toBe(
-      '@jo now has 48 hours to answer you.'
+      '@jo now has 60 hours to answer you.'
     );
   });
 
   it('counts friends it can’t name, and keeps the links line', () => {
     expect(taggedClockLine({ friends: 2, links: 1 })).toBe(
-      'Your 2 friends have 48 hours to answer you. Send your 1 link next. Each friend gets 48 hours once they join.'
+      'Your 2 friends have 60 hours to answer you. Send your 1 link next. Each friend gets 60 hours once they join.'
     );
   });
 
@@ -423,6 +423,12 @@ describe('missMoment — the moment after a miss', () => {
     expect(missMoment({ tagger: 'sam', best: null }).total).toBe(
       'Your points are back to 0. Your best stays.'
     );
+  });
+
+  it('with late posts on: you can still post late', () => {
+    expect(missMoment({ tagger: 'sam', best: 5, canPostLate: true }).lines).toEqual([
+      'You can still post late. It earns no point, then you wait for your next tag.',
+    ]);
   });
 });
 
@@ -498,5 +504,21 @@ describe('pointsAfterDelete — the points delete_post returns', () => {
     expect(pointsAfterDelete({ streak: { streak_current: '3', streak_highest: 7 } })).toBeNull();
     expect(pointsAfterDelete({ streak: { streak_current: -1, streak_highest: 7 } })).toBeNull();
     expect(pointsAfterDelete({ streak: { streak_current: 2 } })).toBeNull();
+  });
+});
+
+describe('postedToast — a late post (owner, 2026-11-11)', () => {
+  it('says it was late and earned no point, who it tagged, and that the feed is open', () => {
+    expect(
+      postedToast({
+        answered: [],
+        points: 0,
+        bestBefore: 4,
+        tagged: { friends: 3, links: 0 },
+        late: true,
+      })
+    ).toBe(
+      `Posted late, so no point this time. ${postedToast({ answered: [], points: 0, bestBefore: 4, tagged: { friends: 3, links: 0 } }).replace('Posted. ', '')}`
+    );
   });
 });

@@ -2,7 +2,7 @@
  * The words of one row in the notifications list. They match the push the server sends for the
  * same thing (`push_on_notification`, latest in 20261006120000_push_deadline_wording.sql) — minus what goes
  * out of date in a list: a push says "just" and how long is left when it is sent; a row is read
- * later (so a tag's row has no "48 hours"; usability walkthrough, 2026-10-07). Reminders, feed-lock
+ * later (so a tag's row has no "60 hours"; usability walkthrough, 2026-10-07). Reminders, feed-lock
  * pushes and messages are pushes only; they have no row here.
  */
 export function notificationText(

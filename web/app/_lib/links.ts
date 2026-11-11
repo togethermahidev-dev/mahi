@@ -131,10 +131,10 @@ export function inviteHeadline(preview: InvitePreview): string {
     : `@${preview.username} invited you to Mahi`;
 }
 
-/** The line under the headline: the 48 hours for a tag link, else that you'll follow each other. */
+/** The line under the headline: the 60 hours for a tag link, else that you'll follow each other. */
 export function inviteLine(preview: InvitePreview): string {
   return isTagLink(preview)
-    ? 'Join and you’ll have 48 hours to post any workout back. You’ll follow each other and keep each other going.'
+    ? 'Join and you’ll have 60 hours to post any workout back. You’ll follow each other and keep each other going.'
     : 'When you join, you’ll automatically follow each other.';
 }
 

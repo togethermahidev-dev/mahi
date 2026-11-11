@@ -117,9 +117,9 @@ describe('typedInvite', () => {
 });
 
 describe('claimedText', () => {
-  it('a tag that started: the 48 hours', () => {
+  it('a tag that started: the 60 hours', () => {
     expect(claimedText({ inviter: 'sam', expiresAt: '2026-10-07T12:00:00Z' })).toBe(
-      'You and @sam follow each other now. You have 48 hours to answer their tag.'
+      'You and @sam follow each other now. You have 60 hours to answer their tag.'
     );
   });
 
@@ -153,9 +153,9 @@ describe('invitePreviewLine (said before joining)', () => {
     );
   });
 
-  it('a tag invite: following each other, then the 48 hours', () => {
+  it('a tag invite: following each other, then the 60 hours', () => {
     const line =
-      'Join and you’ll automatically follow each other. Their tag starts when you join — you’ll have 48 hours to post back.';
+      'Join and you’ll automatically follow each other. Their tag starts when you join — you’ll have 60 hours to post back.';
     expect(invitePreviewLine({ open: true, tag: true })).toBe(line);
     // An older server that doesn't say: as before, a tag.
     expect(invitePreviewLine({ open: true })).toBe(line);
@@ -232,9 +232,9 @@ describe('inviteAcceptLine (said on the sheet before a signed-in person accepts)
     );
   });
 
-  it('a tag invite: following each other, then the 48 hours', () => {
+  it('a tag invite: following each other, then the 60 hours', () => {
     const line =
-      'Accept and you’ll automatically follow each other. Their tag starts when you accept — you’ll have 48 hours to post back.';
+      'Accept and you’ll automatically follow each other. Their tag starts when you accept — you’ll have 60 hours to post back.';
     expect(inviteAcceptLine({ tag: true })).toBe(line);
     expect(inviteAcceptLine({})).toBe(line);
     expect(inviteAcceptLine({ tag: true, inviter: 'sam', followRequest: true })).toBe(line);

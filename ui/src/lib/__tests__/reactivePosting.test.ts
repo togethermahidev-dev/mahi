@@ -1,4 +1,4 @@
-import { answersATag, hasPostedBefore, reactivePostingGate } from '../reactivePosting';
+import { answersATag, hasPostedBefore, postIsLate, reactivePostingGate } from '../reactivePosting';
 
 const HOUR = 3600 * 1000;
 const deviceNow = Date.parse('2026-10-01T12:00:00.000Z');
@@ -71,5 +71,33 @@ describe('hasPostedBefore — whether your first workout is posted', () => {
     expect(hasPostedBefore({ profileMark: false, feedLoaded: false, unlockedUntil: null })).toBe(
       null
     );
+  });
+});
+
+describe('reactivePostingGate — one late post after a missed tag (owner, 2026-11-11)', () => {
+  const base = { tagsLoaded: true, openTags: [], serverOffsetMs: 0, deviceNow, hasPosted: true };
+
+  it('opens with no tag to answer while the server says a late post is open', () => {
+    expect(reactivePostingGate({ ...base, latePost: true })).toBe('open');
+  });
+
+  it('stays closed without one, and still waits for the tags to load', () => {
+    expect(reactivePostingGate({ ...base, latePost: false })).toBe('closed');
+    expect(reactivePostingGate({ ...base, latePost: true, tagsLoaded: false })).toBe('loading');
+  });
+});
+
+describe('postIsLate — the next post is a late one', () => {
+  const late = { hasPosted: true, latePost: true, openTags: [], serverOffsetMs: 0, deviceNow };
+
+  it('yes: posted before, nothing open to answer, a late post open', () => {
+    expect(postIsLate(late)).toBe(true);
+  });
+
+  it('no while a tag is open (the post answers it in time), on a first post, or with none open', () => {
+    expect(postIsLate({ ...late, openTags: [tag(HOUR)] })).toBe(false);
+    expect(postIsLate({ ...late, hasPosted: false })).toBe(false);
+    expect(postIsLate({ ...late, hasPosted: null })).toBe(false);
+    expect(postIsLate({ ...late, latePost: false })).toBe(false);
   });
 });

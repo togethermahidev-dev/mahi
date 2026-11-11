@@ -132,8 +132,8 @@ select is(
 select ok(
   (select expires_at from public.tag_challenges
    where tagged_id = '00000000-0000-0000-0000-00000000d00c')
-  between now() + interval '47 hours' and now() + interval '48 hours',
-  'the 48-hour clock starts when they join'
+  between now() + interval '59 hours' and now() + interval '60 hours',
+  'the 60-hour clock starts when they join'
 );
 select is(
   (select count(*)::int from public.follows

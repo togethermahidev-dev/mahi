@@ -52,8 +52,8 @@ if (!videoOn) return null;
   This pure logic is unit-tested in [`ui/src/lib/__tests__/featureFlags.test.ts`](../ui/src/lib/__tests__/featureFlags.test.ts).
 - **Default-off flags** (`DEFAULT_OFF_FLAGS` in `featureFlags.ts`: `push-core`, `video-posts`,
   `camera-tap-focus`, `identity-verification`, `purchases`, `auth-google-signin`, `auth-apple-signin`,
-  `live-activity`, `control-post-workout`, `siri-shortcuts`, `spotlight` and `native-short-sheets` —
-  since 2026-10-15 that is every switch left): off
+  `live-activity`, `control-post-workout`, `siri-shortcuts`, `spotlight`, `native-short-sheets` and
+  `late-posts` — since 2026-10-15 that is every switch left): off
   while flags load, off with no PostHog key, off when missing from PostHog — on only when PostHog returns
   `true`. Use this for a feature that must never show, even for a moment on cold start (video posts would
   otherwise be able to ask for the microphone before flags load; the full-screen notifications page would
@@ -307,6 +307,13 @@ user-scoped servers.
 **Hard project-lock for PostHog:** a personal API key reaches the whole PostHog org unless restricted. For a true
 guarantee that this key only touches project 130791, scope it in PostHog → Settings → Personal API keys to that
 project with `feature_flag:read` + `feature_flag:write` scopes only. Rotate the seed key before launch.
+
+**A late post after a missed tag:** `late-posts` (**default off in code**, added 2026-11-11, not released yet,
+not yet created in PostHog). On: when your tag ran out and you have not posted since, the camera opens for
+one late post ("You missed @sam’s tag. You can still post late."), the locked feed says "Post late", and the
+miss screen says you can still post late. Off: the camera keeps "Waiting for your next tag". The server allows
+the late post either way once migration `20261111100000_late_posts_and_60_hour_tags` is live, and a late post
+always shows "Posted 2 days late" to everyone. Switch it on only after that migration is live.
 
 **The phone's own short sheet:** `native-short-sheets` (**default off in code**, added 2026-10-10; owner, on
 Invite a friend: "The sheet have like a weird overlay does it use the native sheet?"). On, on an iPhone build

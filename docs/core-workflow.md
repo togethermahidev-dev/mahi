@@ -46,6 +46,24 @@ Owner, 2026-10-09. This is the product's source of truth; RULES.md summarises it
 23. Points rules: Deleting a post removes the point you earned from it. Logging out or deleting the app doesn't reset points or deadlines. Deadlines still run, though, so a missed 48 hours still resets you to 0.
 24. The rest: Profile, Messages, Notifications, Settings. "Invite a mate" link from Profile at any time.
 
+## Owner changes (2026-11-11, from people using Mahi)
+
+The steps above are the owner's words from 2026-10-09. These two changes replace what they say:
+
+- **60 hours, not 48.** Every "48 hours" above is now 60 hours: tagged at 7am on Monday, an
+  evening workout on Wednesday still counts. Tags already running keep the deadline they had.
+- **A late post.** If you miss a tag and have not posted since, you can still post once, late. The
+  post says "Posted 2 days late", tags 3 friends, opens your feed for 24 hours and earns no point
+  (missing the tag already put your points back to 0). After it, it goes back to how it was:
+  you wait for a tag. Without this, someone who missed a tag could never post again unless
+  somebody tagged them.
+
+Server: migration `20261111100000_late_posts_and_60_hour_tags` (`app_config.tag_window`,
+`late_post_deadline`, `reactive_posting_open`, `get_late_post`, `posts.late_deadline`, `feed_item`
+`late_seconds`). App: `lib/reactivePosting.ts`, `lib/openTagsBanner.ts`, `lib/answerTiming.ts`,
+`lib/feedLock.ts`, `store/tagStore.ts`, `screens/CameraScreen.tsx`. Switch: `late-posts` (off until
+released). Decisions #232 to #236.
+
 ## Owner answers (2026-10-09)
 
 - The tag screen's Post button is the confirmation. There is no separate pop-up.

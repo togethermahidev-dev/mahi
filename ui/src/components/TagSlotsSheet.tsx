@@ -453,7 +453,7 @@ export default function TagSlotsSheet({
     Alert.alert(
       `Send a tag request to @${p.username}?`,
       // Accepting no longer makes you follow each other (owner, 2026-10-08).
-      'If they accept, they’ll have 48 hours to answer your tag.',
+      'If they accept, they’ll have 60 hours to answer your tag.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Send request', onPress: () => void sendTagInvite(p) },

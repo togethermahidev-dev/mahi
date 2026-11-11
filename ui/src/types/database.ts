@@ -790,6 +790,14 @@ export type Database = {
           username: string;
         }[];
       };
+      get_late_post: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          missed_deadline: string;
+          server_now: string;
+          tagger_username: string;
+        }[];
+      };
       get_mates_on_clock: {
         Args: Record<PropertyKey, never>;
         Returns: {

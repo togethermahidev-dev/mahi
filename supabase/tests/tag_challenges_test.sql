@@ -103,7 +103,7 @@ select is((select caption from public.posts where user_id = '00000000-0000-0000-
 select is((select streak_day from public.posts where user_id = '00000000-0000-0000-0000-00000000c00a'), 1,
   'points recorded in the same call: answering a tag earns a point');
 select is((select count(*)::int from public.tag_challenges where tagger_id = '00000000-0000-0000-0000-00000000c00a'), 3, '3 challenges');
-select ok((pg_temp.challenge('tag_a', 'tag_b')).expires_at = now() + interval '48 hours', 'deadline is 48 hours out');
+select ok((pg_temp.challenge('tag_a', 'tag_b')).expires_at = now() + interval '60 hours', 'deadline is 60 hours out');
 select is((select count(*)::int from public.post_tags pt join public.posts p on p.id = pt.post_id
            where p.user_id = '00000000-0000-0000-0000-00000000c00a'), 3, 'tag bubbles saved');
 select is((select count(*)::int from public.push_outbox

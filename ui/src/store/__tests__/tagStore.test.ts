@@ -4,20 +4,24 @@
  */
 jest.mock('@/api', () => ({
   getOpenTags: jest.fn(),
+  getLatePost: jest.fn(),
   getTagRules: jest.fn(),
   getTaggableFriends: jest.fn(),
 }));
 jest.mock('@/lib/sentry', () => ({ reportError: jest.fn() }));
 
-import { getOpenTags } from '@/api';
+import { getLatePost, getOpenTags } from '@/api';
 import { reportError } from '@/lib/sentry';
 import { useTagStore } from '@/store/tagStore';
 
 const mockGetOpenTags = getOpenTags as jest.Mock;
+const mockGetLatePost = getLatePost as jest.Mock;
 
 beforeEach(() => {
   useTagStore.getState().reset();
   mockGetOpenTags.mockReset();
+  mockGetLatePost.mockReset();
+  mockGetLatePost.mockResolvedValue({ data: null, error: null });
   (reportError as jest.Mock).mockClear();
 });
 
@@ -96,5 +100,40 @@ describe('serverOffsetMs', () => {
     mockGetOpenTags.mockResolvedValue({ data: [], error: null });
     await useTagStore.getState().syncOpenTags();
     expect(useTagStore.getState().serverOffsetMs).toBe(MINUTE);
+  });
+});
+
+describe('latePost — one late post after a missed tag (owner, 2026-11-11)', () => {
+  const late = {
+    missed_deadline: '2026-11-09T07:00:00.000Z',
+    tagger_username: 'sam',
+    server_now: '2026-11-11T07:00:00.000Z',
+  };
+
+  it('is read with the open tags, fresh each time', async () => {
+    mockGetOpenTags.mockResolvedValue({ data: [], error: null });
+    mockGetLatePost.mockResolvedValue({ data: late, error: null });
+    await useTagStore.getState().syncOpenTags();
+    expect(useTagStore.getState().latePost).toEqual(late);
+
+    mockGetLatePost.mockResolvedValue({ data: null, error: null });
+    await useTagStore.getState().syncOpenTags();
+    expect(useTagStore.getState().latePost).toBeNull();
+  });
+
+  it('a failed read means none (the camera keeps waiting), and the tags still load', async () => {
+    mockGetOpenTags.mockResolvedValue({ data: [], error: null });
+    mockGetLatePost.mockResolvedValue({ data: null, error: new Error('no such function') });
+    await useTagStore.getState().syncOpenTags();
+    expect(useTagStore.getState().latePost).toBeNull();
+    expect(useTagStore.getState().openTagsLoaded).toBe(true);
+  });
+
+  it('is cleared on reset (sign-out)', async () => {
+    mockGetOpenTags.mockResolvedValue({ data: [], error: null });
+    mockGetLatePost.mockResolvedValue({ data: late, error: null });
+    await useTagStore.getState().syncOpenTags();
+    useTagStore.getState().reset();
+    expect(useTagStore.getState().latePost).toBeNull();
   });
 });

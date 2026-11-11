@@ -133,7 +133,7 @@ export function inviteWhenText(invite: ScreenInvite): string {
   if (invite.status === 'joined') return `Sent ${day}`;
   if (invite.status === 'expired') return `Expired · sent ${day}`;
   if (invite.status === 'cancelled') return `Cancelled · sent ${day}`;
-  return invite.kind === 'tag' ? 'They’ll have 48 hours to post back once they join.' : '';
+  return invite.kind === 'tag' ? 'They’ll have 60 hours to post back once they join.' : '';
 }
 
 /** The picture when nobody has joined yet: how it went out ("link" for an older one). */

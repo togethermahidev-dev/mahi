@@ -1,7 +1,7 @@
 /**
  * Mahi points (founder, 2026-10-02; core workflow, owner 2026-10-09): your first post and each
  * post that answers at least one tag earn 1 point; deleting a post takes back the point it
- * earned (unless a miss already reset you); missing a tag's 48 hours puts your points back to 0;
+ * earned (unless a miss already reset you); missing a tag's 60 hours puts your points back to 0;
  * your best is never lowered. Not a streak
  * ("streaks are a daily thing") — the word streak is never shown. The server keeps the number in
  * profiles.streak_current / streak_highest and posts.streak_day (names kept for older apps).
@@ -92,16 +92,20 @@ export function postedToast({
   points,
   bestBefore,
   tagged,
+  late = false,
 }: {
   answered: string[];
   points: number | null;
   bestBefore: number | null;
   /** What this post tagged: friends (in-app requests too) and people sent a link. */
   tagged?: { friends: number; links: number };
+  /** A late post after a missed tag (owner, 2026-11-11): it earns no point. */
+  late?: boolean;
 }): string {
   if (answered.length === 0) {
     const line = tagged ? taggedLine(tagged) : null;
-    return `Posted.${line ? ` ${line}` : ''} Your feed is open for 24 hours.`;
+    const posted = late ? 'Posted late, so no point this time.' : 'Posted.';
+    return `${posted}${line ? ` ${line}` : ''} Your feed is open for 24 hours.`;
   }
   const others = answered.length - 1;
   const more = others > 0 ? ` and ${others} ${others === 1 ? 'other' : 'others'}` : '';
@@ -123,7 +127,7 @@ export function postedToast({
 }
 
 /**
- * Who a post just started 48 hours for: the named mates (or how many), then any links still to
+ * Who a post just started 60 hours for: the named mates (or how many), then any links still to
  * send. null when it tagged nobody. The full-screen moment shows it, and so does the toast after
  * the +1 flight's card (walkthrough 2026-10-07), so an answer always says whose clock it started.
  */
@@ -136,17 +140,17 @@ export function taggedClockLine({
   links: number;
   names?: string[];
 }): string | null {
-  // A link's 48 hours only start once that mate joins, so links get their own line.
+  // A link's 60 hours only start once that mate joins, so links get their own line.
   const onClock =
     names.length > 0
-      ? `${namesList(names)} now ${names.length === 1 ? 'has' : 'have'} 48 hours to answer you.`
+      ? `${namesList(names)} now ${names.length === 1 ? 'has' : 'have'} 60 hours to answer you.`
       : friends > 0
-        ? `Your ${friends} ${friends === 1 ? 'friend has' : 'friends have'} 48 hours to answer you.`
+        ? `Your ${friends} ${friends === 1 ? 'friend has' : 'friends have'} 60 hours to answer you.`
         : null;
   const line = [
     onClock,
     links > 0
-      ? `Send your ${links} ${links === 1 ? 'link' : 'links'} next. Each friend gets 48 hours once they join.`
+      ? `Send your ${links} ${links === 1 ? 'link' : 'links'} next. Each friend gets 60 hours once they join.`
       : null,
   ]
     .filter(Boolean)
@@ -156,7 +160,7 @@ export function taggedClockLine({
 
 /** The first-point screen in the owner's words (core workflow step 14, 2026-10-09). */
 export const FIRST_POINT_WORDS =
-  'Your feed is now open! If you get tagged, you have 48 hours to reply with a Mahi of you exercising to get another point. Miss the 48 hours and your points go back to 0.';
+  'Your feed is now open! If you get tagged, you have 60 hours to reply with a Mahi of you exercising to get another point. Miss the 60 hours and your points go back to 0.';
 
 /**
  * The points `delete_post` returns after taking back the point the post earned (core workflow
@@ -196,7 +200,7 @@ export function pointCelebration({
   firstPost: boolean;
   /**
    * What this post tagged: mates on Mahi, and invite links still to send. `names`: the mates whose
-   * 48 hours start now, named in the line (usability walkthrough, 2026-10-07).
+   * 60 hours start now, named in the line (usability walkthrough, 2026-10-07).
    */
   tagged: { friends: number; links: number; names?: string[] };
 }): { title: string; total: string; lines: string[] } | null {
@@ -236,7 +240,16 @@ export function pointCelebration({
  * to start again. Shown once per miss (the `streak_lost` notification); the server only sends one
  * when there were points to lose.
  */
-export function missMoment({ tagger, best }: { tagger: string; best: number | null }): {
+export function missMoment({
+  tagger,
+  best,
+  canPostLate = false,
+}: {
+  tagger: string;
+  best: number | null;
+  /** Late posts are switched on: the way back is one late post (owner, 2026-11-11). */
+  canPostLate?: boolean;
+}): {
   title: string;
   total: string;
   lines: string[];
@@ -246,7 +259,11 @@ export function missMoment({ tagger, best }: { tagger: string; best: number | nu
   return {
     title: `You missed @${tagger}’s tag`,
     total: `Your points are back to 0. Your best${best && best > 0 ? ` of ${best}` : ''} stays.`,
-    lines: ['Post when a friend tags you to start again.'],
+    lines: [
+      canPostLate
+        ? 'You can still post late. It earns no point, then you wait for your next tag.'
+        : 'Post when a friend tags you to start again.',
+    ],
     badge: '0',
     badgeLabel: 'Mahi points back to 0',
   };

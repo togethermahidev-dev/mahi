@@ -80,9 +80,9 @@ const INVITE_STATE_TEXT: Record<Exclude<InviteState, 'loading' | 'open'>, string
 
 /**
  * What Accept does, under an open tag request. True whether or not their post exists yet: the
- * 48 hours start once it does (respond_tag_invite → start_tag).
+ * 60 hours start once it does (respond_tag_invite → start_tag).
  */
-const ACCEPT_LINE = 'Accept and you’ll have 48 hours to answer their tag.';
+const ACCEPT_LINE = 'Accept and you’ll have 60 hours to answer their tag.';
 
 /** Read out with each row: where a tap goes. */
 function targetHint(target: NotificationTarget, username: string): string {

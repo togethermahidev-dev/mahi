@@ -101,13 +101,21 @@ function LockedCard({
     );
   }, [shake, reduceMotion, shakeX]);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
-  const { openTags, loaded } = useOpenTags();
+  const { openTags, loaded, late } = useOpenTags();
   // The tag clock ticks every second, like every tag countdown.
   const deviceNow = useSecondTick(openTags.length > 0);
   // The server's mark: someone who has posted is never asked for a first workout.
   const postedBefore = useUserStore((st) => st.profile?.has_posted_before ?? false);
   const pill = loaded
-    ? lockPill({ locked: true, unlockedUntil, openTags, serverOffsetMs, deviceNow, postedBefore })
+    ? lockPill({
+        locked: true,
+        unlockedUntil,
+        openTags,
+        serverOffsetMs,
+        deviceNow,
+        postedBefore,
+        late: late !== null,
+      })
     : null;
   // The first locked feed: a one-time tip on this pill.
   const lockTip = useCoachAnchor('feedLocked', pill !== null);

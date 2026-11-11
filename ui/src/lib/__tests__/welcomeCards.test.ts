@@ -18,7 +18,7 @@ describe('welcome cards', () => {
     ]);
   });
 
-  // Owner, 2026-10-09 (core workflow, step 8): the first post tags 1 mate; a tag gives 48 hours;
+  // Owner, 2026-10-09 (core workflow, step 8): the first post tags 1 mate; a tag gives 60 hours;
   // your answer tags 3.
   it('card 1: the first Mahi is a workout photo, then a selfie, and tags 1 mate', () => {
     expect(WELCOME_CARDS[0].body).toBe(
@@ -26,15 +26,15 @@ describe('welcome cards', () => {
     );
   });
 
-  it('card 2: a tag gives you 48 hours, and a miss sends your points back to 0', () => {
+  it('card 2: a tag gives you 60 hours, and a miss sends your points back to 0', () => {
     expect(WELCOME_CARDS[1].body).toBe(
-      'When a mate tags you, you have 48 hours to post a Mahi of you exercising. That’s your next point. Miss it and your points go back to 0.'
+      'When a mate tags you, you have 60 hours to post a Mahi of you exercising. That’s your next point. Miss it and your points go back to 0.'
     );
   });
 
   it('card 3: your answer tags 3 friends', () => {
     expect(WELCOME_CARDS[2].body).toBe(
-      'Your answer tags 3 friends. They get 48 hours to show up too. Your best always stays.'
+      'Your answer tags 3 friends. They get 60 hours to show up too. Your best always stays.'
     );
   });
 
@@ -70,12 +70,12 @@ describe('welcome cards', () => {
 
   // Usability walkthrough 2026-10-07: someone a mate tagged by link starts with who and how long.
   describe('welcomeCardsFor', () => {
-    it('someone tagged by a friend: card 1 says who, and the 48 hours to answer', () => {
+    it('someone tagged by a friend: card 1 says who, and the 60 hours to answer', () => {
       const cards = welcomeCardsFor('sam');
       expect(cards[0]).toEqual({
         icon: 'camera',
         title: '1. Show up for @sam & tag a mate',
-        body: 'They tagged you. Post any workout in the next 48 hours, tag 1 mate, and earn your first point.',
+        body: 'They tagged you. Post any workout in the next 60 hours, tag 1 mate, and earn your first point.',
       });
       expect(cards.slice(1)).toEqual(WELCOME_CARDS.slice(1));
     });
@@ -134,7 +134,7 @@ describe('welcome cards', () => {
       expect(welcomeInvite(null)).toBeNull();
     });
 
-    it('never names the 48 hours on this screen', () => {
+    it('never names the 60 hours on this screen', () => {
       for (const open of [true, false]) {
         const text = welcomeInvite({ username: 'sam', open });
         expect(`${text?.who} ${text?.line}`).not.toMatch(/48|hour/);

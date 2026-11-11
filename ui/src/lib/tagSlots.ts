@@ -100,7 +100,7 @@ export function tagScreenWords(maxTags: number): { title: string; prompt: string
   return {
     title: `Tag ${who}`,
     prompt: `Pick ${who} you want to see show up on Mahi.`,
-    footer: `${one ? 'Your mate gets' : 'Your mates get'} 48 hours to answer. You can edit your caption for 1 hour.`,
+    footer: `${one ? 'Your mate gets' : 'Your mates get'} 60 hours to answer. You can edit your caption for 1 hour.`,
   };
 }
 
@@ -179,7 +179,7 @@ export function personAction(
 
 /** The low-pressure message that goes with an invite link. */
 export function slotShareMessage(url: string, _code: string): string {
-  return `I tagged you on Mahi. You’ll have 48 hours from when you join to post any workout back. We’ll keep each other going.\n${url}`;
+  return `I tagged you on Mahi. You’ll have 60 hours from when you join to post any workout back. We’ll keep each other going.\n${url}`;
 }
 
 /**

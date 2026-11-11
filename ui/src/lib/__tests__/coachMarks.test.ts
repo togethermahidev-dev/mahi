@@ -33,7 +33,7 @@ describe('coach tips — the words', () => {
       pullDown: ['Pull down to open', 'Your actions are behind the camera.', 'camera'],
       feedLocked: ['Your feed opens when you post', 'Answer tags to keep it open.', 'feed'],
       // Core workflow (2026-10-09): a first post tags 1, an answer tags 3, so the tip says neither.
-      tagMates: ['Tag your mates', 'Each gets 48 hours to post back.', 'compose'],
+      tagMates: ['Tag your mates', 'Each gets 60 hours to post back.', 'compose'],
     });
   });
 

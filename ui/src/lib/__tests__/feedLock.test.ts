@@ -301,3 +301,25 @@ describe('lockedGapContent — before the feed has loaded', () => {
     );
   });
 });
+
+describe('lockPill — a late post is open (owner, 2026-11-11)', () => {
+  const base = {
+    locked: true,
+    unlockedUntil: null,
+    openTags: [],
+    serverOffsetMs: 0,
+    postedBefore: true,
+  };
+
+  it('the way out is the late post, not waiting for a tag', () => {
+    expect(lockPill({ ...base, late: true })).toEqual({
+      line: 'Locked. Post late to open it.',
+      button: 'Post late',
+      target: 'camera',
+    });
+  });
+
+  it('without one, it still waits for a friend’s tag', () => {
+    expect(lockPill(base)?.line).toBe('Locked until a friend tags you.');
+  });
+});

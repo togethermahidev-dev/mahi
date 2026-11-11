@@ -15,7 +15,10 @@
 const SITE = 'https://togethermahi.com';
 /** The part after `/i/`: one piece, or a username then the code. Nothing may follow. */
 const INVITE_PATH = '(?:[^/?#]+\\/)?([^/?#]+)\\/?(?:[?#]|$)';
-const WEB_LINK = new RegExp(`^https?:\\/\\/(?:www\\.)?togethermahi\\.com\\/i\\/${INVITE_PATH}`, 'i');
+const WEB_LINK = new RegExp(
+  `^https?:\\/\\/(?:www\\.)?togethermahi\\.com\\/i\\/${INVITE_PATH}`,
+  'i'
+);
 const APP_LINK = new RegExp(`^mahi:\\/\\/\\/?i\\/${INVITE_PATH}`, 'i');
 const TOKEN = /^[0-9a-f]{32}$/i;
 /** The code alphabet has no 0, O, 1 or I — they get misread off a screen. */
@@ -72,7 +75,7 @@ export function typedInvite(input: string | null | undefined): string | null {
 }
 
 /**
- * The note after joining from an invite. A slot that is already on a post starts its 48 hours
+ * The note after joining from an invite. A slot that is already on a post starts its 60 hours
  * now; one shared before posting (`expiresAt` null) makes you friends, and its tag starts when
  * they post. An invite for a mate (`tag` false: no tag behind it) only makes you follow each
  * other. `tag` is missing from an older server: read as a tag, as before.
@@ -94,7 +97,7 @@ export function claimedText({
   }
   if (tag === false) return `You and @${inviter} follow each other now.`;
   return expiresAt
-    ? `You and @${inviter} follow each other now. You have 48 hours to answer their tag.`
+    ? `You and @${inviter} follow each other now. You have 60 hours to answer their tag.`
     : `You and @${inviter} follow each other now. Their tag starts when they post.`;
 }
 
@@ -119,7 +122,7 @@ export function invitePreviewLine({
   const follow = 'Join and you’ll automatically follow each other.';
   return tag === false
     ? follow
-    : `${follow} Their tag starts when you join — you’ll have 48 hours to post back.`;
+    : `${follow} Their tag starts when you join — you’ll have 60 hours to post back.`;
 }
 
 /**
@@ -149,7 +152,7 @@ export function inviteAcceptLine({
   const follow = 'Accept and you’ll automatically follow each other.';
   return tag === false
     ? follow
-    : `${follow} Their tag starts when you accept — you’ll have 48 hours to post back.`;
+    : `${follow} Their tag starts when you accept — you’ll have 60 hours to post back.`;
 }
 
 /**

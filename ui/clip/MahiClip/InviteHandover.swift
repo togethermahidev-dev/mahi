@@ -52,7 +52,7 @@ struct InvitePreview: Equatable {
       return "This invite has already been used or has run out, but you can still get Mahi. Ask @\(username) for a new one."
     }
     return isTagLink
-      ? "Join and you’ll have 48 hours to post any workout back. You’ll follow each other and keep each other going."
+      ? "Join and you’ll have 60 hours to post any workout back. You’ll follow each other and keep each other going."
       : "When you join, you’ll automatically follow each other."
   }
 

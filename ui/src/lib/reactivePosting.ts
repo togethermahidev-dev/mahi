@@ -1,7 +1,9 @@
 /**
  * Reactive posting (founder's rule, 2026-10-01): your very first post, then only to answer a
- * friend's tag while it's open (48 hours). The server enforces it ('reactive posting: not
- * tagged'); this only decides what the camera shows. Times are on the server's clock (`serverOffsetMs`).
+ * friend's tag while it's open (60 hours). After a missed tag you may post once, late (owner,
+ * 2026-11-11): no point, then you wait for a tag again. The server enforces it ('reactive
+ * posting: not tagged'); this only decides what the camera shows. Times are on the server's
+ * clock (`serverOffsetMs`).
  */
 import { msLeft } from './countdown';
 
@@ -20,10 +22,31 @@ export function reactivePostingGate(input: {
   openTags: Tag[];
   serverOffsetMs: number;
   deviceNow?: number;
+  /** The server says one late post is open (read with the tags; false when the switch is off). */
+  latePost?: boolean;
 }): 'loading' | 'open' | 'closed' {
   if (input.hasPosted === false) return 'open';
   if (input.hasPosted === null || !input.tagsLoaded) return 'loading';
+  if (input.latePost) return 'open';
   return answersATag(input.openTags, input.serverOffsetMs, input.deviceNow) ? 'open' : 'closed';
+}
+
+/**
+ * The next post is a late one: posted before, no tag open to answer, and the server says a late
+ * post is open. It earns no point.
+ */
+export function postIsLate(input: {
+  hasPosted: boolean | null;
+  latePost: boolean;
+  openTags: Tag[];
+  serverOffsetMs: number;
+  deviceNow?: number;
+}): boolean {
+  return (
+    input.hasPosted === true &&
+    input.latePost &&
+    !answersATag(input.openTags, input.serverOffsetMs, input.deviceNow)
+  );
 }
 
 /**

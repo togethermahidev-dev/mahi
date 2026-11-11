@@ -19,12 +19,12 @@ export const WELCOME_CARDS: readonly WelcomeCard[] = [
   {
     icon: 'people',
     title: '2. Get tagged',
-    body: 'When a mate tags you, you have 48 hours to post a Mahi of you exercising. That’s your next point. Miss it and your points go back to 0.',
+    body: 'When a mate tags you, you have 60 hours to post a Mahi of you exercising. That’s your next point. Miss it and your points go back to 0.',
   },
   {
     icon: 'feed',
     title: '3. Pass it on',
-    body: 'Your answer tags 3 friends. They get 48 hours to show up too. Your best always stays.',
+    body: 'Your answer tags 3 friends. They get 60 hours to show up too. Your best always stays.',
   },
 ];
 
@@ -54,7 +54,7 @@ export function welcomeCardsFor(taggedBy: string | null): readonly WelcomeCard[]
     {
       icon: 'camera',
       title: `1. Show up for @${taggedBy} & tag a mate`,
-      body: 'They tagged you. Post any workout in the next 48 hours, tag 1 mate, and earn your first point.',
+      body: 'They tagged you. Post any workout in the next 60 hours, tag 1 mate, and earn your first point.',
     },
     ...WELCOME_CARDS.slice(1),
   ];
@@ -80,7 +80,7 @@ export interface WelcomeInviter {
 
 /**
  * The first screen's words for someone who came from an invite link: who sent it, and either that
- * any workout counts or that the invite has ended. Null until the invite is loaded. The 48 hours
+ * any workout counts or that the invite has ended. Null until the invite is loaded. The 60 hours
  * are left to the sign-up screen.
  */
 export function welcomeInvite(

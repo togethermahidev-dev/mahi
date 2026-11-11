@@ -1,4 +1,4 @@
-import { answerTimingLine, answerTimingTail } from '../answerTiming';
+import { answerTimingLine, answerTimingTail, lateLine } from '../answerTiming';
 
 const MIN = 60;
 const HOUR = 60 * MIN;
@@ -86,5 +86,29 @@ describe('the timing after "Replying to …"', () => {
   it('nothing answered: nothing', () => {
     expect(answerTimingTail({ answered: null, first_post: true })).toBeNull();
     expect(answerTimingTail({})).toBeNull();
+  });
+});
+
+describe('a late post (owner, 2026-11-11)', () => {
+  const DAY = 24 * 3600;
+
+  it('says how late, in whole days from one day on', () => {
+    expect(answerTimingLine({ answered: null, late_seconds: 2 * DAY })).toBe('Posted 2 days late');
+    expect(answerTimingLine({ answered: null, late_seconds: DAY + 3600 })).toBe(
+      'Posted 1 day late'
+    );
+  });
+
+  it('in hours under a day, and just "late" under an hour', () => {
+    expect(answerTimingLine({ answered: null, late_seconds: 5 * 3600 + 10 })).toBe(
+      'Posted 5 hours late'
+    );
+    expect(answerTimingLine({ answered: null, late_seconds: 3600 })).toBe('Posted 1 hour late');
+    expect(answerTimingLine({ answered: null, late_seconds: 600 })).toBe('Posted late');
+  });
+
+  it('a post in time says nothing about lateness', () => {
+    expect(answerTimingLine({ answered: null, late_seconds: null })).toBeNull();
+    expect(lateLine(undefined)).toBeNull();
   });
 });

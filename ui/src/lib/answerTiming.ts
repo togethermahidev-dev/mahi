@@ -29,7 +29,22 @@ type TimingInput = {
   answered?: AnswerTiming | null;
   first_post?: boolean;
   response?: { tagger_username: string; seconds: number } | null;
+  /** How long after the missed deadline a late post was made (null or missing: in time). */
+  late_seconds?: number | null;
 };
+
+/**
+ * A late post's line (owner, 2026-11-11): "Posted 2 days late", "Posted 5 hours late", and
+ * "Posted late" under an hour. Null for a post made in time.
+ */
+export function lateLine(seconds: number | null | undefined): string | null {
+  if (seconds === null || seconds === undefined) return null;
+  if (seconds < HOUR) return 'Posted late';
+  const days = Math.floor(seconds / (24 * HOUR));
+  if (days >= 1) return `Posted ${days} ${days === 1 ? 'day' : 'days'} late`;
+  const hours = Math.floor(seconds / HOUR);
+  return `Posted ${hours} ${hours === 1 ? 'hour' : 'hours'} late`;
+}
 
 /** The oldest tag the post answered, from the new field or, on an older server, the old one. */
 function answeredTag(post: TimingInput): AnswerTiming | null {
@@ -59,7 +74,7 @@ function timing(a: AnswerTiming): string {
 export function answerTimingLine(post: TimingInput): string | null {
   const a = answeredTag(post);
   if (a) return `Answered @${a.tagger_username} ${timing(a)}`;
-  return post.first_post ? 'First Mahi' : null;
+  return lateLine(post.late_seconds) ?? (post.first_post ? 'First Mahi' : null);
 }
 
 /**

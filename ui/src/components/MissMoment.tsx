@@ -6,6 +6,7 @@ import { useCoachStore } from '@/store/coachStore';
 import { missMoment } from '@/lib/mahiPoints';
 import { missSeenKey, missToShow, parseSeenMisses, seenMissesAfter } from '@/lib/missMoment';
 import { MOTION } from '@/constants/tokens';
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 
 /**
  * The moment after a miss (usability walkthrough, 2026-10-07): "You missed @sam's tag", in the
@@ -18,6 +19,8 @@ export default function MissMoment({ userId }: { userId: string }): React.JSX.El
   const items = useNotificationsStore((s) => s.items);
   const loaded = useNotificationsStore((s) => s.loaded);
   const best = useUserStore((s) => s.profile?.streak_highest ?? null);
+  // With late posts on, the way back is one late post.
+  const canPostLate = useFeatureFlag('late-posts');
   const profileLoaded = useUserStore((s) => s.profile !== null);
   const quiet = useCoachStore((s) => s.blocks === 0 && s.current === null && !s.composing);
   // null until this account's seen list has been read.
@@ -58,7 +61,7 @@ export default function MissMoment({ userId }: { userId: string }): React.JSX.El
 
   return (
     <PointCelebration
-      content={showing ? missMoment({ tagger: showing.tagger, best }) : null}
+      content={showing ? missMoment({ tagger: showing.tagger, best, canPostLate }) : null}
       onClose={close}
     />
   );

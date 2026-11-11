@@ -138,7 +138,7 @@ describe('inviteWhatText — where a link is at', () => {
 });
 
 describe('inviteWhatText — a link that has ended', () => {
-  it('expired: this link has ended, not the 48-hours line', () => {
+  it('expired: this link has ended, not the 60-hours line', () => {
     expect(inviteWhatText(invite({ kind: 'tag', status: 'expired' }))).toBe('This link has ended.');
     expect(inviteWhatText(invite({ status: 'expired' }))).toBe('This link has ended.');
   });
@@ -163,9 +163,9 @@ describe('inviteWhenText — the small line under it', () => {
     expect(inviteWhenText(invite({ last_sent_at: WED }))).toBe('');
   });
 
-  it('a waiting tag link: 48 hours to post back once they join', () => {
+  it('a waiting tag link: 60 hours to post back once they join', () => {
     expect(inviteWhenText(invite({ kind: 'tag', last_sent_at: WED }))).toBe(
-      'They’ll have 48 hours to post back once they join.'
+      'They’ll have 60 hours to post back once they join.'
     );
   });
 

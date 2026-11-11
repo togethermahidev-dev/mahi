@@ -5,11 +5,11 @@ import { Wordmark } from './_components/Wordmark';
 const STEPS = [
   {
     title: 'Post',
-    body: 'Take a photo of your view with the back camera, then a selfie. Your first workout needs no tags. After that, you post when a friend tags you, within 48 hours.',
+    body: 'Take a photo of your view with the back camera, then a selfie. Your first workout needs no tags. After that, you post when a friend tags you, within 60 hours.',
   },
   {
     title: 'Tag',
-    body: "When you answer a tag, you pick 3 friends you're holding accountable. They've got 48 hours to post a workout back, and posting is what keeps their feed open.",
+    body: "When you answer a tag, you pick 3 friends you're holding accountable. They've got 60 hours to post a workout back, and posting is what keeps their feed open.",
   },
   {
     title: 'Keep each other going',
@@ -29,7 +29,7 @@ export default function Home() {
             </h1>
             <p className="text-f17 leading-l28 text-ios-grey-dark">
               Mahi is a fitness accountability app. Start by showing up: your first workout needs no
-              tags. After that, friends tag you and you&apos;ve got 48 hours to answer with any workout.
+              tags. After that, friends tag you and you&apos;ve got 60 hours to answer with any workout.
               Any workout counts: the gym, a run, a walk, a class or stretching at home. Coming to
               iPhone and Android.
             </p>
