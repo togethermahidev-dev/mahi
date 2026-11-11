@@ -42,10 +42,11 @@ $$;
 -- The first post, moved five days into the past (as the table owner).
 create function pg_temp.backdate(u text) returns void language plpgsql security definer as $$
 begin
-  -- posts keep their own created_at on an update; the table's triggers are stepped past here.
-  perform set_config('session_replication_role', 'replica', true);
+  -- posts keep their own created_at on an update; that trigger is stepped past here (works on
+  -- the real server too, inside the rolled-back dry run).
+  alter table public.posts disable trigger posts_set_post_date;
   update public.posts set created_at = now() - interval '5 days' where user_id = pg_temp.uid(u);
-  perform set_config('session_replication_role', 'origin', true);
+  alter table public.posts enable trigger posts_set_post_date;
 end;
 $$;
 create function pg_temp.first_post(u text) returns void language plpgsql as $$

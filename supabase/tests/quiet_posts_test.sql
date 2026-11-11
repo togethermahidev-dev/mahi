@@ -36,13 +36,13 @@ begin
     p_invite_count => invites);
 end;
 $$;
--- Moves every post of `u` back by `ago` (as the table owner; the triggers are stepped past).
+-- Moves every post of `u` back by `ago` (as the table owner; the re-dating trigger is stepped past).
 create function pg_temp.backdate(u text, ago interval) returns void language plpgsql security definer as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  alter table public.posts disable trigger posts_set_post_date;
   update public.posts set created_at = now() - ago where user_id = pg_temp.uid(u);
   update public.last_posted set posted_at = now() - ago where user_id = pg_temp.uid(u);
-  perform set_config('session_replication_role', 'origin', true);
+  alter table public.posts enable trigger posts_set_post_date;
 end;
 $$;
 create function pg_temp.first_post(u text, ago interval) returns void language plpgsql as $$
