@@ -7,6 +7,10 @@
  *   - every native build: pnpm release:prepare                (build +1, this back to 0)
  *
  * History (newest first):
+ *   build 14 · 01 — a tag gives 60 hours; after a missed tag you can post once, late ("Posted 2
+ *     days late"), and after 3 days with no tag you can post once yourself; both earn a point
+ *     (both behind switches, off until switched on); on build 13 phones it also brings everything
+ *     listed under build 14 · 0 (2026-11-11)
  *   build 14 · 0 — native build 14: Google sign-in built in (switched off), Copy link with
  *     expo-clipboard, the App Clip reads /i/<username>/<code>, contacts and location permission
  *     wording; everything since 13.56: feed rows removed, 20 switches made standard (2026-10-15)
@@ -217,4 +221,4 @@
  *   build 10 · 11 — tag picker says "tagged you, can't tag back" (2026-09-28)
  *   build 10 · 09 — carried over from the hand-typed counter in Settings (2026-09-23)
  */
-export const OTA_NUMBER = 0;
+export const OTA_NUMBER = 1;
