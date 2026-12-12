@@ -80,7 +80,7 @@ select is((select count(*)::int from public.notifications
   where user_id = (select a from ids) or actor_id = (select a from ids)), 0, 'notifications gone');
 select is((select count(*)::int from public.user_blocks where blocker_id = (select a from ids)), 0, 'their blocks gone');
 select is((select count(*)::int from public.user_reports
-  where reporter_id = (select a from ids) or reported_user_id = (select a from ids)), 0, 'reports by and about them gone');
+  where reporter_id = (select a from ids) or reported_user_id = (select a from ids)), 0, 'no report is still linked to them (the reports stay, unlinked)');
 select is((select count(*)::int from public.push_tokens where user_id = (select a from ids)), 0, 'push tokens gone');
 select is((select count(*)::int from public.tag_challenges
   where tagger_id = (select a from ids) or tagged_id = (select a from ids)), 0, 'tags by and of them gone');
