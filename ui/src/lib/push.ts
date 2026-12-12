@@ -6,7 +6,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import { reportError } from '@/lib/sentry';
+import { PUSH_CATEGORIES } from './pushActions';
 import type { PushPermission } from './pushPrimer';
 import type { PushData } from './pushRoute';
 
@@ -88,17 +90,33 @@ export function onPushTokenChange(cb: () => void): () => void {
 }
 
 /**
- * Fires when the user taps a push — including the one that launched the app.
- * Returns an unsubscribe.
+ * Registers the buttons under Mahi's pushes (switch `push-actions` on) or takes them away (off).
+ * Only on a build whose notifications module has button sets; never throws.
  */
-export function onPushOpened(cb: (data: PushData) => void): () => void {
+export async function setPushActions(on: boolean): Promise<void> {
+  try {
+    if (!requireOptionalNativeModule('ExpoNotificationCategoriesModule')) return;
+    for (const category of PUSH_CATEGORIES) {
+      if (on) await Notifications.setNotificationCategoryAsync(category.id, category.actions);
+      else await Notifications.deleteNotificationCategoryAsync(category.id);
+    }
+  } catch (err) {
+    reportError(err, { flow: 'push', action: 'setPushActions', level: 'warning', extra: { on } });
+  }
+}
+
+/**
+ * Fires when the user taps a push or one of its buttons (`actionId`, see src/lib/pushActions.ts) —
+ * including the one that launched the app. Returns an unsubscribe.
+ */
+export function onPushOpened(cb: (data: PushData, actionId: string) => void): () => void {
   const seen = new Set<string>();
   const handle = (response: Notifications.NotificationResponse | null) => {
     if (!response) return;
     const id = response.notification.request.identifier;
     if (seen.has(id)) return;
     seen.add(id);
-    cb((response.notification.request.content.data ?? {}) as PushData);
+    cb((response.notification.request.content.data ?? {}) as PushData, response.actionIdentifier);
   };
   Notifications.getLastNotificationResponseAsync()
     .then(handle)

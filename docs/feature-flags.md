@@ -53,7 +53,7 @@ if (!videoOn) return null;
 - **Default-off flags** (`DEFAULT_OFF_FLAGS` in `featureFlags.ts`: `push-core`, `video-posts`,
   `camera-tap-focus`, `identity-verification`, `purchases`, `auth-google-signin`, `auth-apple-signin`,
   `live-activity`, `control-post-workout`, `siri-shortcuts`, `spotlight`, `native-short-sheets`,
-  `late-posts`, `quiet-posts` and `recent-searches` — since 2026-10-15 that is every switch left): off
+  `late-posts`, `quiet-posts`, `recent-searches` and `push-actions` — since 2026-10-15 that is every switch left): off
   while flags load, off with no PostHog key, off when missing from PostHog — on only when PostHog returns
   `true`. Use this for a feature that must never show, even for a moment on cold start (video posts would
   otherwise be able to ask for the microphone before flags load; the full-screen notifications page would
@@ -330,6 +330,14 @@ opens (a loading state, then the list); the phone keeps no copy. Anyone blocked 
 are left out; private accounts stay in, as search shows them. Off: the usual "Find friends" line. Needs
 migration `20261212100800_recent_searches` live first. `ui/src/components/GlobalSearchOverlay.tsx`,
 `ui/src/api/recentSearches.ts`, `ui/src/lib/recentSearches.ts`.
+
+**Buttons under a push:** `push-actions` (**default off in code**, added 2026-12-12, not released yet, not yet
+created in PostHog; needs the next native build). On: a tag, its reminders and the feed-lock pushes offer "Open
+camera"; a missed tag offers "Post a workout"; a push about a person (follow, request, like, comment, message,
+tag answered, invite joined) offers "View profile". Each button only opens Mahi on that screen, like a tap; none
+writes anything or asks to type. Off: the phone takes the buttons away and a pushed button goes where a tap goes.
+The server names the button set on every push (`supabase/functions/send-push/categories.ts`, harmless where the
+phone has no buttons). `ui/src/lib/pushActions.ts`, `ui/src/lib/push.ts`, `ui/src/hooks/usePushRouting.ts`.
 
 **The phone's own short sheet:** `native-short-sheets` (**default off in code**, added 2026-10-10; owner, on
 Invite a friend: "The sheet have like a weird overlay does it use the native sheet?"). On, on an iPhone build

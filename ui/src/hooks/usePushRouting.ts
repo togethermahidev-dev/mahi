@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Linking } from 'react-native';
 import { isCameraLink } from '@/lib/liveTag';
-import { onPushOpened } from '@/lib/push';
-import { pushDestination, type PushData } from '@/lib/pushRoute';
+import { onPushOpened, setPushActions } from '@/lib/push';
+import { pushActionDestination } from '@/lib/pushActions';
+import type { PushData } from '@/lib/pushRoute';
+import { isFlagOn, useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useNotificationsStore } from '@/store';
 import { track } from '@/lib/analytics';
 
@@ -15,7 +17,9 @@ export interface PushRoutes {
 
 /**
  * Sends a tapped push to the screen it is about, and marks its notification read. A tap on the
- * Live Activity or the home-screen widget (mahi://camera) opens the camera too.
+ * Live Activity or the home-screen widget (mahi://camera) opens the camera too. With the switch
+ * `push-actions` on, pushes carry buttons (src/lib/pushActions.ts) and a pressed button opens its
+ * screen; buttons only open, never write.
  */
 export function usePushRouting(routes: PushRoutes): void {
   const routesRef = useRef(routes);
@@ -23,14 +27,19 @@ export function usePushRouting(routes: PushRoutes): void {
     routesRef.current = routes;
   });
 
+  const actionsOn = useFeatureFlag('push-actions');
+  useEffect(() => {
+    void setPushActions(actionsOn);
+  }, [actionsOn]);
+
   useEffect(
     () =>
-      onPushOpened((data: PushData) => {
+      onPushOpened((data: PushData, actionId: string) => {
         track('push_opened', { route: data.route ?? 'post' });
         if (data.notification_id) {
           useNotificationsStore.getState().markRead(data.notification_id);
         }
-        const to = pushDestination(data);
+        const to = pushActionDestination(data, actionId, isFlagOn('push-actions'));
         if (to === 'profile' && data.user_id) routesRef.current.openProfile(data.user_id);
         else if (to === 'camera') routesRef.current.openCamera();
         else if (to === 'messages') routesRef.current.openMessages();

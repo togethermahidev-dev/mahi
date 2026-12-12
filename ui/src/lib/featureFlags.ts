@@ -47,6 +47,8 @@ export const FEATURE_FLAGS = [
   'social-invites', // Snapchat and Instagram buttons on the Invite a friend sheet open those apps' own screens (default OFF, not released yet; build 1.0.0+ for Instagram; off: no such buttons, both reachable through Share to…)
   // Search (owner, 2026-12-12)
   'recent-searches', // before you type, search shows the people you opened from search, newest first (default OFF, not released yet; off: the usual "Find friends" line)
+  // Native pieces for build 15 (2026-12-12)
+  'push-actions', // (default OFF, not released yet) buttons under a push: Open camera on a tag, Post a workout on a missed tag, View profile on a push about a person; each only opens a screen (off: the buttons are taken away)
 ] as const;
 
 /** A known PostHog feature flag key. */
@@ -69,6 +71,7 @@ export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
  * `late-posts`, `quiet-posts`: not released yet (2026-11-11), and the server rules must be live first.
  * `social-invites`: not released yet (2026-12-12), and needs the 1.0.0 build.
  * `recent-searches`: not released yet (2026-12-12), and its server functions must be live first.
+ * `push-actions`: not released yet (2026-12-12), and needs the build that registers the buttons.
  */
 export const DEFAULT_OFF_FLAGS: readonly FeatureFlag[] = [
   'push-core',
@@ -87,6 +90,7 @@ export const DEFAULT_OFF_FLAGS: readonly FeatureFlag[] = [
   'quiet-posts',
   'social-invites',
   'recent-searches',
+  'push-actions',
 ];
 
 /** Whether a flag reads as on before PostHog has answered (true for all but DEFAULT_OFF_FLAGS). */
