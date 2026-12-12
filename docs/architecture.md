@@ -295,7 +295,7 @@ sheet as before and a plain bubble in chats. Server: `20261010100000_share_post_
 | List Rendering | @shopify/flash-list | 2.0.2 |
 | Gestures | react-native-gesture-handler | ~2.32.0 |
 | UI Animation | react-native-reanimated | 4.5.1 |
-| Font | @expo-google-fonts/inter-tight — Inter Tight only, five weights (Regular, Medium, SemiBold, Bold, ExtraBold; no italic), each loaded from its own folder under its real name; the named text styles are in `ui/src/constants/typography.ts` (decision #195); also the tab bar titles; the code email loads Inter Tight from Google Fonts | ^0.4.2 |
+| Font | @expo-google-fonts/montserrat — Montserrat only (owner, 2026-12-12), three weights (Regular, Medium for every heading, SemiBold for buttons, emphasis and numbers; no italic), each loaded from its own folder under its real name; the named text styles are in `ui/src/constants/typography.ts` (decision #195); also the tab bar titles; the App Clip bundles the same three files; the code email loads Montserrat from Google Fonts | 0.4.2 |
 | Glass / Blur | expo-glass-effect, expo-blur | ~57 |
 | Gradients | expo-linear-gradient | ~57.0.2 |
 | Video playback | expo-video (loaded only when the build has it) | ~57.0.5 |
@@ -320,7 +320,7 @@ mahi/                   # pnpm workspace root: run every pnpm command here
 │   │   │                   #    reactivePosting, mahiPoints, welcomeCards, featureFlags, versionGate, …;
 │   │   │                   #    tests in __tests__/)
 │   │   ├── constants/      # tokens.ts (design tokens: colours, sizes, ALPHA, STROKE, BLUR_INTENSITY, DURATION,
-│   │   │                   #   SPRING, SCALE, WAIT, SWIPE, LAYOUT, …), fonts.ts (Inter Tight only, no italic), typography.ts (the named text styles),
+│   │   │                   #   SPRING, SCALE, WAIT, SWIPE, LAYOUT, …), fonts.ts (Montserrat only, no italic), typography.ts (the named text styles),
 │   │   │                   #   ota.ts (OTA counter + history)
 │   │   ├── store/          # Zustand global state (feedStore, messagesStore, tagStore, inviteStore, …)
 │   │   ├── hooks/          # Thin store wrappers + utility hooks (useFeed, useOpenTags, useFeatureFlag, …)
@@ -660,7 +660,7 @@ The caption itself is rendered via the `CaptionText` component (`ui/src/componen
 ```
 App launch
   OS renders native splash
-  JS bundle loads (Inter Tight faces loaded with useFonts)
+  JS bundle loads (Montserrat faces loaded with useFonts)
   SplashScreen.preventAutoHideAsync()       ← module scope in App.tsx
   App renders → <SplashScreen /> → SplashScreen.hideAsync() → setSplashDone(true)
 

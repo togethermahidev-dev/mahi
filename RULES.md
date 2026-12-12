@@ -335,18 +335,19 @@
 
 ## Design System
 
-- Text: one type system for the whole app (owner, 2026-10-10; decision #195). One typeface, Inter Tight,
-  in five weights (`FONTS` in `ui/src/constants/fonts.ts`, loaded in `App.tsx`; no italic, no
+- Text: one type system for the whole app (owner, 2026-10-10; decision #195). One typeface, Montserrat
+  (owner, 2026-12-12), in three weights: Medium 500 for every title and heading, Regular 400 for words,
+  SemiBold 600 for buttons, emphasis and numbers (`FONTS` in `ui/src/constants/fonts.ts`, loaded in `App.tsx`; no italic, no
   `fontWeight`/`fontStyle` — the face is the weight). Every text style spreads ONE named style from
   `TYPOGRAPHY` in `ui/src/constants/typography.ts` (`...TYPOGRAPHY.body`): page title `screenTitle` 28,
-  headings `h1`–`h4` 24/20/17/15, `sheetTitle` 22 bold (the owner's own value: "Keep them at 22"), `postBody` 17, `input` 15, `body` 14, `small` 13,
-  `caption` 12, `micro` 11, `button` 14 bold. Emoji and other pictures drawn as text spread a `GLYPH` size.
+  headings `h1`–`h4` 24/20/17/15, `sheetTitle` 22 (the owner's own value: "Keep them at 22"), `postBody` 17, `input` 15, `body` 14, `small` 13,
+  `caption` 12, `micro` 11, `button` 14 semi-bold. Emoji and other pictures drawn as text spread a `GLYPH` size.
   Nothing else sets a text size or a face; a missing style is added to `typography.ts`, never typed in a
   screen. The scale's values are pinned in
   `typography.test.ts`; change both together. Not in the scale on purpose: any 10pt style, a capitals `overline` and a monospace style.
   The native tab bar's titles use the typeface on Android; on iPhone the bar keeps the
   phone's own lettering (decision #211). `fonts.test.ts` fails on a typed-out font name, text without
-  an Inter Tight face, or a character Inter Tight can't draw (✕ → ×). The website, staff portal and emails
+  a Montserrat face, or a character Montserrat can't draw (✕ → ×; ✓ is the drawn `CheckIcon`). The website, staff portal and emails
   read the same family and weights (`FONT_FAMILY`, `web/scripts/font-weights.mjs`). Emoji pass: the phone's emoji font draws them; only the owner's own words use them (🔔 🔕 ✋ ⏳ 🎉, core workflow 2026-10-09)
 - Every colour, text size, spacing, radius, shadow, size, offset, icon size, letter spacing, line height and
   border width comes from `ui/src/constants/tokens.ts` (`withAlpha` for opacity). So do the shared values:
