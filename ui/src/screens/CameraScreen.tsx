@@ -467,8 +467,12 @@ const LENS_SEGMENTS: readonly CameraSegment<'normal' | 'wide'>[] = [
   { key: 'wide', label: '0.5×', spoken: 'Wide lens, 0.5×' },
 ];
 const SHOT_SEGMENTS: readonly CameraSegment<'photo' | 'video'>[] = [
-  { key: 'photo', label: 'Photo' },
-  { key: 'video', label: 'Video' },
+  { key: 'photo', label: 'Photo', hint: 'Tap the shutter for a photo. Hold it to record a video.' },
+  {
+    key: 'video',
+    label: 'Video',
+    hint: 'Tap the shutter to start and stop a video of up to 15 seconds.',
+  },
 ];
 
 /**
@@ -3284,6 +3288,7 @@ export default function CameraScreen({
             <View style={styles.toggleRow}>
               {facing === 'back' && ultraWideLens && (
                 <CameraSegments
+                  groupLabel="Lens"
                   segments={LENS_SEGMENTS}
                   value={useUltraWide ? 'wide' : 'normal'}
                   disabled={isCapturing}
@@ -3357,6 +3362,7 @@ export default function CameraScreen({
               )}
               {videoOn && (
                 <CameraSegments
+                  groupLabel="Photo or video"
                   segments={SHOT_SEGMENTS}
                   value={shotMode}
                   disabled={switchDisabled}

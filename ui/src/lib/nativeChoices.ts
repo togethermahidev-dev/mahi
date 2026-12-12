@@ -28,3 +28,20 @@ export function choiceDraw({
   if (platform === 'ios') return place === 'camera' ? 'ours' : 'apple';
   return 'ours';
 }
+
+/**
+ * What Android's screen reader reads on one of the phone's segmented buttons: the spoken label
+ * (or the words shown), then the hint, as React Native reads a label and hint there.
+ */
+export function segmentSpoken({
+  label,
+  spoken,
+  hint,
+}: {
+  label: string;
+  spoken?: string;
+  hint?: string;
+}): string {
+  const name = spoken ?? label;
+  return hint ? `${name}, ${hint}` : name;
+}

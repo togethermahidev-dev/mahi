@@ -15,7 +15,7 @@
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { hasNativeControls, loadCompose, loadSwiftUI } from '@/lib/expoUiModule';
-import { choiceDraw, type ChoiceDraw, type ChoicePlace } from '@/lib/nativeChoices';
+import { choiceDraw, segmentSpoken, type ChoiceDraw, type ChoicePlace } from '@/lib/nativeChoices';
 import { TYPOGRAPHY } from '@/constants/typography';
 import { ALPHA, COLORS, NATIVE_CHOICE, composeText, withAlpha } from '@/constants/tokens';
 
@@ -208,16 +208,21 @@ export type CameraSegment<K extends string> = {
   label: string;
   /** What TalkBack reads, where the words alone don't say it ("Normal lens, 1×"). */
   spoken?: string;
+  /** What choosing it does, read after the label, as our own pill's hint. */
+  hint?: string;
 };
 
 /** One of a few, over the camera (Photo / Video, the lens). Android: Material's segmented row. */
 export function CameraSegments<K extends string>({
+  groupLabel,
   segments,
   value,
   onChange,
   disabled,
   fallback,
 }: {
+  /** The group's name for screen readers ("Lens", "Photo or video"), as our own pills'. */
+  groupLabel: string;
   segments: readonly CameraSegment<K>[];
   value: K;
   onChange: (key: K) => void;
@@ -231,37 +236,39 @@ export function CameraSegments<K extends string>({
   const type = TYPOGRAPHY.captionMedium;
   const c = CAMERA_COLORS;
   return (
-    <MaterialHost matchContents colorScheme="dark" ignoreSafeAreaKeyboardInsets>
-      <SingleChoiceSegmentedButtonRow modifiers={[height(NATIVE_CHOICE.cameraHeight)]}>
-        {segments.map((s) => (
-          <SegmentedButton
-            key={s.key}
-            selected={value === s.key}
-            onClick={() => onChange(s.key)}
-            enabled={!disabled}
-            colors={{
-              activeContainerColor: c.chosen,
-              activeContentColor: c.chosenWords,
-              activeBorderColor: c.edge,
-              inactiveContainerColor: c.wash,
-              inactiveContentColor: c.words,
-              inactiveBorderColor: c.edge,
-              disabledActiveContainerColor: c.chosen,
-              disabledActiveContentColor: c.chosenWords,
-              disabledActiveBorderColor: c.edge,
-              disabledInactiveContainerColor: c.wash,
-              disabledInactiveContentColor: c.words,
-              disabledInactiveBorderColor: c.edge,
-            }}
-            modifiers={s.spoken ? [semantics({ contentDescription: s.spoken })] : undefined}
-          >
-            <SegmentedButton.Label>
-              <Text style={composeText(type)}>{s.label}</Text>
-            </SegmentedButton.Label>
-          </SegmentedButton>
-        ))}
-      </SingleChoiceSegmentedButtonRow>
-    </MaterialHost>
+    <View accessibilityRole="radiogroup" accessibilityLabel={groupLabel}>
+      <MaterialHost matchContents colorScheme="dark" ignoreSafeAreaKeyboardInsets>
+        <SingleChoiceSegmentedButtonRow modifiers={[height(NATIVE_CHOICE.cameraHeight)]}>
+          {segments.map((s) => (
+            <SegmentedButton
+              key={s.key}
+              selected={value === s.key}
+              onClick={() => onChange(s.key)}
+              enabled={!disabled}
+              colors={{
+                activeContainerColor: c.chosen,
+                activeContentColor: c.chosenWords,
+                activeBorderColor: c.edge,
+                inactiveContainerColor: c.wash,
+                inactiveContentColor: c.words,
+                inactiveBorderColor: c.edge,
+                disabledActiveContainerColor: c.chosen,
+                disabledActiveContentColor: c.chosenWords,
+                disabledActiveBorderColor: c.edge,
+                disabledInactiveContainerColor: c.wash,
+                disabledInactiveContentColor: c.words,
+                disabledInactiveBorderColor: c.edge,
+              }}
+              modifiers={[semantics({ contentDescription: segmentSpoken(s) })]}
+            >
+              <SegmentedButton.Label>
+                <Text style={composeText(type)}>{s.label}</Text>
+              </SegmentedButton.Label>
+            </SegmentedButton>
+          ))}
+        </SingleChoiceSegmentedButtonRow>
+      </MaterialHost>
+    </View>
   );
 }
 

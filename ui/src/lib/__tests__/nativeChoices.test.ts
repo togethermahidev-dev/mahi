@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { choiceDraw, type ChoicePlace } from '../nativeChoices';
+import { choiceDraw, segmentSpoken, type ChoicePlace } from '../nativeChoices';
 
 // One-off choices (owner, 2026-12-12: "replace hand-drawn controls with native iOS and Material
 // Android"): the reason and checklist on Delete account, Public / Private after sign-up, the
@@ -76,5 +76,51 @@ describe('the native choice controls', () => {
   it('ask who draws them', () => {
     const text = readFileSync(join(src, 'components/NativeChoice.tsx'), 'utf8');
     expect(text).toMatch(/choiceDraw\(/);
+  });
+});
+
+// Android's screen reader must hear on the phone's segmented buttons what it heard on ours: the
+// option's label and its hint, read as one ("label, hint", as React Native reads a hint there).
+describe('what TalkBack reads on a camera segment', () => {
+  it('is the label alone when there is no hint', () => {
+    expect(segmentSpoken({ label: 'Photo' })).toBe('Photo');
+  });
+
+  it('prefers the spoken label over the words shown', () => {
+    expect(segmentSpoken({ label: '1×', spoken: 'Normal lens, 1×' })).toBe('Normal lens, 1×');
+  });
+
+  it('adds the hint after the label', () => {
+    expect(
+      segmentSpoken({
+        label: 'Video',
+        hint: 'Tap the shutter to start and stop a video of up to 15 seconds.',
+      })
+    ).toBe('Video, Tap the shutter to start and stop a video of up to 15 seconds.');
+  });
+});
+
+describe("the camera's segments on the phone's own control", () => {
+  const src = join(__dirname, '..', '..');
+  const component = readFileSync(join(src, 'components/NativeChoice.tsx'), 'utf8');
+  const camera = readFileSync(join(src, 'screens/CameraScreen.tsx'), 'utf8');
+
+  it('sit in a radio group named for screen readers', () => {
+    expect(component).toMatch(
+      /<View[^>]*accessibilityRole="radiogroup"[^>]*accessibilityLabel=\{groupLabel\}/
+    );
+  });
+
+  it('pass each segment through segmentSpoken, so its hint is read', () => {
+    expect(component).toMatch(/contentDescription: segmentSpoken\(s\)/);
+  });
+
+  it('are given the same group names and hints as our own pills', () => {
+    expect(camera).toMatch(/groupLabel="Lens"/);
+    expect(camera).toMatch(/groupLabel="Photo or video"/);
+    expect(camera).toMatch(/hint: 'Tap the shutter for a photo\. Hold it to record a video\.'/);
+    expect(camera).toMatch(
+      /hint: 'Tap the shutter to start and stop a video of up to 15 seconds\.'/
+    );
   });
 });
