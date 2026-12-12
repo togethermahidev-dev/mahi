@@ -12,7 +12,7 @@ export default async function LoginPage({
     <main className="flex min-h-dvh items-center justify-center px-s16">
       <div className="w-full max-w-z360">
         <Wordmark />
-        <h1 className="mt-s24 text-f24 font-bold">Staff portal</h1>
+        <h1 className="mt-s24 text-f24 font-medium">Staff portal</h1>
         <p className="mt-s4 text-f14 text-grey888">Staff accounts only. Contact IT to add or remove a staff account.</p>
         {reason === 'idle' && (
           <p role="status" className="mt-s16 rounded-r8 bg-surface-light p-s12 text-f14">

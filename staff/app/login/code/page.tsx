@@ -23,7 +23,7 @@ export default async function CodePage({ searchParams }: { searchParams: Promise
         <Wordmark />
         {step.step === 'blocked' ? (
           <>
-            <h1 className="mt-s24 text-f24 font-bold">Ask the owner</h1>
+            <h1 className="mt-s24 text-f24 font-medium">Ask the owner</h1>
             <p role="alert" className="mt-s4 text-f14 text-danger-deep">
               This account has an authenticator app that wasn&apos;t set up with a set-up code, so it can&apos;t open staff
               pages. Ask the owner to remove it and give you a new set-up code.
@@ -31,13 +31,13 @@ export default async function CodePage({ searchParams }: { searchParams: Promise
           </>
         ) : step.step === 'code' ? (
           <>
-            <h1 className="mt-s24 text-f24 font-bold">Enter your code</h1>
+            <h1 className="mt-s24 text-f24 font-medium">Enter your code</h1>
             <p className="mt-s4 text-f14 text-grey888">Enter the 6-digit code from your authenticator app.</p>
             <CodeForm next={next} />
           </>
         ) : (
           <>
-            <h1 className="mt-s24 text-f24 font-bold">Set up an authenticator app</h1>
+            <h1 className="mt-s24 text-f24 font-medium">Set up an authenticator app</h1>
             <p className="mt-s4 text-f14 text-grey888">
               Staff sign-in needs a code from an authenticator app as well as your password. You set it up once, here,
               with the one-time set-up code the owner gave you.

@@ -15,7 +15,7 @@ function Tile({ href, value, capped, title, hint, urgent }: { href: string; valu
   return (
     <Link href={href} className={`${cardClass} flex min-h-z96 flex-col gap-s4 ${urgent && value > 0 ? 'border-danger-deep' : ''}`}>
       <span className="text-f14 font-semi-bold text-grey888">{title}</span>
-      <span className={`text-f32 font-bold ${urgent && value > 0 ? 'text-danger-deep' : ''}`}>{`${value}${capped ? '+' : ''}`}</span>
+      <span className={`text-f32 font-semi-bold ${urgent && value > 0 ? 'text-danger-deep' : ''}`}>{`${value}${capped ? '+' : ''}`}</span>
       <span className="text-f13 text-grey888">{hint}</span>
     </Link>
   );
@@ -67,7 +67,7 @@ export default async function Overview() {
               <li key={code}>
                 <Link href={`/reports?status=open&reason=${code}`} className="flex min-h-z44 items-center justify-between gap-s12 px-s16 py-s8 text-f14">
                   <span>{label(REASONS, code)}</span>
-                  <span className="font-bold">{n}</span>
+                  <span className="font-semi-bold">{n}</span>
                 </Link>
               </li>
             ))}

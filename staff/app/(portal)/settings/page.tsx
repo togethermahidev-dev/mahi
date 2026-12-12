@@ -32,7 +32,7 @@ export default async function SettingsPage() {
             return (
               <li key={row.key} className={`${cardClass} flex flex-col gap-s8`}>
                 <div className="flex flex-wrap items-baseline justify-between gap-s8">
-                  <h2 className="text-f17 font-bold">{info.name}</h2>
+                  <h2 className="text-f17 font-medium">{info.name}</h2>
                   <p className="text-f17 font-semi-bold">{settingValueText(row.value, row.unit)}</p>
                 </div>
                 <p className="text-f14">{info.help}</p>

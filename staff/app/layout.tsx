@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
-import { Inter_Tight } from 'next/font/google';
+import { Montserrat } from 'next/font/google';
 import './globals.css';
 
-// The app's one typeface. Family and weights match ui/src/constants/fonts.ts; the token check
-// (web/scripts/check-tokens.mjs, run on this folder) fails if they drift.
-const appFont = Inter_Tight({
+// The app's one typeface, Montserrat (headings Medium). Family and weights match
+// ui/src/constants/fonts.ts; the token check (web/scripts/check-tokens.mjs, run on this folder)
+// fails if they drift.
+const appFont = Montserrat({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600'],
   style: ['normal'],
   variable: '--font-app',
   display: 'swap',

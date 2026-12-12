@@ -77,7 +77,7 @@ export function WaitlistForm() {
         <h2
           ref={doneHeading}
           tabIndex={-1}
-          className="text-f24 leading-l28 font-bold text-ink-deep focus:outline-none"
+          className="text-f24 leading-l28 font-medium text-ink-deep focus:outline-none"
         >
           You&apos;re on the list{firstName ? `, ${firstName}` : ''}
         </h2>

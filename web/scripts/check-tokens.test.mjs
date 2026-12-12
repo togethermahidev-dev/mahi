@@ -33,8 +33,16 @@ test('arbitrary Tailwind values fail', () => {
   assert.ok(tsx(`<div className="[color:red]" />`).some((p) => p.text === '[color:red]'));
 });
 
+// The app's own weights are token classes (FONTS → font-regular, font-medium, font-semi-bold):
+// Montserrat Medium is every heading's face (owner, 2026-12-12).
+test('the font weight token classes pass', () => {
+  for (const cls of ['font-regular', 'font-medium', 'font-semi-bold']) {
+    assert.equal(tsx(`<h1 className="${cls}" />`).length, 0, cls);
+  }
+});
+
 test("Tailwind's own scale fails", () => {
-  for (const cls of ['p-4', 'mt-2.5', 'text-lg', 'rounded-xl', 'rounded-full', 'shadow-md', 'max-w-md', 'leading-6', 'tracking-wide', 'font-medium', 'border-2', 'outline-2', 'opacity-50', 'w-64', 'gap-px', 'inset-y-0', 'p-0']) {
+  for (const cls of ['p-4', 'mt-2.5', 'text-lg', 'rounded-xl', 'rounded-full', 'shadow-md', 'max-w-md', 'leading-6', 'tracking-wide', 'font-light', 'border-2', 'outline-2', 'opacity-50', 'w-64', 'gap-px', 'inset-y-0', 'p-0']) {
     assert.equal(tsx(`<div className="hover:${cls}" />`).length, 1, cls);
   }
 });

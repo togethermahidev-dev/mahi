@@ -46,7 +46,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         Back to people
       </Link>
       <div className="mt-s8 flex flex-wrap items-center gap-s8">
-        <h1 className="break-all text-f24 font-bold">{`@${p.username ?? '?'}`}</h1>
+        <h1 className="break-all text-f24 font-medium">{`@${p.username ?? '?'}`}</h1>
         <StandingBadge standing={standingOf(list, !!p.is_banned)} />
       </div>
       <p className="mt-s4 text-f14 text-grey888">{`${p.display_name ? `${p.display_name} · ` : ''}joined ${formatDateTime(p.created_at)} · ${reportRows.length} report${reportRows.length === 1 ? '' : 's'} about them`}</p>

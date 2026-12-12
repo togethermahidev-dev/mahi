@@ -14,7 +14,7 @@ export default function Thanks() {
       <main className="mx-auto flex max-w-z420 flex-col items-start gap-s24 px-s24 pt-s80 pb-s96">
         <Wordmark />
         <div className="mt-s8 w-full rounded-r24 border-w1 border-off-white bg-white p-s24 shadow-b12 md:p-s32">
-          <h1 className="text-f24 leading-l28 font-bold text-ink-deep">You&apos;re on the list</h1>
+          <h1 className="text-f24 leading-l28 font-medium text-ink-deep">You&apos;re on the list</h1>
           <p className="mt-s8 text-f16 leading-l24 text-ios-grey-dark">
             Thanks for signing up. We&apos;ll email you as soon as Mahi&apos;s ready to download.
           </p>

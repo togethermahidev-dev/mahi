@@ -87,7 +87,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         Back to reports
       </Link>
       <div className="mt-s8 flex flex-wrap items-center gap-s8">
-        <h1 className="text-f24 font-bold">{`${label(TARGET_TYPES, r.target_type)} reported for ${label(REASONS, r.reason).toLowerCase()}`}</h1>
+        <h1 className="text-f24 font-medium">{`${label(TARGET_TYPES, r.target_type)} reported for ${label(REASONS, r.reason).toLowerCase()}`}</h1>
       </div>
       <div className="mt-s8 flex flex-wrap items-center gap-s6">
         <StatusPill status={r.status} />

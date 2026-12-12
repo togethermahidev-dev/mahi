@@ -19,11 +19,11 @@ import {
   usePathname,
 } from '../_components/LinkLanding';
 
-const heading = 'text-f28 leading-l38 font-bold text-ink-deep';
+const heading = 'text-f28 leading-l38 font-medium text-ink-deep';
 const body = 'text-f16 leading-l24 text-ios-grey-dark';
-const stepTitle = 'text-f18 leading-l24 font-semi-bold text-ink-deep';
+const stepTitle = 'text-f18 leading-l24 font-medium text-ink-deep';
 const stepNumber =
-  'flex size-z32 shrink-0 items-center justify-center rounded-pill bg-ink-deep text-f15 leading-l20 font-bold text-white';
+  'flex size-z32 shrink-0 items-center justify-center rounded-pill bg-ink-deep text-f15 leading-l20 font-semi-bold text-white';
 
 /**
  * Who sent the invite, read fresh each time and never kept: null until it has loaded, then the

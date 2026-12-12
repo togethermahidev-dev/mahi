@@ -24,7 +24,7 @@ export default function Home() {
         <section className="grid items-center gap-s40 md:grid-cols-2 md:gap-s48">
           <div className="flex flex-col items-start gap-s24">
             <Wordmark />
-            <h1 className="mt-s8 text-f32 leading-l38 font-bold text-ink-deep">
+            <h1 className="mt-s8 text-f32 leading-l38 font-medium text-ink-deep">
               Work out with your friends, one tag at a time.
             </h1>
             <p className="text-f17 leading-l28 text-ios-grey-dark">
@@ -36,7 +36,7 @@ export default function Home() {
           </div>
 
           <div className="rounded-r24 border-w1 border-off-white bg-white p-s24 shadow-b12 md:p-s32">
-            <h2 className="text-f22 leading-l28 font-bold text-ink-deep">Join the waitlist</h2>
+            <h2 className="text-f22 leading-l28 font-medium text-ink-deep">Join the waitlist</h2>
             <p className="mt-s6 mb-s24 text-f15 leading-l22 text-ios-grey-dark">
               Be one of the first to try Mahi. We&apos;ll email you when it&apos;s ready.
             </p>
@@ -45,7 +45,7 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="how-it-works" className="flex flex-col gap-s24">
-          <h2 id="how-it-works" className="text-f22 leading-l28 font-bold text-ink-deep">
+          <h2 id="how-it-works" className="text-f22 leading-l28 font-medium text-ink-deep">
             How it works
           </h2>
           <ol className="grid gap-s16 md:grid-cols-3">
@@ -53,11 +53,11 @@ export default function Home() {
               <li key={step.title} className="flex flex-col gap-s12 rounded-r20 bg-surface-light p-s20">
                 <span
                   aria-hidden="true"
-                  className="flex size-z32 items-center justify-center rounded-pill bg-ink-deep text-f15 leading-l20 font-bold text-white"
+                  className="flex size-z32 items-center justify-center rounded-pill bg-ink-deep text-f15 leading-l20 font-semi-bold text-white"
                 >
                   {i + 1}
                 </span>
-                <h3 className="text-f18 leading-l24 font-semi-bold text-ink-deep">{step.title}</h3>
+                <h3 className="text-f18 leading-l24 font-medium text-ink-deep">{step.title}</h3>
                 <p className="text-f15 leading-l22 text-ios-grey-dark">{step.body}</p>
               </li>
             ))}

@@ -59,8 +59,8 @@ test('emailTokens.ts matches the app tokens (else run `pnpm tokens:email`)', () 
 });
 
 test("the code email loads the app's typeface and uses one font stack, the app weights and no italic", async () => {
-  assert.match(FONT_STACK, /^'Inter Tight', .*sans-serif$/);
-  assert.ok(FONT_LINK.includes(`family=Inter+Tight:wght@${fontWeights().join(';')}&`), FONT_LINK);
+  assert.match(FONT_STACK, /^Montserrat, .*sans-serif$/);
+  assert.ok(FONT_LINK.includes(`family=Montserrat:wght@${fontWeights().join(';')}&`), FONT_LINK);
 
   // By URL, so the app's tsc doesn't pull this Deno file into its type check.
   const { codeEmailHtml } = await import(pathToFileURL(EMAIL_FILE).href);

@@ -30,7 +30,7 @@ export function LegalPage({
     <>
       <main className="mx-auto flex max-w-z800 flex-col items-start gap-s24 px-s24 pt-s48 pb-s64 md:pt-s80 md:pb-s96">
         <Wordmark />
-        <h1 className="mt-s8 text-f32 leading-l38 font-bold text-ink-deep">{storePage(href).title}</h1>
+        <h1 className="mt-s8 text-f32 leading-l38 font-medium text-ink-deep">{storePage(href).title}</h1>
         {effective ? (
           <p className="text-f15 leading-l22 text-ios-grey-dark">Effective {effective}</p>
         ) : null}
@@ -45,7 +45,7 @@ export function LegalPage({
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-s12">
-      <h2 className="text-f22 leading-l28 font-bold text-ink-deep">{title}</h2>
+      <h2 className="text-f22 leading-l28 font-medium text-ink-deep">{title}</h2>
       {children}
     </section>
   );

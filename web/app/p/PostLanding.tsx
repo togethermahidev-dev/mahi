@@ -16,7 +16,7 @@ export function PostLanding() {
 
   return (
     <LandingShell>
-      <h1 className="text-f28 leading-l38 font-bold text-ink-deep">See this workout on Mahi</h1>
+      <h1 className="text-f28 leading-l38 font-medium text-ink-deep">See this workout on Mahi</h1>
       <p className="text-f16 leading-l24 text-ios-grey-dark">
         Workouts on Mahi open in the app. Get Mahi to post your own and keep up with your friends.
       </p>

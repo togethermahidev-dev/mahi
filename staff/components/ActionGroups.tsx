@@ -32,7 +32,7 @@ export function ActionGroups({ offers, role, reportId }: { offers: OfferedAction
   const box = (title: string, hint: string, actions: StaffAction[], tone: string) =>
     actions.length > 0 && (
       <section aria-label={title} className={`flex flex-col gap-s8 rounded-r12 border-w1 bg-white p-s16 ${tone}`}>
-        <h3 className="text-f16 font-bold">{title}</h3>
+        <h3 className="text-f16 font-medium">{title}</h3>
         <p className="text-f13 text-grey888">{hint}</p>
         {actions.map((a) => {
           const o = byAction.get(a)!;

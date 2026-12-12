@@ -245,8 +245,6 @@
   --mahi-font-weight-regular: 400;
   --mahi-font-weight-medium: 500;
   --mahi-font-weight-semi-bold: 600;
-  --mahi-font-weight-bold: 700;
-  --mahi-font-weight-extra-bold: 800;
   /* Shadows (composed from SIZE, SHADOW_BLUR, COLORS and NAV_RAIL) */
   --mahi-shadow-color: rgba(0,0,0,0.22);
   --mahi-shadow-b3: 0 var(--mahi-size-z4) var(--mahi-shadow-blur-b3) var(--mahi-shadow-color);
@@ -500,8 +498,6 @@
   --font-weight-regular: var(--mahi-font-weight-regular);
   --font-weight-medium: var(--mahi-font-weight-medium);
   --font-weight-semi-bold: var(--mahi-font-weight-semi-bold);
-  --font-weight-bold: var(--mahi-font-weight-bold);
-  --font-weight-extra-bold: var(--mahi-font-weight-extra-bold);
   /* Breakpoints (from SIZE; media queries need the value written out) */
   --breakpoint-sm: 26.25rem;
   --breakpoint-md: 50rem;

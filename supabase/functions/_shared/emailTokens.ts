@@ -215,12 +215,10 @@ export const FONT_WEIGHT = {
   regular: 400,
   medium: 500,
   semiBold: 600,
-  bold: 700,
-  extraBold: 800,
 } as const;
 
-/** Inter Tight first; mail apps that don't load web fonts (Gmail) fall back along the list. */
-export const FONT_STACK = "'Inter Tight', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
+/** Montserrat first; mail apps that don't load web fonts (Gmail) fall back along the list. */
+export const FONT_STACK = "Montserrat, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
 
-/** Loads Inter Tight in the weights above (Apple Mail, iOS Mail). */
-export const FONT_LINK = "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap";
+/** Loads Montserrat in the weights above (Apple Mail, iOS Mail). */
+export const FONT_LINK = "https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&display=swap";

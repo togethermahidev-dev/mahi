@@ -69,7 +69,7 @@ export function ActionButton({ action, targetId, reportId, subject }: Props) {
       aria-label={name}
       className={`flex w-full flex-col gap-s12 rounded-r12 border-w1 bg-white p-s16 ${serious ? 'border-danger-deep' : 'border-ink-deep'}`}
     >
-      <p className="text-f16 font-bold">{name}</p>
+      <p className="text-f16 font-medium">{name}</p>
       <p className="text-f14">{info.explain}</p>
       <p className="text-f13 text-grey888">
         <span className="font-semi-bold">Who sees it: </span>

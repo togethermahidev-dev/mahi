@@ -58,7 +58,7 @@ const TAILWIND_SCALE = new RegExp(
       'max-w-(?:prose|screen-\\w+)',
       'leading-(?:\\d+|none|tight|snug|normal|relaxed|loose)',
       'tracking-(?:tighter|tight|normal|wide|wider|widest)',
-      'font-(?:thin|extralight|light|normal|medium|extrabold|black)',
+      'font-(?:thin|extralight|light|normal|extrabold|black)',
       'opacity-\\d+',
     ].join('|') +
     ')$'

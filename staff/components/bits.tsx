@@ -53,7 +53,7 @@ export function PersonLink({ person }: { person: Person | null }) {
 export function PageTitle({ title, intro }: { title: string; intro?: string }) {
   return (
     <div className="mb-s16">
-      <h1 className="text-f24 font-bold">{title}</h1>
+      <h1 className="text-f24 font-medium">{title}</h1>
       {intro && <p className="mt-s4 text-f14 text-grey888">{intro}</p>}
     </div>
   );
@@ -62,7 +62,7 @@ export function PageTitle({ title, intro }: { title: string; intro?: string }) {
 export function Section({ title, children, hint }: { title: string; children: React.ReactNode; hint?: string }) {
   return (
     <section className="mt-s24">
-      <h2 className="text-f17 font-bold">{title}</h2>
+      <h2 className="text-f17 font-medium">{title}</h2>
       {hint && <p className="mt-s2 text-f13 text-grey888">{hint}</p>}
       <div className="mt-s8">{children}</div>
     </section>

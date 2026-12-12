@@ -4,12 +4,12 @@ import { FONTS, FONT_FAMILY } from '../../ui/src/constants/fonts.ts';
 
 export { FONTS, FONT_FAMILY };
 
-/** The family as next/font names it: Inter Tight → Inter_Tight. */
+/** The family as next/font names it: spaces become underscores (Montserrat stays Montserrat). */
 export const nextFontName = () => FONT_FAMILY.replace(/ /g, '_');
 
 const WEIGHT = { Thin: 100, ExtraLight: 200, Light: 300, Regular: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800, Black: 900 };
 
-/** InterTight-SemiBold → { weight: 600, italic: false } (the face's own name: family-Weight, then Italic). */
+/** Montserrat-SemiBold → { weight: 600, italic: false } (the face's own name: family-Weight, then Italic). */
 export function fontFace(name) {
   const m = /^[A-Za-z]+-([A-Za-z]+?)(Italic)?$/.exec(name);
   const weight = m && (WEIGHT[m[1]] ?? (m[1] === 'Italic' ? WEIGHT.Regular : undefined));

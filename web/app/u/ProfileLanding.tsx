@@ -18,7 +18,7 @@ export function ProfileLanding() {
 
   return (
     <LandingShell>
-      <h1 className="text-f28 leading-l38 font-bold text-ink-deep">
+      <h1 className="text-f28 leading-l38 font-medium text-ink-deep">
         {username ? `See @${username} on Mahi` : 'See this profile on Mahi'}
       </h1>
       <p className="text-f16 leading-l24 text-ios-grey-dark">
