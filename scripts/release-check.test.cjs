@@ -169,3 +169,38 @@ test('the production lane uses the production channel and environment', () => {
 test('the app points at this EAS project', () => {
   assert.match(laneProblems(goodEas, 'e05bad51', 'other').join(' '), /project/);
 });
+
+// ── The Expo SDK the phones' native build was made with ───────────────────────
+const { sdkProblems } = require('./release-check.cjs');
+
+test('an update from code on a newer Expo SDK than the newest build is refused', () => {
+  const found = sdkProblems({ installedSdk: 58, nativeSdk: 57, release: false, expoCheck: { ok: true } });
+  assert.strictEqual(found.length, 1);
+  assert.match(found[0], /SDK 58/);
+  assert.match(found[0], /SDK 57/);
+  assert.match(found[0], /native build/);
+});
+
+test('an update on the same SDK as the newest build is fine', () => {
+  assert.deepStrictEqual(sdkProblems({ installedSdk: 58, nativeSdk: 58, release: false, expoCheck: { ok: true } }), []);
+});
+
+test('a native build may move to a new SDK (that build sets it)', () => {
+  assert.deepStrictEqual(sdkProblems({ installedSdk: 58, nativeSdk: 57, release: true, expoCheck: { ok: true } }), []);
+});
+
+test('a native build is refused while any Expo package is behind its SDK', () => {
+  const found = sdkProblems({
+    installedSdk: 58,
+    nativeSdk: 58,
+    release: true,
+    expoCheck: { ok: false, output: '  expo@58.1.2 - expected version: ~58.1.3' },
+  });
+  assert.strictEqual(found.length, 1);
+  assert.match(found[0], /expo@58\.1\.2/);
+  assert.match(found[0], /expo install --fix/);
+});
+
+test('a missing record of the build SDK is refused, not guessed', () => {
+  assert.match(sdkProblems({ installedSdk: 58, nativeSdk: null, release: false, expoCheck: { ok: true } }).join(' '), /NATIVE_SDK/);
+});

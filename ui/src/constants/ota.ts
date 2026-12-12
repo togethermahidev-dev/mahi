@@ -222,3 +222,10 @@
  *   build 10 · 09 — carried over from the hand-typed counter in Settings (2026-09-23)
  */
 export const OTA_NUMBER = 1;
+
+/**
+ * The Expo SDK the newest native build was made with (build 14: SDK 57). Moved only by
+ * pnpm release:prepare. release-check refuses an update from code on another SDK: every build of
+ * one version shares a runtime, so it would reach phones whose native side doesn't match.
+ */
+export const NATIVE_SDK = 57;

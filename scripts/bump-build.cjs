@@ -21,6 +21,7 @@ const OTA = path.join(ROOT, 'ui', 'src', 'constants', 'ota.ts');
 const IOS_RE = /buildNumber:\s*'(\d+)'/;
 const ANDROID_RE = /versionCode:\s*(\d+)/;
 const OTA_RE = /OTA_NUMBER\s*=\s*(\d+);/;
+const SDK_RE = /NATIVE_SDK\s*=\s*(\d+);/;
 
 function readNumber(text, re, what) {
   const m = re.exec(text);
@@ -28,8 +29,11 @@ function readNumber(text, re, what) {
   return Number(m[1]);
 }
 
-/** Next native build: both platforms to `target` (default current + 1), OTA counter to 0. */
-function bumpBuild(configText, otaText, target) {
+/**
+ * Next native build: both platforms to `target` (default current + 1), OTA counter to 0, and the
+ * Expo SDK it is made with recorded as NATIVE_SDK (release-check refuses updates from another SDK).
+ */
+function bumpBuild(configText, otaText, target, sdk) {
   const ios = readNumber(configText, IOS_RE, 'ios.buildNumber in ui/app.config.js');
   const android = readNumber(configText, ANDROID_RE, 'android.versionCode in ui/app.config.js');
   if (ios !== android)
@@ -42,7 +46,7 @@ function bumpBuild(configText, otaText, target) {
     config: configText
       .replace(IOS_RE, `buildNumber: '${build}'`)
       .replace(ANDROID_RE, `versionCode: ${build}`),
-    ota: otaText.replace(OTA_RE, 'OTA_NUMBER = 0;'),
+    ota: (sdk === undefined ? otaText : otaText.replace(SDK_RE, `NATIVE_SDK = ${sdk};`)).replace(OTA_RE, 'OTA_NUMBER = 0;'),
   };
 }
 
@@ -62,7 +66,9 @@ function main(argv) {
     if (!dry) fs.writeFileSync(OTA, out.ota);
     return;
   }
-  const out = bumpBuild(fs.readFileSync(CONFIG, 'utf8'), otaText, args[0]);
+  // The Expo SDK this build is made with: the installed expo package's major version.
+  const sdk = Number(String(require(require.resolve('expo/package.json', { paths: [path.join(ROOT, 'ui')] })).version).split('.')[0]);
+  const out = bumpBuild(fs.readFileSync(CONFIG, 'utf8'), otaText, args[0], sdk);
   console.log(`build number → ${out.build} (iOS and Android), OTA counter → 0${dry ? ' (dry run)' : ''}`);
   if (!dry) {
     fs.writeFileSync(CONFIG, out.config);

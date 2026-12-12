@@ -33,3 +33,15 @@ test('an OTA raises only the OTA counter', () => {
   assert.strictEqual(out.otaNumber, 10);
   assert.match(out.ota, /OTA_NUMBER = 10;/);
 });
+
+test('a new build records the Expo SDK it is made with', () => {
+  const withSdk = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 57;\n`;
+  const out = bumpBuild(config, withSdk, undefined, 58);
+  assert.match(out.ota, /NATIVE_SDK = 58;/);
+  assert.match(out.ota, /OTA_NUMBER = 0;/);
+});
+
+test('an OTA leaves the recorded SDK alone', () => {
+  const withSdk = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 57;\n`;
+  assert.match(bumpOta(withSdk).ota, /NATIVE_SDK = 57;/);
+});
