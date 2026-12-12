@@ -50,8 +50,8 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import { AVATAR_MAX_EDGE, sharedPhotoResize } from '@/lib/sharedPhoto';
+import { AVATAR_MAX_EDGE } from '@/lib/sharedPhoto';
+import { cleanPhoto } from '@/lib/cleanPhoto';
 import { decode } from 'base64-arraybuffer';
 import { supabase } from '@/lib/supabase';
 import { reportError } from '@/lib/sentry';
@@ -150,11 +150,8 @@ function useAvatarUpload(userId: string, onUpdate: (url: string) => void) {
       let bytes: number | undefined;
       try {
         // Brought down to AVATAR_MAX_EDGE: every list downloads this photo for a small circle.
-        const resize = sharedPhotoResize(picked.width, picked.height, AVATAR_MAX_EDGE);
-        const uri = resize.length
-          ? (await manipulateAsync(picked.uri, resize, { compress: 0.8, format: SaveFormat.JPEG }))
-              .uri
-          : picked.uri;
+        // Always saved again, so the photo's location never rides along (S-040).
+        const { uri } = await cleanPhoto(picked, AVATAR_MAX_EDGE, 0.8);
         step = 'read';
         // Read as Base64 (matches the pattern used in CameraScreen.tsx)
         const base64 = await FileSystem.readAsStringAsync(uri, {
