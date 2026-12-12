@@ -51,6 +51,8 @@ export const FEATURE_FLAGS = [
   'push-actions', // (on 2026-12-12) buttons under a push: Open camera on a tag, Post a workout on a missed tag, View profile on a push about a person; each only opens a screen (off: the buttons are taken away)
   // Links (2026-12-12)
   'profile-links', // Settings → Share your profile and Copy profile link (on 2026-12-12; the links need the website's /u/ page, deployed before the 1.0.0 build)
+  // Long press on the app icon (2026-12-12)
+  'quick-actions', // Post a workout, Find mates and Messages on the app icon (on 2026-12-12; build 1.0.0+; off: the icon offers nothing)
 ] as const;
 
 /** A known PostHog feature flag key. */

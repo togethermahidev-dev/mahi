@@ -50,6 +50,9 @@ const config = {
     // Invite buttons for Snapchat and Instagram (switch `social-invites`): lets Mahi ask whether
     // each app is on the phone (iPhone URL schemes, Android <queries>).
     './modules/mahi-social-share/app.plugin.js',
+    // Long press on the app icon: Post a workout, Find mates, Messages (switch `quick-actions`,
+    // src/hooks/useQuickActions.ts). Each only opens a page. iPhone icons are SF Symbols.
+    'expo-quick-actions',
     // A mate's tag on the lock screen and Dynamic Island (Live Activity) and a home-screen widget
     // (build 13+; src/widgets/liveTagWidgets.tsx). Adds the widget extension target, the App Group
     // both share, and NSSupportsLiveActivities. The widget's name must match createWidget's.

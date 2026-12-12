@@ -1,4 +1,5 @@
-import { QUICK_ACTIONS, quickActionToRun } from '../quickActions';
+import { QUICK_ACTIONS, quickActionItems, quickActionToRun } from '../quickActions';
+import { FEATURE_FLAGS } from '../featureFlags';
 
 describe('the actions on a long press of the app icon', () => {
   it('offers Post a workout, Find mates and Messages, in that order', () => {
@@ -21,5 +22,32 @@ describe('the actions on a long press of the app icon', () => {
     expect(quickActionToRun({ id: 'toString' })).toBeNull();
     expect(quickActionToRun(null)).toBeNull();
     expect(quickActionToRun(undefined)).toBeNull();
+  });
+});
+
+describe('the items set on the app icon (switch quick-actions)', () => {
+  it('is a switch, read as on by default', () => {
+    expect(FEATURE_FLAGS as readonly string[]).toContain('quick-actions');
+  });
+
+  it('switch off: no items, so the icon offers nothing', () => {
+    expect(quickActionItems('ios', false)).toEqual([]);
+    expect(quickActionItems('android', false)).toEqual([]);
+  });
+
+  it('iPhone: the three actions with their Apple symbols', () => {
+    expect(quickActionItems('ios', true)).toEqual([
+      { id: 'camera', title: 'Post a workout', icon: 'symbol:camera' },
+      { id: 'find-mates', title: 'Find mates', icon: 'symbol:person.2' },
+      { id: 'messages', title: 'Messages', icon: 'symbol:bubble.left' },
+    ]);
+  });
+
+  it('Android: the same three, without Apple symbols', () => {
+    expect(quickActionItems('android', true).map((a) => [a.id, a.title, a.icon])).toEqual([
+      ['camera', 'Post a workout', null],
+      ['find-mates', 'Find mates', null],
+      ['messages', 'Messages', null],
+    ]);
   });
 });

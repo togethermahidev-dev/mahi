@@ -38,6 +38,7 @@ import { usePushRegistration } from '@/hooks/usePushRegistration';
 import { usePushRouting } from '@/hooks/usePushRouting';
 import { useSharedPhotos } from '@/hooks/useSharedPhotos';
 import { useAppActions } from '@/hooks/useAppActions';
+import { useQuickActions } from '@/hooks/useQuickActions';
 import { useMahiLinks } from '@/hooks/useMahiLinks';
 import { useCameraRequestStore, type CameraRequest } from '@/store/cameraRequestStore';
 import PostViewer from '@/components/PostViewer';
@@ -373,6 +374,17 @@ export default function HorizontalNavigator({
     camera: () => toCamera(),
     invites: () => toCamera({ kind: 'invites' }),
     'find-mates': () => toCamera({ kind: 'find-mates' }),
+  });
+  // Long press on the app icon: the same pages, plus Messages.
+  useQuickActions({
+    camera: () => toCamera(),
+    'find-mates': () => toCamera({ kind: 'find-mates' }),
+    messages: () => {
+      setNotifOpen(false);
+      setProfileUserId(null);
+      setViewer(null);
+      selectTab('messages');
+    },
   });
 
   // The lists' scrolling as gestures, so a sideways swipe on them still moves the pages: a

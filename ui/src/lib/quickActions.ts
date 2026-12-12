@@ -3,8 +3,8 @@
  * friends in your contacts, over the Camera page) and Messages. Each only opens a page, like the
  * other ways into Mahi from outside (src/lib/appActions.ts).
  *
- * Not wired yet: the phone side needs a package added in the next native build, then a hook that
- * sets these items when its switch is on and runs `quickActionToRun` on the one pressed.
+ * Set on the phone by src/hooks/useQuickActions.ts (package expo-quick-actions, build 1.0.0+;
+ * switch `quick-actions`), which runs `quickActionToRun` on the one pressed.
  *
  * Pure. Tested in src/lib/__tests__/quickActions.test.ts.
  */
@@ -22,4 +22,13 @@ const IDS = new Set<string>(QUICK_ACTIONS.map((a) => a.id));
 /** The page a pressed icon action opens, or null for anything else. */
 export function quickActionToRun(action: { id: string } | null | undefined): QuickAction | null {
   return action && IDS.has(action.id) ? (action.id as QuickAction) : null;
+}
+
+/** The items to set on the app icon: none with the switch off; Apple symbols only on iPhone. */
+export function quickActionItems(
+  platform: string,
+  on: boolean
+): { id: QuickAction; title: string; icon: string | null }[] {
+  if (!on) return [];
+  return QUICK_ACTIONS.map((a) => ({ ...a, icon: platform === 'ios' ? a.icon : null }));
 }
