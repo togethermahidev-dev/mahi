@@ -191,7 +191,7 @@ Deno.test("sending a code: with tries left, the minute and hour limits still app
   assertEquals(await emailLimitMessage(db, "a@b.co", "reset"), "Please wait a minute before asking for another code.");
 });
 
-function fakeAdmin(updateError: unknown, rpcError: unknown = null) {
+function fakeAdmin(updateError: unknown, rpcErrors: unknown[] = []) {
   const calls: unknown[][] = [];
   const db = {
     auth: {
@@ -204,30 +204,42 @@ function fakeAdmin(updateError: unknown, rpcError: unknown = null) {
     },
     rpc: (fn: string, args: unknown) => {
       calls.push(["rpc", fn, args]);
-      return Promise.resolve({ error: rpcError });
+      return Promise.resolve({ error: rpcErrors.shift() ?? null });
     },
   } as unknown as SupabaseClient;
   return { db, calls };
 }
 
-Deno.test("new password: set, then every session signed out", async () => {
+const signOut = ["rpc", "revoke_user_sessions", { p_user: "u1" }];
+
+Deno.test("new password: every session signed out, password set, then signed out again", async () => {
   const { db, calls } = fakeAdmin(null);
-  assertEquals(await setPasswordAndSignOut(db, "u1", "Secret1!"), { error: null });
-  assertEquals(calls, [
-    ["updateUserById", "u1", { password: "Secret1!" }],
-    ["rpc", "revoke_user_sessions", { p_user: "u1" }],
-  ]);
+  assertEquals(await setPasswordAndSignOut(db, "u1", "Secret1!"), { error: null, passwordChanged: true });
+  assertEquals(calls, [signOut, ["updateUserById", "u1", { password: "Secret1!" }], signOut]);
 });
 
-Deno.test("new password: nobody is signed out when the change fails", async () => {
+Deno.test("new password: not changed when the first sign-out fails", async () => {
+  const failure = { message: "no function" };
+  const { db, calls } = fakeAdmin(null, [failure]);
+  const result = await setPasswordAndSignOut(db, "u1", "Secret1!");
+  assertEquals(result.error as unknown, failure);
+  assertEquals(result.passwordChanged, false);
+  assertEquals(calls, [signOut]);
+});
+
+Deno.test("new password: a failed change reports failure and signs out nobody else", async () => {
   const failure = { message: "boom" };
   const { db, calls } = fakeAdmin(failure);
   const result = await setPasswordAndSignOut(db, "u1", "Secret1!");
   assertEquals(result.error as unknown, failure);
-  assertEquals(calls.length, 1);
+  assertEquals(result.passwordChanged, false);
+  assertEquals(calls.length, 2);
 });
 
-Deno.test("new password: still changed when the sign-out fails (logged)", async () => {
-  const { db } = fakeAdmin(null, { message: "no function" });
-  assertEquals(await setPasswordAndSignOut(db, "u1", "Secret1!"), { error: null });
+Deno.test("new password: a failed sign-out after the change is reported, never success", async () => {
+  const failure = { message: "timeout" };
+  const { db } = fakeAdmin(null, [null, failure]);
+  const result = await setPasswordAndSignOut(db, "u1", "Secret1!");
+  assertEquals(result.error as unknown, failure);
+  assertEquals(result.passwordChanged, true);
 });

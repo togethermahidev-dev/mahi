@@ -5,8 +5,10 @@
 // code is tried, so a weak password does not use up a try. The code gets 5 tries (see tryCode)
 // and is spent on a match. Only then is the account looked up (server-only SQL function
 // auth_user_id_by_email) and its password set with the service-role admin API, and then every
-// session of the account is signed out (setPasswordAndSignOut → revoke_user_sessions), so
-// whoever else was signed in loses access. A wrong code, an expired one, and an email without an
+// session of the account is signed out before and after (setPasswordAndSignOut →
+// revoke_user_sessions), so whoever else was signed in loses access. If a sign-out fails the reset
+// never answers ok: before the change, nothing changes; after it, the reply says the password
+// changed but other devices may still be signed in. A wrong code, an expired one, and an email without an
 // account all get the same answer.
 // Limits: 15 wrong tries per email in 24 hours (TRIES_PER_DAY; counted the same with or without
 // an account); 5 per network address per minute and 10 per hour.
@@ -49,7 +51,15 @@ Deno.serve(async (req: Request) => {
     if (lookupError) console.error("[reset-password] lookup failed:", lookupError);
     if (!userId) return json({ error: INVALID_CODE }, 400);
 
-    const { error } = await setPasswordAndSignOut(db, userId as string, password);
+    const { error, passwordChanged } = await setPasswordAndSignOut(db, userId as string, password);
+    if (error && passwordChanged) {
+      // Never "ok": the person must not think every other device is signed out.
+      return json({
+        error: "Your password was changed, but we couldn't sign out your other devices. " +
+          "Ask for a new code and reset it again.",
+        passwordChanged: true,
+      }, 500);
+    }
     if (error) {
       console.error("[reset-password] update failed:", error);
       return json({ error: "Couldn't change your password. Ask for a new code and try again." }, 500);

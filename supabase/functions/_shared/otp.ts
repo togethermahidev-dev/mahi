@@ -225,13 +225,25 @@ export function signupUserAttributes(email: string, password: string) {
   return { email, password, email_confirm: true, app_metadata: { signup_via: SIGNUP_VIA } };
 }
 
-// reset-password: sets the new password, then signs the account out everywhere
-// (revoke_user_sessions, migration 20261008100000_security_hardening), so a session someone else
-// holds doesn't outlive the reset. A failed sign-out is logged; the password change stands.
+// reset-password: signs the account out everywhere (revoke_user_sessions, migration
+// 20261008100000_security_hardening), sets the new password, then signs out again so a session
+// made in between doesn't survive either. Fails closed: if the first sign-out fails the password
+// is left alone; if the one after the change fails, the caller is told (passwordChanged: true)
+// and must not answer success. The change can't be rolled back (the old password is never known
+// here), so the reply has to say plainly that other devices may still be signed in.
 export async function setPasswordAndSignOut(db: SupabaseClient, userId: string, password: string) {
+  const signOut = () => db.rpc("revoke_user_sessions", { p_user: userId });
+  const { error: before } = await signOut();
+  if (before) {
+    console.error("[otp] sign-out before password change failed:", before);
+    return { error: before, passwordChanged: false };
+  }
   const { error } = await db.auth.admin.updateUserById(userId, { password });
-  if (error) return { error };
-  const { error: signOutError } = await db.rpc("revoke_user_sessions", { p_user: userId });
-  if (signOutError) console.error("[otp] sign-out after password change failed:", signOutError);
-  return { error: null };
+  if (error) return { error, passwordChanged: false };
+  const { error: after } = await signOut();
+  if (after) {
+    console.error("[otp] sign-out after password change failed:", after);
+    return { error: after, passwordChanged: true };
+  }
+  return { error: null, passwordChanged: true };
 }
