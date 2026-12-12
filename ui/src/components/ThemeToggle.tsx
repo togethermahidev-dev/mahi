@@ -2,8 +2,8 @@
  * ThemeToggle
  *
  * The phone's own dark mode switch where this build has it (Apple's toggle on iPhone, Material's
- * switch on Android; src/lib/settingsControls.ts), with the sun or moon beside it saying which
- * mode you're in. Otherwise ours, below.
+ * switch on Android; src/lib/settingsControls.ts), on while dark. It stands alone, about the width
+ * of our round button, so the "Settings" title beside it keeps its room. Otherwise ours, below.
  *
  * Ours toggles between Light ↔ Dark on each press. Shows the mode you're in as a line sun or moon,
  * like the app's other icons (Apple's own sun and moon where SF Symbols are on).
@@ -25,7 +25,7 @@ import {
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useThemeStore } from '@/store';
-import { COLORS, ICON_SIZE, NATIVE_SETTINGS, SCALE, SPRING } from '@/constants/tokens';
+import { COLORS, ICON_SIZE, SCALE, SPRING } from '@/constants/tokens';
 import { ThemeIcon } from '@/components/ScreenIcons';
 import { hasNativeControls, loadCompose, loadSwiftUI } from '@/lib/expoUiModule';
 import { haptic } from '@/lib/haptics';
@@ -50,18 +50,14 @@ export default function ThemeToggle(props: ThemeToggleProps): React.JSX.Element 
   return <OurThemeToggle {...props} />;
 }
 
-/**
- * The phone's switch, on while dark. The sun or moon beside it is a picture of the mode; the switch
- * carries the label and its on or off state for VoiceOver and TalkBack.
- */
+/** The phone's switch, on while dark: it carries the label and its state for VoiceOver and TalkBack. */
 function PhoneThemeSwitch({
-  color = COLORS.white,
   swift,
   compose,
 }: ThemeToggleProps & {
   swift: ReturnType<typeof loadSwiftUI>;
   compose: ReturnType<typeof loadCompose>;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const mode = useThemeStore((s) => s.mode);
   const cycleMode = useThemeStore((s) => s.cycleMode);
   const dark = mode === 'dark';
@@ -80,11 +76,10 @@ function PhoneThemeSwitch({
   };
   const scheme = dark ? 'dark' : 'light';
 
-  let control: React.ReactNode = null;
   if (swift) {
     const { Host, Toggle } = swift.ui;
     const { labelsHidden, tint } = swift.modifiers;
-    control = (
+    return (
       <Host matchContents ignoreSafeArea="all" colorScheme={scheme}>
         <Toggle
           isOn={shown}
@@ -94,11 +89,12 @@ function PhoneThemeSwitch({
         />
       </Host>
     );
-  } else if (compose) {
+  }
+  if (compose) {
     // Material's host: it has no safe areas to ignore (the rule for Apple's hosts doesn't apply).
     const { Host: ComposeHost, Switch } = compose.ui;
     const { semantics } = compose.modifiers;
-    control = (
+    return (
       <ComposeHost matchContents colorScheme={scheme} seedColor={COLORS.accent}>
         <Switch
           value={shown}
@@ -108,13 +104,7 @@ function PhoneThemeSwitch({
       </ComposeHost>
     );
   }
-
-  return (
-    <View style={styles.phoneRow}>
-      <ThemeIcon dark={dark} color={color} size={NATIVE_SETTINGS.themeIcon} />
-      {control}
-    </View>
-  );
+  return null;
 }
 
 /** Ours: a sun or moon you tap, on builds without the phone's controls. */
@@ -168,11 +158,6 @@ function OurThemeToggle({
 }
 
 const styles = StyleSheet.create({
-  phoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: NATIVE_SETTINGS.themeGap,
-  },
   button: {
     alignItems: 'center',
     justifyContent: 'center',

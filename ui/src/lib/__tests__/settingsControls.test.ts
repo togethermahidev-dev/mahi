@@ -1,7 +1,9 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { TYPOGRAPHY } from '@/constants/typography';
 import {
-  SETTINGS_ICONS,
+  SETTINGS_MARKS,
+  materialTextStyle,
   segmentedDraw,
   settingsControlDraw,
   shownChoice,
@@ -70,11 +72,21 @@ describe('what the phone’s control shows', () => {
 });
 
 describe("Settings' marks", () => {
-  it("are the phone's back, close and chevron, with ours where it has none", () => {
-    expect(SETTINGS_ICONS).toEqual({
-      back: { ios: 'chevron.left', android: 'arrow_back', text: '‹' },
-      close: { ios: 'xmark', android: 'close', text: '×' },
-      chevron: { ios: 'chevron.right', android: 'chevron_right', text: '›' },
+  // The phone's icons come from ScreenIcons (back, close, chevron); these are ours where it has none.
+  it('are our back, close and chevron characters where the phone has no icon', () => {
+    expect(SETTINGS_MARKS).toEqual({ back: '‹', close: '×', chevron: '›' });
+  });
+});
+
+describe("Material's words", () => {
+  // Material's Text takes only some of a text style's keys; the rest would be passed and ignored.
+  it('take only the face, size and letter spacing from the shared style', () => {
+    const style = materialTextStyle(TYPOGRAPHY.captionMedium);
+    expect(Object.keys(style).sort()).toEqual(['fontFamily', 'fontSize', 'letterSpacing']);
+    expect(style).toEqual({
+      fontFamily: TYPOGRAPHY.captionMedium.fontFamily,
+      fontSize: TYPOGRAPHY.captionMedium.fontSize,
+      letterSpacing: TYPOGRAPHY.captionMedium.letterSpacing,
     });
   });
 });
@@ -93,8 +105,17 @@ describe("Settings' controls load the phone's controls safely", () => {
     expect(source).not.toMatch(/require\(\s*'@expo\/ui/);
   });
 
-  it.each(files)("%s asks a loader for the phone's controls", (_name, source) => {
-    expect(source).toMatch(/\bload(?:SwiftUI|Compose|ExpoSymbols)\(\)/);
+  it.each(files.filter(([name]) => name !== 'SettingsPanel.tsx'))(
+    "%s asks a loader for the phone's controls",
+    (_name, source) => {
+      expect(source).toMatch(/\bload(?:SwiftUI|Compose)\(\)/);
+    }
+  );
+
+  it("SettingsPanel draws the phone's icons through ScreenIcons, not a loader of its own", () => {
+    const panel = files.find(([name]) => name === 'SettingsPanel.tsx')?.[1] ?? '';
+    expect(panel).toMatch(/<NativeIcon\b/);
+    expect(panel).not.toMatch(/expo-symbols|loadExpoSymbols|SymbolView/);
   });
 
   it('SettingsPanel types no mark of its own outside the fallback', () => {

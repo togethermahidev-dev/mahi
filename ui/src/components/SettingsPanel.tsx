@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
@@ -25,9 +15,8 @@ import DeleteAccountSheet from '@/components/DeleteAccountSheet';
 import MyInvitesSheet from '@/components/MyInvitesSheet';
 import FindMatesSheet from '@/components/FindMatesSheet';
 import { hasNativeContacts } from '@/lib/contactsModule';
-import { loadExpoSymbols, type ExpoSymbols } from '@/lib/symbolModule';
-import { hasNativeControls } from '@/lib/expoUiModule';
-import { SETTINGS_ICONS, settingsControlDraw, type SettingsIcon } from '@/lib/settingsControls';
+import { NativeIcon } from '@/components/ScreenIcons';
+import { SETTINGS_MARKS, type SettingsMark } from '@/lib/settingsControls';
 import CountBadge from '@/components/CountBadge';
 import { getMyInvites } from '@/api/invites';
 import { inviteBadgeCount, inviteSummary } from '@/lib/myInvites';
@@ -433,48 +422,23 @@ function Row({
 }
 
 /**
- * The phone's icon view, where this build has the phone's controls: Apple's symbols on iPhone,
- * Material's on Android (drawn from a font there, no native part). Null elsewhere: ours shows.
- */
-function loadSymbols(): ExpoSymbols | null {
-  const draw = settingsControlDraw({ platform: Platform.OS, nativeControls: hasNativeControls() });
-  if (draw === 'ios') return loadExpoSymbols();
-  if (draw !== 'android') return null;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-symbols') as ExpoSymbols;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * A mark in the header or at a row's end: back, close or the chevron. The phone's icon where it
- * loads, else ours as a character. The button around it carries the label.
+ * A mark in the header or at a row's end: back, close or the chevron. The phone's icon where this
+ * build has it (ScreenIcons' NativeIcon), else ours as a character. The button around it carries
+ * the label.
  */
 function Mark({
   icon,
   color,
   size,
 }: {
-  icon: SettingsIcon;
+  icon: SettingsMark;
   color: string;
   size: number;
 }): React.JSX.Element {
-  const mark = SETTINGS_ICONS[icon];
-  const ours = <Text style={[styles.glyph, { color }]}>{mark.text}</Text>;
-  const symbols = loadSymbols();
-  if (!symbols) return ours;
   return (
-    <symbols.SymbolView
-      name={{ ios: mark.ios, android: mark.android }}
-      size={size}
-      tintColor={color}
-      fallback={ours}
-      accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    />
+    <NativeIcon icon={icon} color={color} size={size}>
+      <Text style={[styles.glyph, { color }]}>{SETTINGS_MARKS[icon]}</Text>
+    </NativeIcon>
   );
 }
 

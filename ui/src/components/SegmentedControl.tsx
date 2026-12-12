@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TYPOGRAPHY } from '@/constants/typography';
 import { BORDER_WIDTH, COLORS, LAYOUT, SEGMENTED, SPACE } from '@/constants/tokens';
 import { hasNativeControls, loadCompose, loadSwiftUI } from '@/lib/expoUiModule';
-import { segmentedDraw, shownChoice } from '@/lib/settingsControls';
+import { materialTextStyle, segmentedDraw, shownChoice } from '@/lib/settingsControls';
 import { themeColors } from '@/lib/themeColors';
 
 export type SegmentOption<T> = {
@@ -158,7 +158,10 @@ function MaterialSegmentedControl<T extends string | boolean>({
           >
             <SegmentedButton.Label>
               {/* Material colours the words, dimmed for an option that can't be chosen. */}
-              <CText maxLines={SEGMENTED.labelLines} style={TYPOGRAPHY.captionMedium}>
+              <CText
+                maxLines={SEGMENTED.labelLines}
+                style={materialTextStyle(TYPOGRAPHY.captionMedium)}
+              >
                 {option.label}
               </CText>
             </SegmentedButton.Label>

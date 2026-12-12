@@ -6,8 +6,6 @@
  * Pure rules, so they run under the node-only tests. The views (SegmentedControl, ThemeToggle,
  * SettingsPanel) ask the loaders in src/lib/expoUiModule.ts and draw ours when a loader has nothing.
  */
-import type { SymbolViewProps } from 'expo-symbols';
-
 export type SettingsDraw = 'ios' | 'android' | 'ours';
 
 /** Who draws a Settings control: the phone (where this build has its controls) or the app. */
@@ -51,17 +49,25 @@ export function shownChoice<T>(picked: T | null, saved: T): T {
   return picked ?? saved;
 }
 
-type SFSymbolName = Extract<SymbolViewProps['name'], string>;
-type MaterialSymbolName = NonNullable<Exclude<SymbolViewProps['name'], string>['android']>;
+/** Our back, close and chevron characters, where the phone has no icon (ScreenIcons' NativeIcon). */
+export const SETTINGS_MARKS = { back: '‹', close: '×', chevron: '›' } as const;
 
-/** The marks in Settings' header and rows: Apple's, Material's, and ours where neither loads. */
-export const SETTINGS_ICONS = {
-  back: { ios: 'chevron.left', android: 'arrow_back', text: '‹' },
-  close: { ios: 'xmark', android: 'close', text: '×' },
-  chevron: { ios: 'chevron.right', android: 'chevron_right', text: '›' },
-} as const satisfies Record<
-  string,
-  { ios: SFSymbolName; android: MaterialSymbolName; text: string }
->;
+export type SettingsMark = keyof typeof SETTINGS_MARKS;
 
-export type SettingsIcon = keyof typeof SETTINGS_ICONS;
+/**
+ * The keys of a text style Material's Text takes; any other key would be passed and ignored. No
+ * weight: in Mahi the face carries the weight (fonts.test.ts).
+ */
+const MATERIAL_TEXT_KEYS = ['fontFamily', 'fontSize', 'letterSpacing'] as const;
+type MaterialTextKey = (typeof MATERIAL_TEXT_KEYS)[number];
+
+/** A shared text style (TYPOGRAPHY.x) cut to the keys Material's Text takes. */
+export function materialTextStyle<S extends object>(
+  style: S
+): Pick<S, Extract<keyof S, MaterialTextKey>> {
+  const picked: Record<string, unknown> = {};
+  for (const key of MATERIAL_TEXT_KEYS) {
+    if (key in style) picked[key] = (style as Record<string, unknown>)[key];
+  }
+  return picked as Pick<S, Extract<keyof S, MaterialTextKey>>;
+}
