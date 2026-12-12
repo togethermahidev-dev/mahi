@@ -22,6 +22,7 @@ import type { MateInvite } from '@/api/tagSlots';
 import { useAuthStore, useBlockStore, useFollowStore, useMessagesStore } from '@/store';
 import { useToastStore } from '@/store/toastStore';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { track } from '@/lib/analytics';
 import { canCopyLink } from '@/lib/copyLink';
 import { FREE_TEXT_PREDICTION } from '@/lib/emojiKeyboard';
@@ -513,7 +514,9 @@ function InviteShare({
   const insets = useSafeAreaInsets();
   const { bg } = themeColors(dark);
   const parts = shareSheetParts('invite');
-  const targets = useMemo(() => shareTargets(canCopyLink()), []);
+  // Snapchat and Instagram open their own screens (switch `social-invites`, decision #252).
+  const social = useFeatureFlag('social-invites');
+  const targets = useMemo(() => shareTargets(canCopyLink(), social), [social]);
   const [busy, setBusy] = useState<ShareSheetTarget | null>(null);
   const live = useRef(true);
   useEffect(() => {

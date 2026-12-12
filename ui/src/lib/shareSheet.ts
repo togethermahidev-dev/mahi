@@ -49,12 +49,17 @@ const TARGET_LABEL: Record<ShareTarget, string> = {
 };
 
 /**
- * The bottom row, left to right. Copy link only on a build that can copy (`canCopyLink`). No
- * Snapchat or Instagram button until a build can open their own share screens (see
- * `SHARE_TARGETS`). No story button.
+ * The bottom row, left to right. Copy link only on a build that can copy (`canCopyLink`).
+ * Snapchat and Instagram only with `social` (an invite, switch `social-invites`): each then opens
+ * that app's own screen (src/lib/socialInvite.ts). A post never shows them. No story button.
  */
-export function shareTargets(canCopy: boolean): { target: ShareSheetTarget; label: string }[] {
-  const apps = SHARE_TARGETS.map(({ target }) => ({ target, label: TARGET_LABEL[target] }));
+export function shareTargets(
+  canCopy: boolean,
+  social = false
+): { target: ShareSheetTarget; label: string }[] {
+  const shown: ShareTarget[] = SHARE_TARGETS.map(({ target }) => target);
+  if (social) shown.splice(shown.indexOf('more'), 0, 'snapchat', 'instagram');
+  const apps = shown.map((target) => ({ target, label: TARGET_LABEL[target] }));
   return canCopy ? [{ target: 'copy', label: 'Copy link' }, ...apps] : apps;
 }
 

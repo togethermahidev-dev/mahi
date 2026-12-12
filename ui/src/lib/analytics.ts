@@ -32,7 +32,10 @@ export type TagLoopEvents = {
   /** The person who missed the tag lost their Mahi points — their side of the same miss. */
   streak_lost: { challenge_id: string | null };
   /** An invite link actually went out (`via`: where; `copy`: copied from the share sheet). */
-  invite_shared: { via?: 'whatsapp' | 'messages' | 'more' | 'copy'; challenge_id?: string };
+  invite_shared: {
+    via?: 'whatsapp' | 'messages' | 'snapchat' | 'instagram' | 'more' | 'copy';
+    challenge_id?: string;
+  };
   /**
    * A post was shared from the share sheet. `via: 'mahi'`: sent to `friends` friends in their Mahi
    * chats, once the server confirmed. Otherwise a button on the bottom row was tapped (`copy`,

@@ -48,6 +48,12 @@ export const env = {
   revenueCatIosKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY || null,
   revenueCatAndroidKey: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || null,
 
+  /**
+   * Meta (Facebook) app id — optional, public. Instagram asks for it before opening its story
+   * composer (src/lib/socialInvite.ts). Without it, Instagram invites use the phone's share sheet.
+   */
+  metaAppId: process.env.EXPO_PUBLIC_META_APP_ID?.trim() || null,
+
   /** App environment: 'development' | 'preview' | 'production'. */
   appEnv: process.env.EXPO_PUBLIC_APP_ENV ?? 'development',
 } as const;

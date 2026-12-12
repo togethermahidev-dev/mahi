@@ -532,6 +532,47 @@ describe('Apple extras loader (local module mahi-apple-extras, build 13+)', () =
   });
 });
 
+describe('social share loader (local module mahi-social-share, build 1.0.0+)', () => {
+  function loadSocialModule(): typeof import('../socialShareModule') {
+    let mod!: typeof import('../socialShareModule');
+    jest.isolateModules(() => {
+      mod = jest.requireActual('../socialShareModule');
+    });
+    return mod;
+  }
+
+  it('looks for the module by its native name', () => {
+    optionalGet.mockReturnValue(null);
+    loadSocialModule().loadSocialShare();
+    expect(optionalGet).toHaveBeenCalledWith('MahiSocialShare');
+  });
+
+  it('gives nothing on a build without the module', () => {
+    optionalGet.mockReturnValue(null);
+    expect(loadSocialModule().loadSocialShare()).toBeNull();
+  });
+
+  it('treats a lookup that throws as missing', () => {
+    optionalGet.mockImplementation(() => {
+      throw new Error('no');
+    });
+    expect(loadSocialModule().loadSocialShare()).toBeNull();
+  });
+
+  it('gives the module on both phones, looked up once', () => {
+    for (const os of ['ios', 'android']) {
+      platform.OS = os;
+      optionalGet.mockReset();
+      const native = { shareInstagramStory: jest.fn(), shareInstagramDirect: jest.fn() };
+      optionalGet.mockReturnValue(native);
+      const m = loadSocialModule();
+      expect(m.loadSocialShare()).toBe(native);
+      m.loadSocialShare();
+      expect(optionalGet).toHaveBeenCalledTimes(1);
+    }
+  });
+});
+
 describe('background task loader (expo-background-task + expo-task-manager, build 13+)', () => {
   function loadBgModule(): typeof import('../backgroundTaskModule') {
     let mod!: typeof import('../backgroundTaskModule');

@@ -42,6 +42,9 @@ export const FEATURE_FLAGS = [
   // Tag loop (owner, 2026-11-11)
   'late-posts', // after a missed tag the camera opens for one late post, which earns a point (default OFF, not released yet; off: the camera keeps waiting for a tag)
   'quiet-posts', // after 3 days with no tag the camera opens for one post, which earns a point (default OFF, not released yet; off: the camera keeps waiting for a tag)
+
+  // Invites (2026-12-12)
+  'social-invites', // Snapchat and Instagram buttons on the Invite a friend sheet open those apps' own screens (default OFF, not released yet; build 1.0.0+ for Instagram; off: no such buttons, both reachable through Share to…)
 ] as const;
 
 /** A known PostHog feature flag key. */
@@ -62,6 +65,7 @@ export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
  * them shows for a moment on cold start.
  * `native-short-sheets`: off until seen on a phone.
  * `late-posts`, `quiet-posts`: not released yet (2026-11-11), and the server rules must be live first.
+ * `social-invites`: not released yet (2026-12-12), and needs the 1.0.0 build.
  */
 export const DEFAULT_OFF_FLAGS: readonly FeatureFlag[] = [
   'push-core',
@@ -78,6 +82,7 @@ export const DEFAULT_OFF_FLAGS: readonly FeatureFlag[] = [
   'native-short-sheets',
   'late-posts',
   'quiet-posts',
+  'social-invites',
 ];
 
 /** Whether a flag reads as on before PostHog has answered (true for all but DEFAULT_OFF_FLAGS). */

@@ -97,7 +97,8 @@ describe('the bottom row', () => {
   });
 
   // Owner, 2026-10-10: a button for Snapchat or Instagram must open that app's own share screen.
-  // Neither can from an update (each needs its kit built into the app), so neither is shown.
+  // A post's sheet can't, so neither is shown there; an invite's shows them only with the switch
+  // `social-invites` (socialInvite.test.ts).
   it('has no Snapchat or Instagram button until a build can open them properly', () => {
     const labels = shareTargets(true).map((t) => t.label);
     expect(labels).not.toContain('Snapchat');

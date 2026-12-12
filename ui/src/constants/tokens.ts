@@ -559,6 +559,18 @@ export const SHARE_SHEET = {
   gradientTo: { x: 1, y: 0 },
 } as const;
 
+/**
+ * The invite card put on an Instagram story (src/lib/socialInvite.ts `storyCard`), drawn by the
+ * phone in points: a white card with "Join me on Mahi" (TYPOGRAPHY.screenTitle) and your @username
+ * (TYPOGRAPHY.h2), over Mahi blue.
+ */
+export const SOCIAL_CARD = {
+  width: 300,
+  height: 140,
+  radius: RADIUS.r24,
+  padding: SPACE.s24,
+} as const;
+
 // ─── Profile (owner, 2026-10-10): three squares across, a compact header, and the room a Mahi
 // points number keeps so its words never sit on it ────────────────────────────────────────────
 export const PROFILE = {

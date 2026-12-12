@@ -1,0 +1,9 @@
+{
+  "name": "mahi-social-share",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mahi: invites straight to Instagram (story composer on iPhone, a chat on Android)",
+  "license": "UNLICENSED",
+  "author": "Mahi",
+  "homepage": "https://mahi.app"
+}

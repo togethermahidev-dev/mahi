@@ -20,6 +20,9 @@ import { reportError } from '@/lib/sentry';
 import { useToastStore } from '@/store/toastStore';
 import { useUserStore } from '@/store/userStore';
 import { inviteUrl } from '@/lib/inviteLink';
+import { env } from '@/lib/env';
+import { loadSocialShare } from '@/lib/socialShareModule';
+import { INSTAGRAM_STORY_HINT, sendSocialInvite, type SocialApp } from '@/lib/socialInvite';
 
 /**
  * The link to send: your username, then the invite's code (`togethermahi.com/i/joe/K7M2QX`), so
@@ -115,7 +118,8 @@ export async function sendLinkTo(
 /**
  * One round button on the share sheet, for an invite link. Copy link copies it; WhatsApp and
  * Messages open with the invite already written (the share sheet when that app isn't on the
- * phone); Snapchat, Instagram and "Share to…" open the phone's share sheet (decision #156). True
+ * phone); Snapchat and Instagram open their own screens (decision #252, switch `social-invites`);
+ * "Share to…" opens the phone's share sheet. True
  * when the link went somewhere; where it went is recorded for "Your invites".
  */
 export async function sendMateLinkVia(
@@ -139,7 +143,39 @@ export async function sendMateLinkVia(
   if (target === 'messages') {
     return sendLinkTo(link, { open: 'sms', via: 'messages', ...none }, action);
   }
+  if (target === 'snapchat' || target === 'instagram') return sendSocialLink(link, target);
   return shareMateLink(link, action);
+}
+
+/**
+ * Snapchat or Instagram (switch `social-invites`): that app's own screen, else the phone's share
+ * sheet (rules in src/lib/socialInvite.ts). The send is recorded as a share, as the share sheet's.
+ */
+async function sendSocialLink(link: MateInvite, app: SocialApp): Promise<boolean> {
+  const url = sendableUrl(link);
+  const { went, path } = await sendSocialInvite(app, url, {
+    platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    metaAppId: env.metaAppId,
+    username: useUserStore.getState().profile?.username ?? null,
+    message: mateInviteMessage(url),
+    native: loadSocialShare(),
+    canOpen: (scheme) => Linking.canOpenURL(scheme),
+    open: (to) => Linking.openURL(to),
+    // Records and tracks itself.
+    shareSheet: () => shareMateLink(link, 'shareMateInvite'),
+    report: (reason, from) =>
+      reportError(new Error(`Share app would not open: ${reason}`), {
+        flow: 'invites',
+        action: 'openShareApp',
+        level: 'warning',
+        extra: { app: from },
+      }),
+  });
+  if (!went || path === 'share-sheet') return went;
+  track('invite_shared', { via: app });
+  noteInviteSent(link.token, 'share');
+  if (path === 'instagram-story') useToastStore.getState().show(INSTAGRAM_STORY_HINT);
+  return true;
 }
 
 /**

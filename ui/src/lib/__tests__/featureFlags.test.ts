@@ -104,7 +104,8 @@ it('the twenty switches made standard on 2026-10-15 are gone', () => {
   }
 });
 
-// The switches still in the code (twelve on 2026-10-15, late-posts and quiet-posts added 2026-11-11).
+// The switches still in the code (twelve on 2026-10-15, late-posts and quiet-posts added 2026-11-11,
+// social-invites 2026-12-12).
 it('keeps exactly the remaining switches', () => {
   expect([...FEATURE_FLAGS].sort()).toEqual(
     [
@@ -120,6 +121,7 @@ it('keeps exactly the remaining switches', () => {
       'push-core',
       'quiet-posts',
       'siri-shortcuts',
+      'social-invites',
       'spotlight',
       'video-posts',
     ].sort()
@@ -147,11 +149,17 @@ describe('default-off flags (video-posts)', () => {
       'native-short-sheets',
       'late-posts',
       'quiet-posts',
+      'social-invites',
     ]);
   });
 
   // Google sign-in is a placeholder button that does nothing yet: it must never show on the
   // first screen while flags load, nor on a build with no PostHog key.
+  // Not released yet (2026-12-12): Snapchat and Instagram invite buttons never show by themselves.
+  it('keeps social-invites off until switched on', () => {
+    expect(flagDefaultOn('social-invites')).toBe(false);
+  });
+
   it('keeps auth-google-signin off until switched on', () => {
     expect(FEATURE_FLAGS).toContain('auth-google-signin');
     expect(flagDefaultOn('auth-google-signin')).toBe(false);

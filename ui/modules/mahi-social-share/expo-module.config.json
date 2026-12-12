@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["MahiSocialShareModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.mahisocialshare.MahiSocialShareModule"]
+  }
+}

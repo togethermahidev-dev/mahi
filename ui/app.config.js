@@ -47,6 +47,9 @@ const config = {
     // friends on Mahi" (switch `siri-shortcuts`), in the app only. Must stay ABOVE expo-widgets
     // (see the plugin's notes).
     './modules/mahi-apple-extras/app.plugin.js',
+    // Invite buttons for Snapchat and Instagram (switch `social-invites`): lets Mahi ask whether
+    // each app is on the phone (iPhone URL schemes, Android <queries>).
+    './modules/mahi-social-share/app.plugin.js',
     // A mate's tag on the lock screen and Dynamic Island (Live Activity) and a home-screen widget
     // (build 13+; src/widgets/liveTagWidgets.tsx). Adds the widget extension target, the App Group
     // both share, and NSSupportsLiveActivities. The widget's name must match createWidget's.
