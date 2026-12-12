@@ -35,24 +35,27 @@ function configureOnce(sdk: GoogleAuthSdk): void {
  */
 export function useGoogleSignIn(): {
   shown: boolean;
+  /** The sign-in library is in this build. */
+  ready: boolean;
   busy: boolean;
   error: string;
-  signIn: () => Promise<void>;
+  /** True once signed in (also used to confirm it's you before deleting the account). */
+  signIn: () => Promise<boolean>;
 } {
   const flagOn = useFeatureFlag('auth-google-signin');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const sdk = loadGoogleAuth();
 
-  const signIn = useCallback(async () => {
-    if (!sdk || busy) return;
+  const signIn = useCallback(async (): Promise<boolean> => {
+    if (!sdk || busy) return false;
     setError('');
     setBusy(true);
     try {
       configureOnce(sdk);
       const response = await sdk.GoogleSignin.signIn();
       const token = googleIdToken(response);
-      if (!token) return; // Closed Google's sheet: nothing to say.
+      if (!token) return false; // Closed Google's sheet: nothing to say.
 
       // Keep the name for the profile step before signing in (signing in moves straight on).
       const name = sdk.isSuccessResponse(response) ? appleName(response.data.user) : null;
@@ -72,6 +75,7 @@ export function useGoogleSignIn(): {
       );
 
       if (name) await saveNameOnAccount(name, 'googleSaveName');
+      return true;
     } catch (e) {
       const text = googleSignInError(e, [
         sdk.statusCodes.SIGN_IN_CANCELLED,
@@ -81,6 +85,7 @@ export function useGoogleSignIn(): {
         reportError(e, { flow: 'auth', action: 'googleSignIn' });
         setError(text);
       }
+      return false;
     } finally {
       setBusy(false);
     }
@@ -88,6 +93,7 @@ export function useGoogleSignIn(): {
 
   return {
     shown: googleSignInShown({ flagOn, platform: Platform.OS, hasModule: hasNativeGoogleAuth() }),
+    ready: sdk != null,
     busy,
     error,
     signIn,

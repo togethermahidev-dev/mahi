@@ -1,5 +1,6 @@
 const getSession = jest.fn();
 const signOut = jest.fn();
+const signInWithPassword = jest.fn();
 const reportError = jest.fn();
 const rpc = jest.fn();
 jest.mock('@/lib/supabase', () => ({
@@ -7,6 +8,7 @@ jest.mock('@/lib/supabase', () => ({
     auth: {
       getSession: (...a: unknown[]) => getSession(...a),
       signOut: (...a: unknown[]) => signOut(...a),
+      signInWithPassword: (...a: unknown[]) => signInWithPassword(...a),
     },
     rpc: (...a: unknown[]) => rpc(...a),
   },
@@ -26,7 +28,13 @@ beforeEach(() => {
   reportError.mockReset();
   signOut.mockReset().mockResolvedValue({ error: null });
   rpc.mockReset().mockResolvedValue({ error: null });
-  getSession.mockReset().mockResolvedValue({ data: { session: { access_token: 'tok' } } });
+  getSession.mockReset().mockResolvedValue({
+    data: { session: { access_token: 'tok', user: { id: 'u1', email: 'me@x.test' } } },
+  });
+  signInWithPassword.mockReset().mockResolvedValue({
+    data: { session: { access_token: 'fresh', user: { id: 'u1' } }, user: { id: 'u1' } },
+    error: null,
+  });
 });
 
 function reply(status: number, body: unknown) {
@@ -109,14 +117,17 @@ describe('deleteAccount and analytics', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it.each(['failed', 'not_configured'])('analytics %s: still deleted, reported', async (analytics) => {
-    fetchMock.mockResolvedValue(reply(200, { deleted: true, apple: 'skip', analytics }));
-    expect(await deleteAccount()).toEqual({ error: null });
-    expect(reportError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({ flow: 'account', action: 'analyticsErase', level: 'warning' })
-    );
-  });
+  it.each(['failed', 'not_configured'])(
+    'analytics %s: still deleted, reported',
+    async (analytics) => {
+      fetchMock.mockResolvedValue(reply(200, { deleted: true, apple: 'skip', analytics }));
+      expect(await deleteAccount()).toEqual({ error: null });
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ flow: 'account', action: 'analyticsErase', level: 'warning' })
+      );
+    }
+  );
 });
 
 describe('deleteAccount with a reason', () => {
@@ -183,5 +194,77 @@ describe('deleteAccount with a reason', () => {
     );
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// S-044: the server deletes only with a sign-in from the last few minutes, so the app signs in
+// again with the person's password right before deleting.
+describe('deleteAccount confirms it’s you first', () => {
+  it('signs in again with the password and deletes with the fresh sign-in', async () => {
+    fetchMock.mockResolvedValue(reply(200, { deleted: true }));
+    expect(
+      await deleteAccount({ reason: 'privacy', note: null }, { password: 'secret123' })
+    ).toEqual({ error: null });
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: 'me@x.test', password: 'secret123' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://x.test/functions/v1/delete-account',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer fresh' }),
+      })
+    );
+  });
+
+  it('a wrong password deletes nothing and leaves no reason', async () => {
+    signInWithPassword.mockResolvedValue({
+      data: { session: null, user: null },
+      error: { message: 'Invalid login credentials', status: 400, code: 'invalid_credentials' },
+    });
+    const result = await deleteAccount({ reason: 'privacy', note: null }, { password: 'nope' });
+    expect(result.wrongPassword).toBe(true);
+    expect(result.error?.message).toMatch(/Nothing was deleted/);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('a password check that can’t be made deletes nothing either', async () => {
+    signInWithPassword.mockRejectedValue(new Error('offline'));
+    const result = await deleteAccount(
+      { reason: 'privacy', note: null },
+      { password: 'secret123' }
+    );
+    expect(result.error).toBeInstanceOf(Error);
+    expect(result.wrongPassword).toBeFalsy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('after Apple or Google again, deletes only the same account', async () => {
+    fetchMock.mockResolvedValue(reply(200, { deleted: true }));
+    expect(await deleteAccount({ reason: 'privacy', note: null }, { userId: 'u1' })).toEqual({
+      error: null,
+    });
+    fetchMock.mockClear();
+    const other = await deleteAccount(
+      { reason: 'privacy', note: null },
+      { userId: 'someone-else' }
+    );
+    expect(other.error?.message).toMatch(/Nothing was deleted/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('the server asking for a newer sign-in is passed on, and nothing is signed out', async () => {
+    fetchMock.mockResolvedValue(
+      reply(403, {
+        error: 'For your safety, confirm it’s you again, then try again.',
+        code: 'reauth_required',
+      })
+    );
+    const result = await deleteAccount(
+      { reason: 'privacy', note: null },
+      { password: 'secret123' }
+    );
+    expect(result.reauthRequired).toBe(true);
+    expect(result.error?.message).toMatch(/confirm it’s you/);
+    expect(signOut).not.toHaveBeenCalled();
   });
 });

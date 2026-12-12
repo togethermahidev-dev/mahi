@@ -10,7 +10,12 @@
 import { supabase } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import { reportError } from '@/lib/sentry';
-import type { DeletionAnswer } from '@/lib/accountDeletion';
+import {
+  confirmMethod,
+  DELETE_ACCOUNT_COPY,
+  type ConfirmMethod,
+  type DeletionAnswer,
+} from '@/lib/accountDeletion';
 import { functionFailure } from '@/lib/account';
 import { unregisterPushToken } from './push';
 
@@ -43,6 +48,8 @@ async function callFunction(
   data?: Record<string, unknown>;
   passwordChanged?: boolean;
   signedOut?: boolean;
+  /** The server's own code for a refusal (e.g. "reauth_required"). */
+  code?: string;
 }> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
@@ -58,11 +65,14 @@ async function callFunction(
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       return { error: null, data };
     }
-    const failure = functionFailure(await res.json().catch(() => ({})));
+    const answer: unknown = await res.json().catch(() => ({}));
+    const failure = functionFailure(answer);
+    const code = (answer as { code?: unknown } | null)?.code;
     return {
       error: new Error(failure.message),
       passwordChanged: failure.passwordChanged,
       signedOut: failure.signedOut,
+      ...(typeof code === 'string' ? { code } : {}),
     };
   } catch {
     return { error: new Error('No connection. Check your internet and try again.') };
@@ -96,10 +106,65 @@ export async function resetPassword(email: string, code: string, password: strin
  * server keeps it, with nothing that says who, as the account goes. A reason that can't be left
  * never stops the deletion either; it is reported as a warning and the account goes without one.
  */
-export async function deleteAccount(why?: DeletionAnswer): Promise<{ error: Error | null }> {
+/**
+ * Proof it's the person (S-044; the server deletes only with a sign-in from the last 5 minutes):
+ * their password, which signs in again here right before deleting; or, after signing in again
+ * with Apple or Google, the account id it must still be (so another account is never deleted).
+ */
+export type DeletionProof = { password: string } | { userId: string };
+
+export interface DeletionResult {
+  error: Error | null;
+  /** The password was wrong: nothing was sent or deleted. */
+  wrongPassword?: boolean;
+  /** The server wants a newer sign-in: nothing was deleted. */
+  reauthRequired?: boolean;
+}
+
+/** The signed-in account and how it confirms it's them before deleting, or null. */
+export async function deletionAccount(): Promise<{ id: string; method: ConfirmMethod } | null> {
   const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) return { error: new Error('Log in again, then try again.') };
+  const user = data.session?.user;
+  return user ? { id: user.id, method: confirmMethod(user) } : null;
+}
+
+const NOTHING_DELETED = 'Couldn’t confirm it’s you. Nothing was deleted. Please try again.';
+
+export async function deleteAccount(
+  why?: DeletionAnswer,
+  proof?: DeletionProof
+): Promise<DeletionResult> {
+  const { data } = await supabase.auth.getSession();
+  let token = data.session?.access_token;
+  const me = data.session?.user;
+  if (!token || !me) return { error: new Error('Log in again, then try again.') };
+  if (proof && 'password' in proof) {
+    if (!me.email) return { error: new Error(NOTHING_DELETED) };
+    try {
+      const { data: again, error: againError } = await supabase.auth.signInWithPassword({
+        email: me.email,
+        password: proof.password,
+      });
+      if (againError) {
+        const wrong =
+          againError.code === 'invalid_credentials' ||
+          /invalid login credentials/i.test(againError.message);
+        if (wrong)
+          return { error: new Error(DELETE_ACCOUNT_COPY.wrongPassword), wrongPassword: true };
+        return { error: new Error(NOTHING_DELETED) };
+      }
+      if (!again.session || again.session.user.id !== me.id) {
+        return { error: new Error(NOTHING_DELETED) };
+      }
+      token = again.session.access_token;
+    } catch {
+      return {
+        error: new Error('No connection. Nothing was deleted. Check your internet and try again.'),
+      };
+    }
+  } else if (proof && me.id !== proof.userId) {
+    return { error: new Error('That’s a different account. Nothing was deleted.') };
+  }
   if (why) {
     // Sentry knows the account, so the report says only that the call failed, never the reason.
     const report = (err: unknown) =>
@@ -119,8 +184,8 @@ export async function deleteAccount(why?: DeletionAnswer): Promise<{ error: Erro
       report(err);
     }
   }
-  const { error, data: reply } = await callFunction('delete-account', {}, token);
-  if (error) return { error };
+  const { error, data: reply, code } = await callFunction('delete-account', {}, token);
+  if (error) return code === 'reauth_required' ? { error, reauthRequired: true } : { error };
   const apple = reply?.apple;
   if (apple === 'failed' || apple === 'not_configured') {
     reportError(new Error(`Apple revoke on account deletion: ${apple}`), {

@@ -5,7 +5,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { deleteAccount, signOut } from '@/api/auth';
+import { deleteAccount, signOut, type DeletionProof } from '@/api/auth';
 import type { DeletionAnswer } from '@/lib/accountDeletion';
 import { trackAccountDeleted } from '@/lib/analytics';
 import { VERSION_LINE } from '@/lib/appBuild';
@@ -135,6 +135,8 @@ function Sheet({
   // Delete account as a sheet: why you're leaving, tick what goes, type delete (owner,
   // 2026-10-13).
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Why the last try deleted nothing (wrong password, sign-in too old): shown in the sheet.
+  const [deleteError, setDeleteError] = useState('');
   // Follow requests to a private account: read fresh while Settings is open, never kept. The
   // number shows on the row that leads to them here, and beside "Follow requests" on its page.
   const privateAccount = useUserStore((s) => s.profile?.is_private) === true;
@@ -164,13 +166,19 @@ function Sheet({
 
   // The one place an account is deleted from. On success App.tsx's sign-out path resets every
   // store and shows the welcome screen; the deletion is counted with no link to the person.
-  const runDelete = async (why: DeletionAnswer) => {
+  const runDelete = async (why: DeletionAnswer, proof: DeletionProof) => {
     if (deleting) return;
     setDeleting(true);
-    const { error } = await deleteAccount(why);
+    setDeleteError('');
+    const { error, wrongPassword, reauthRequired } = await deleteAccount(why, proof);
     if (error) {
-      reportError(error, { flow: 'settings', action: 'deleteAccount' });
       setDeleting(false);
+      // A wrong password or an old sign-in is the person's to fix, in the sheet: not a crash.
+      if (wrongPassword || reauthRequired) {
+        setDeleteError(error.message);
+        return;
+      }
+      reportError(error, { flow: 'settings', action: 'deleteAccount' });
       Alert.alert('Couldn’t delete your account', error.message);
       return;
     }
@@ -180,7 +188,9 @@ function Sheet({
   // Apple requires in-app deletion: the sheet (a reason, a tick for each thing that goes, the
   // word typed).
   const handleDeleteAccount = () => {
-    if (!deleting) setDeleteOpen(true);
+    if (deleting) return;
+    setDeleteError('');
+    setDeleteOpen(true);
   };
 
   // Every row here does something: a row with nothing behind it stays out until it's built.
@@ -345,8 +355,9 @@ function Sheet({
       <DeleteAccountSheet
         visible={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        onDelete={(why) => void runDelete(why)}
+        onDelete={(why, proof) => void runDelete(why, proof)}
         busy={deleting}
+        error={deleteError}
         dark={dark}
       />
 

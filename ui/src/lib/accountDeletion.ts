@@ -60,12 +60,40 @@ export const DELETE_ACCOUNT_COPY = {
   next: 'Continue',
   confirmTitle: 'This deletes, for good:',
   alsoGoes: 'Your likes, comments, invites and notifications go too. It can’t be undone.',
-  kept:
-    'We keep your reason for leaving, with nothing that says who you are, and any report made by or about you, for safety. Your activity in our analytics is erased, and crash reports, which hold no name or email, are deleted within 90 days.',
+  kept: 'We keep your reason for leaving, with nothing that says who you are, and any report made by or about you, for safety. Your activity in our analytics is erased, and crash reports, which hold no name or email, are deleted within 90 days.',
   typeLabel: 'Type delete to confirm',
   confirm: 'Delete account',
   busy: 'Deleting your account…',
+  passwordLabel: 'Enter your password',
+  passwordHelp: 'For your safety, confirm it’s you.',
+  providerHelp: 'For your safety, you’ll confirm it’s you first.',
+  wrongPassword: 'That password isn’t right. Nothing was deleted.',
 } as const;
+
+/**
+ * How the person confirms it's them in the last step (S-044: the server deletes only with a
+ * sign-in from the last 5 minutes). An email account (even one that later added Apple or Google)
+ * has a password; an Apple or Google account has none, so it confirms with Apple or Google again.
+ */
+export type ConfirmMethod = 'password' | 'apple' | 'google';
+
+export function confirmMethod(
+  user: { app_metadata?: { provider?: string; providers?: string[] } } | null | undefined
+): ConfirmMethod {
+  const meta = user?.app_metadata ?? {};
+  const providers = Array.isArray(meta.providers) ? meta.providers : [];
+  if (providers.includes('email') || meta.provider === 'email') return 'password';
+  if (meta.provider === 'apple' || providers.includes('apple')) return 'apple';
+  if (meta.provider === 'google' || providers.includes('google')) return 'google';
+  return 'password';
+}
+
+/** The last button's words. */
+export function confirmButtonLabel(method: ConfirmMethod): string {
+  if (method === 'apple') return 'Confirm with Apple and delete';
+  if (method === 'google') return 'Confirm with Google and delete';
+  return DELETE_ACCOUNT_COPY.confirm;
+}
 
 /** Their words while typing: one line, like a bio. */
 export function draftDeletionNote(text: string): string {
@@ -93,11 +121,19 @@ export function canContinueDeletion(reason: DeletionReason | null, draft: string
   return reason !== 'other' || !deletionNoteCounter(draft).over;
 }
 
-/** Step 2: every line ticked, and the word typed (capitals and spaces around it don't matter). */
-export function canDeleteAccount(ticked: readonly boolean[], typed: string): boolean {
+/**
+ * Step 2: every line ticked, the word typed (capitals and spaces around it don't matter), and the
+ * password entered when one is asked for (`password` null = not asked: Apple or Google instead).
+ */
+export function canDeleteAccount(
+  ticked: readonly boolean[],
+  typed: string,
+  password: string | null = null
+): boolean {
   return (
     ticked.length === DELETION_CHECKLIST.length &&
     ticked.every(Boolean) &&
-    typed.trim().toLowerCase() === DELETE_WORD
+    typed.trim().toLowerCase() === DELETE_WORD &&
+    (password === null || password.length > 0)
   );
 }

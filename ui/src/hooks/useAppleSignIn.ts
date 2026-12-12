@@ -23,7 +23,8 @@ export function useAppleSignIn(): {
   sdk: AppleAuthSdk | null;
   busy: boolean;
   error: string;
-  signIn: () => Promise<void>;
+  /** True once signed in (also used to confirm it's you before deleting the account). */
+  signIn: () => Promise<boolean>;
 } {
   const flagOn = useFeatureFlag('auth-apple-signin');
   const [available, setAvailable] = useState<boolean | null>(null);
@@ -46,8 +47,8 @@ export function useAppleSignIn(): {
     };
   }, [sdk]);
 
-  const signIn = useCallback(async () => {
-    if (!sdk || busy) return;
+  const signIn = useCallback(async (): Promise<boolean> => {
+    if (!sdk || busy) return false;
     setError('');
     setBusy(true);
     try {
@@ -83,12 +84,14 @@ export function useAppleSignIn(): {
 
       // Also kept on the account, so a closed app still has it (Supabase's own advice).
       await saveNameOnAccount(name, 'appleSaveName');
+      return true;
     } catch (e) {
       const text = appleSignInError(e);
       if (text) {
         reportError(e, { flow: 'auth', action: 'appleSignIn' });
         setError(text);
       }
+      return false;
     } finally {
       setBusy(false);
     }

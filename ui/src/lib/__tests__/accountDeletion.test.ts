@@ -3,6 +3,8 @@ import path from 'path';
 import {
   canContinueDeletion,
   canDeleteAccount,
+  confirmMethod,
+  confirmButtonLabel,
   DELETE_ACCOUNT_COPY,
   DELETE_WORD,
   DELETION_CHECKLIST,
@@ -156,5 +158,49 @@ describe('step 2: tick what goes, then type the word', () => {
   it('names the action on the button, in sentence case', () => {
     expect(DELETE_ACCOUNT_COPY.confirm).toBe('Delete account');
     expect(DELETE_ACCOUNT_COPY.typeLabel).toBe('Type delete to confirm');
+  });
+});
+
+// S-044: a stolen sign-in or an unlocked phone must not be enough. The last step asks the person
+// to confirm it's them: the password for an email account, Apple or Google again otherwise.
+describe('step 2: confirm it’s you', () => {
+  const all = DELETION_CHECKLIST.map(() => true);
+
+  it('an email account confirms with its password', () => {
+    expect(confirmMethod({ app_metadata: { provider: 'email', providers: ['email'] } })).toBe(
+      'password'
+    );
+    // An email account that later added Google still has its password.
+    expect(
+      confirmMethod({ app_metadata: { provider: 'google', providers: ['google', 'email'] } })
+    ).toBe('password');
+  });
+
+  it('an Apple or Google account (no password) confirms with Apple or Google again', () => {
+    expect(confirmMethod({ app_metadata: { provider: 'apple', providers: ['apple'] } })).toBe(
+      'apple'
+    );
+    expect(confirmMethod({ app_metadata: { provider: 'google', providers: ['google'] } })).toBe(
+      'google'
+    );
+  });
+
+  it('anything unknown asks for the password', () => {
+    expect(confirmMethod(null)).toBe('password');
+    expect(confirmMethod({ app_metadata: {} })).toBe('password');
+  });
+
+  it('with a password to enter, the button waits for it', () => {
+    expect(canDeleteAccount(all, DELETE_WORD, '')).toBe(false);
+    expect(canDeleteAccount(all, DELETE_WORD, 'secret123')).toBe(true);
+    expect(canDeleteAccount(all.slice(1), DELETE_WORD, 'secret123')).toBe(false);
+  });
+
+  it('the button says what happens next, in sentence case', () => {
+    expect(confirmButtonLabel('password')).toBe('Delete account');
+    expect(confirmButtonLabel('apple')).toBe('Confirm with Apple and delete');
+    expect(confirmButtonLabel('google')).toBe('Confirm with Google and delete');
+    expect(DELETE_ACCOUNT_COPY.passwordLabel).toBe('Enter your password');
+    expect(DELETE_ACCOUNT_COPY.wrongPassword).toMatch(/Nothing was deleted/);
   });
 });

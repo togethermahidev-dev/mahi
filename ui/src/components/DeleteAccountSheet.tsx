@@ -15,6 +15,7 @@ import { FREE_TEXT_PREDICTION } from '@/lib/emojiKeyboard';
 import {
   canContinueDeletion,
   canDeleteAccount,
+  confirmButtonLabel,
   DELETE_ACCOUNT_COPY as COPY,
   DELETE_WORD,
   DELETION_CHECKLIST,
@@ -25,6 +26,9 @@ import {
   type DeletionAnswer,
   type DeletionReason,
 } from '@/lib/accountDeletion';
+import { deletionAccount, type DeletionProof } from '@/api/auth';
+import { useAppleSignIn } from '@/hooks/useAppleSignIn';
+import { useGoogleSignIn } from '@/hooks/useGoogleSignIn';
 import { themeColors } from '@/hooks/useAppTheme';
 import { ChoiceMark, choiceDrawHere } from '@/components/NativeChoice';
 import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
@@ -45,22 +49,29 @@ interface DeleteAccountSheetProps {
   dark: boolean;
   /** The deletion is on its way: nothing can be changed or sent twice. */
   busy: boolean;
+  /** Why the last try deleted nothing (a wrong password, say), shown under the button. */
+  error: string;
   onClose: () => void;
-  /** Delete account was tapped, with every line ticked and the word typed. */
-  onDelete: (answer: DeletionAnswer) => void;
+  /**
+   * Delete account was tapped, with every line ticked, the word typed and it confirmed it's them:
+   * the password typed, or (an Apple or Google account) signed in with Apple or Google again.
+   */
+  onDelete: (answer: DeletionAnswer, proof: DeletionProof) => void;
 }
 
 /**
  * "Delete account", in the app's usual page sheet (owner, 2026-10-13: make it harder to do, and
  * ask why). Two steps: why you're leaving (one quick pick;
  * "Something else" takes up to 180 characters of your own words), then tick each thing that is
- * deleted and type the word. Nothing is sent until the last button. The keyboard never covers a
+ * deleted, type the word and confirm it's you (S-044: your password, or Apple or Google again for
+ * an account without one). Nothing is sent until the last button. The keyboard never covers a
  * field or its button: the page scrolls clear of it.
  */
 export default function DeleteAccountSheet({
   visible,
   dark,
   busy,
+  error,
   onClose,
   onDelete,
 }: DeleteAccountSheetProps): React.JSX.Element {
@@ -75,13 +86,13 @@ export default function DeleteAccountSheet({
       {/* A Modal is its own native window, with its own insets. The sheet mounts on open, so a
           half-finished try never carries over to the next one. */}
       <SafeAreaProvider style={{ backgroundColor: bg }}>
-        <Sheet dark={dark} busy={busy} onClose={onClose} onDelete={onDelete} />
+        <Sheet dark={dark} busy={busy} error={error} onClose={onClose} onDelete={onDelete} />
       </SafeAreaProvider>
     </Modal>
   );
 }
 
-function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 'visible'>) {
+function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheetProps, 'visible'>) {
   const { bg, text, muted, border, accent, dangerText } = themeColors(dark);
   const surface = dark ? COLORS.surfaceDark : COLORS.paper;
   const iconSurface = dark
@@ -94,10 +105,45 @@ function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 
   const [note, setNote] = useState('');
   const [ticked, setTicked] = useState<boolean[]>(() => DELETION_CHECKLIST.map(() => false));
   const [typed, setTyped] = useState('');
+  const [password, setPassword] = useState('');
+
+  // How this account confirms it's them: read once, while step 1 is open.
+  const [account, setAccount] = useState<Awaited<ReturnType<typeof deletionAccount>>>(null);
+  useEffect(() => {
+    let live = true;
+    void deletionAccount().then((found) => live && setAccount(found));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const method = account?.method ?? 'password';
+  const apple = useAppleSignIn();
+  const google = useGoogleSignIn();
+  const provider = method === 'apple' ? apple : method === 'google' ? google : null;
+  const providerReady =
+    method === 'apple' ? apple.sdk != null : method === 'google' && google.ready;
+  const confirming = busy || (provider?.busy ?? false);
+  const shownError = error || provider?.error || '';
 
   const counter = deletionNoteCounter(note);
   const canContinue = canContinueDeletion(reason, note);
-  const canDelete = canDeleteAccount(ticked, typed) && !busy;
+  const canDelete =
+    canDeleteAccount(ticked, typed, method === 'password' ? password : null) &&
+    account !== null &&
+    !confirming;
+
+  const confirmAndDelete = async () => {
+    if (!reason || !account) return;
+    const answer = deletionAnswer(reason, note);
+    if (method === 'password') {
+      onDelete(answer, { password });
+      return;
+    }
+    // Apple or Google again gives the fresh sign-in. A build without the library goes on with the
+    // sign-in it has; the server then says whether it is recent enough.
+    if (providerReady && provider && !(await provider.signIn())) return;
+    onDelete(answer, { userId: account.id });
+  };
 
   // A line you tick: the phone's checkbox (a switch on an iPhone, at the row's end), else ours.
   const markAtEnd = choiceDrawHere('list') === 'apple';
@@ -324,6 +370,31 @@ function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 
               />
             </View>
 
+            {method === 'password' ? (
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: text }]}>{COPY.passwordLabel}</Text>
+                <Text style={[styles.help, { color: muted }]}>{COPY.passwordHelp}</Text>
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  editable={!busy}
+                  secureTextEntry
+                  textContentType="password"
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  returnKeyType="done"
+                  keyboardAppearance={dark ? 'dark' : 'light'}
+                  placeholderTextColor={muted}
+                  style={[styles.word, { color: text, borderColor: border }]}
+                  accessibilityLabel={COPY.passwordLabel}
+                />
+              </View>
+            ) : (
+              <Text style={[styles.help, { color: muted }]}>{COPY.providerHelp}</Text>
+            )}
+
             <Pressable
               style={({ pressed }) => [
                 styles.button,
@@ -331,21 +402,32 @@ function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 
                 pressed && styles.pressed,
                 !canDelete && styles.disabled,
               ]}
-              onPress={() => {
-                if (reason) onDelete(deletionAnswer(reason, note));
-              }}
+              onPress={() => void confirmAndDelete()}
               disabled={!canDelete}
               accessibilityRole="button"
-              accessibilityLabel={busy ? COPY.busy : COPY.confirm}
+              accessibilityLabel={busy ? COPY.busy : confirmButtonLabel(method)}
               accessibilityHint={
-                canDelete || busy ? undefined : 'Tick every line and type delete first'
+                canDelete || confirming
+                  ? undefined
+                  : method === 'password'
+                    ? 'Tick every line, type delete and enter your password first'
+                    : 'Tick every line and type delete first'
               }
-              accessibilityState={{ disabled: !canDelete, busy }}
+              accessibilityState={{ disabled: !canDelete, busy: confirming }}
             >
               <Text style={[styles.buttonText, { color: bg }]}>
-                {busy ? COPY.busy : COPY.confirm}
+                {busy ? COPY.busy : confirmButtonLabel(method)}
               </Text>
             </Pressable>
+            {shownError ? (
+              <Text
+                style={[styles.help, { color: dangerText }]}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+              >
+                {shownError}
+              </Text>
+            ) : null}
           </>
         )}
       </ScrollView>
