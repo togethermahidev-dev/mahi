@@ -37,11 +37,12 @@ enum MahiTokens {
   // DURATION
   static let d200: Double = 0.2 // DURATION.d200 (ms in tokens.ts, seconds here)
 
-  // Inter, the app's one typeface (FONTS in src/constants/fonts.ts). The .ttf files sit next to
-  // this file and are listed under UIAppFonts in Info.plist.
-  static let regular = "Inter-Regular"   // FONTS.regular
-  static let semiBold = "Inter-SemiBold" // FONTS.semiBold
-  static let bold = "Inter-Bold"         // FONTS.bold
+  // Montserrat, the app's one typeface (FONTS in src/constants/fonts.ts): headings Medium, words
+  // Regular, buttons and emphasis SemiBold. The .ttf files sit next to this file and are listed
+  // under UIAppFonts in Info.plist.
+  static let regular = "Montserrat-Regular"   // FONTS.regular
+  static let medium = "Montserrat-Medium"     // FONTS.medium
+  static let semiBold = "Montserrat-SemiBold" // FONTS.semiBold
 }
 
 /// The light or dark colours, as themeColors(dark) in the app.
@@ -69,7 +70,7 @@ extension UIColor {
 }
 
 extension Font {
-  static func inter(_ name: String, _ size: CGFloat) -> Font {
+  static func mahi(_ name: String, _ size: CGFloat) -> Font {
     .custom(name, size: size)
   }
 }

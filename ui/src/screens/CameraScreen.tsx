@@ -70,7 +70,7 @@ import {
 import TaggedBubbleStack from '@/components/TaggedBubbleStack';
 import OpenTagsBanner from '@/components/OpenTagsBanner';
 import Avatar from '@/components/Avatar';
-import { CameraIcon, LockIcon, NativeIcon } from '@/components/ScreenIcons';
+import { CameraIcon, CheckIcon, LockIcon, NativeIcon } from '@/components/ScreenIcons';
 import {
   mahiPointsWords,
   pointCelebration,
@@ -1427,7 +1427,7 @@ function TagUserRow({
         </Text>
         {nudge ? <Text style={[styles.tagRowNudge, { color: accent }]}>{nudge}</Text> : null}
       </View>
-      {selected ? <Text style={styles.tagRowCheck}>✓</Text> : null}
+      {selected ? <CheckIcon size={ICON_SIZE.i20} color={COLORS.accent} /> : null}
     </Pressable>
   );
 }
@@ -4146,10 +4146,6 @@ const styles = StyleSheet.create({
   tagRowNudge: {
     ...TYPOGRAPHY.microStrong,
     marginTop: SPACE.s2,
-  },
-  tagRowCheck: {
-    ...GLYPH.icon,
-    color: COLORS.accent,
   },
   // ── Permissions ───────────────────────────────────────────────────────────
   permissionCenter: {

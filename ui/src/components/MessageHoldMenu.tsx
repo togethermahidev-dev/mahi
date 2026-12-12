@@ -351,7 +351,7 @@ function MaterialHoldSheet({
 
 const styles = StyleSheet.create({
   heartWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  // Inter Tight carries no emoji glyphs: the phone's own emoji font draws the heart.
+  // Montserrat carries no emoji glyphs: the phone's own emoji font draws the heart.
   heart: { ...GLYPH.hero },
   fill: { flex: 1, justifyContent: 'flex-end' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: withAlpha(COLORS.black, ALPHA.a45) },

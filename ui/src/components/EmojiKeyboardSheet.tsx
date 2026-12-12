@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   help: { ...TYPOGRAPHY.small },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.s8 },
   input: {
-    // Inter Tight carries no emoji glyphs: the phone's own emoji font draws what is typed.
+    // Montserrat carries no emoji glyphs: the phone's own emoji font draws what is typed.
     ...GLYPH.emoji,
     flex: 1,
     minHeight: SIZE.z52,

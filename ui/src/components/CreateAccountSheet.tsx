@@ -922,10 +922,10 @@ export default function CreateAccountSheet({
                 <Text style={[styles.fieldNote, { color: muted }]}>Checking…</Text>
               )}
               {usernameStatus === 'available' && (
-                <Text style={[styles.fieldNote, { color: green }]}>✓ Available</Text>
+                <Text style={[styles.fieldNote, { color: green }]}>Available</Text>
               )}
               {usernameStatus === 'taken' && (
-                <Text style={[styles.fieldNote, { color: red }]}>✗ Already taken</Text>
+                <Text style={[styles.fieldNote, { color: red }]}>Already taken</Text>
               )}
               {usernameStatus === 'invalid' && (
                 <Text style={[styles.fieldNote, { color: red }]}>{usernameProblem(username)}</Text>

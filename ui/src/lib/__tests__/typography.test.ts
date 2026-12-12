@@ -6,15 +6,17 @@ import { POINTS_NUMBER, PROFILE, SEGMENTED } from '@/constants/tokens';
 
 // The type scale the owner chose for the whole app (2026-10-10, decision #195), pinned value for
 // value: size, line height, weight, letter spacing. Change this table and the tokens together.
+// Weights since the move to Montserrat (owner, 2026-12-12): every heading Medium (500), words
+// Regular (400), buttons, emphasis and numbers SemiBold (600).
 const SCALE: Record<string, [size: number, line: number, weight: number, tracking: number]> = {
-  display: [32, 40, 800, -0.5],
-  screenTitle: [28, 34, 800, 0.2],
-  h1: [24, 32, 700, -0.5],
-  h2: [20, 28, 700, -0.3],
-  h3: [17, 24, 600, 0],
-  h4: [15, 22, 600, 0],
+  display: [32, 40, 500, -0.5],
+  screenTitle: [28, 34, 500, 0.2],
+  h1: [24, 32, 500, -0.5],
+  h2: [20, 28, 500, -0.3],
+  h3: [17, 24, 500, 0],
+  h4: [15, 22, 500, 0],
   subtitle: [15, 22, 500, 0],
-  sheetTitle: [16, 22, 600, 0],
+  sheetTitle: [16, 22, 500, 0],
   postBody: [17, 24, 500, 0],
   composerInput: [19, 26, 400, 0],
   bodyLarge: [16, 22, 400, 0],
@@ -22,7 +24,7 @@ const SCALE: Record<string, [size: number, line: number, weight: number, trackin
   body: [14, 20, 400, 0],
   bodyMedium: [14, 20, 500, 0],
   bodyStrong: [14, 20, 600, 0],
-  bodyBold: [14, 20, 700, 0],
+  bodyBold: [14, 20, 600, 0],
   small: [13, 18, 400, 0],
   label: [13, 18, 500, 0],
   labelStrong: [13, 18, 600, 0],
@@ -31,8 +33,8 @@ const SCALE: Record<string, [size: number, line: number, weight: number, trackin
   captionStrong: [12, 16, 600, 0.1],
   micro: [11, 14, 400, 0],
   microStrong: [11, 14, 600, 0],
-  badge: [11, 14, 700, 0],
-  button: [14, 20, 700, 0.5],
+  badge: [11, 14, 600, 0],
+  button: [14, 20, 600, 0.5],
   buttonSmall: [12, 16, 600, 0.3],
   pillLabel: [17, 24, 600, 0],
   tabLabel: [17, 24, 600, 0],
@@ -45,32 +47,28 @@ const SCALE: Record<string, [size: number, line: number, weight: number, trackin
 // Where the owner has since set his own value. Sheet titles: "Keep
 // them at 22" (owner, 2026-10-10, on Friends, Follow requests and Edit caption).
 const OWNER: typeof SCALE = {
-  sheetTitle: [22, 28, 700, 0],
+  sheetTitle: [22, 28, 500, 0],
 };
 
 const FACE_BY_WEIGHT: Record<number, string> = {
   400: FONTS.regular,
   500: FONTS.medium,
   600: FONTS.semiBold,
-  700: FONTS.bold,
-  800: FONTS.extraBold,
 };
 
 // Each face is named exactly as its font file names itself (its PostScript name). React Native's
 // text finds a face under any name it was loaded with, but Apple's own text (the rolling points
 // number, the tag banner's clock) looks a font up by that real name only.
 const FACE_FILE: Record<keyof typeof FONTS, string> = {
-  regular: '400Regular/InterTight_400Regular',
-  medium: '500Medium/InterTight_500Medium',
-  semiBold: '600SemiBold/InterTight_600SemiBold',
-  bold: '700Bold/InterTight_700Bold',
-  extraBold: '800ExtraBold/InterTight_800ExtraBold',
+  regular: '400Regular/Montserrat_400Regular',
+  medium: '500Medium/Montserrat_500Medium',
+  semiBold: '600SemiBold/Montserrat_600SemiBold',
 };
 
 /** The name a font file gives itself (name table, id 6), which is what the phone knows it by. */
 function postScriptName(file: string): string {
   // Resolved, not joined to a path: node_modules sits at the workspace root, above ui/.
-  const font = readFileSync(require.resolve(`@expo-google-fonts/inter-tight/${file}.ttf`));
+  const font = readFileSync(require.resolve(`@expo-google-fonts/montserrat/${file}.ttf`));
   let table = 0;
   for (let i = 0; i < font.readUInt16BE(4); i++)
     if (font.toString('latin1', 12 + i * 16, 16 + i * 16) === 'name')
@@ -92,14 +90,14 @@ function postScriptName(file: string): string {
 }
 
 describe("the app's typeface", () => {
-  it('is Inter Tight in five weights', () => {
-    expect(FONT_FAMILY).toBe('Inter Tight');
+  // Owner, 2026-12-12: "Montserrat Medium (500) is the native font for Mahi; headers use it;
+  // replace the current font everywhere."
+  it('is Montserrat in three weights', () => {
+    expect(FONT_FAMILY).toBe('Montserrat');
     expect(FONTS).toEqual({
-      regular: 'InterTight-Regular',
-      medium: 'InterTight-Medium',
-      semiBold: 'InterTight-SemiBold',
-      bold: 'InterTight-Bold',
-      extraBold: 'InterTight-ExtraBold',
+      regular: 'Montserrat-Regular',
+      medium: 'Montserrat-Medium',
+      semiBold: 'Montserrat-SemiBold',
     });
   });
 
@@ -107,16 +105,18 @@ describe("the app's typeface", () => {
     expect(postScriptName(file)).toBe(FONTS[key as keyof typeof FONTS]);
   });
 
-  it('loads each face under that name in App.tsx, and only the five it uses', () => {
+  it('loads each face under that name in App.tsx, and only the three it uses', () => {
     const app = readFileSync(join(__dirname, '..', '..', '..', 'App.tsx'), 'utf8');
     const loaded = /useFonts\(\{([^}]*)\}\)/.exec(app)?.[1] ?? '';
     for (const [key, file] of Object.entries(FACE_FILE)) {
       const [folder, face] = file.split('/');
       expect(loaded).toContain(`[FONTS.${key}]: ${face}`);
-      expect(app).toContain(`from '@expo-google-fonts/inter-tight/${folder}'`);
+      expect(app).toContain(`from '@expo-google-fonts/montserrat/${folder}'`);
     }
     // The package's own index pulls in all 18 faces, italics included: never import from it.
-    expect(app).not.toContain("from '@expo-google-fonts/inter-tight'");
+    expect(app).not.toContain("from '@expo-google-fonts/montserrat'");
+    // The old typeface is gone from the app.
+    expect(app).not.toContain('inter-tight');
   });
 });
 
@@ -141,7 +141,7 @@ describe('the named text styles', () => {
     for (const left of ['tiny', 'overline', 'mono']) expect(names).not.toContain(left);
   });
 
-  it('keeps every style at 11 or more, in an Inter Tight face, with no capitals', () => {
+  it('keeps every style at 11 or more, in a Montserrat face, with no capitals', () => {
     const faces = Object.values(FONTS) as string[];
     for (const token of Object.values(TYPOGRAPHY)) {
       expect(token.fontSize).toBeGreaterThanOrEqual(11);
@@ -165,10 +165,11 @@ describe('pictures drawn as text', () => {
 });
 
 describe("Mahi's own additions", () => {
-  // A section heading is sentence case at the small size, never a capitals overline.
+  // A section heading is sentence case at the small size, never a capitals overline; a heading,
+  // so Medium like every other.
   it('has a sentence-case section heading', () => {
     expect(TYPOGRAPHY.sectionHeader.fontSize).toBe(13);
-    expect(TYPOGRAPHY.sectionHeader.fontFamily).toBe(FONTS.semiBold);
+    expect(TYPOGRAPHY.sectionHeader.fontFamily).toBe(FONTS.medium);
   });
 
   it('gives a one-line field the input size and face, with no line height to clip it', () => {
@@ -181,7 +182,7 @@ describe("Mahi's own additions", () => {
 // Mahi's drawn lettering is not running text and has no place in the scale: the MAHI wordmark, the FEED
 // cue and the numerals inside drawn circles ("+1", a step number). Each keeps the size it was drawn at.
 describe("Mahi's drawn lettering", () => {
-  it('keeps the wordmark, the FEED cue and the numerals at their drawn sizes, in the bold face', () => {
+  it('keeps the wordmark, the FEED cue and the numerals at their drawn sizes, in the semi-bold face', () => {
     const sizes = Object.fromEntries(
       Object.entries(LETTERING).map(([name, l]) => [name, [l.fontSize, l.letterSpacing]])
     );
@@ -196,7 +197,7 @@ describe("Mahi's drawn lettering", () => {
       numeralSmall: [15, 0],
       numeralTiny: [13, 0],
     });
-    for (const l of Object.values(LETTERING)) expect(l.fontFamily).toBe(FONTS.bold);
+    for (const l of Object.values(LETTERING)) expect(l.fontFamily).toBe(FONTS.semiBold);
   });
 });
 

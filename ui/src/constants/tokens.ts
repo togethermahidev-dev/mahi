@@ -609,10 +609,10 @@ export const ACCOUNT_DELETION = {
 } as const;
 
 export const POINTS_NUMBER = {
-  /** Each digit keeps this share of the text size: Inter Tight's widest digit (extra-bold, 0.681). */
+  /** Each digit keeps this share of the text size: Montserrat's widest digit (semi-bold, 0.679). */
   digitWidth: 0.69,
-  /** Apple's rolling digits are one natural Inter Tight line tall (ascent + descent, 1.21 of the size). */
-  lineShare: 1.21,
+  /** Apple's rolling digits are one natural Montserrat line tall (ascent + descent, 1.219 of the size). */
+  lineShare: 1.22,
   /** The words beside a number wrap to this many lines, shrinking to this share before a cut. */
   wordsLines: 2,
   wordsMinScale: 0.85,

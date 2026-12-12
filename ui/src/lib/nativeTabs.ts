@@ -77,7 +77,7 @@ export function cameraBadge(
 }
 
 /**
- * The tab titles in Inter Tight, like every other word in the app (owner, 2026-10-05): the face of
+ * The tab titles in Montserrat, like every other word in the app (owner, 2026-10-05): the face of
  * the small button style. The size stays the phone's own.
  */
 const TAB_TITLE = { tabBarItemTitleFontFamily: TYPOGRAPHY.buttonSmall.fontFamily };

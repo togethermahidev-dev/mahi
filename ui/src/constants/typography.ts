@@ -9,6 +9,9 @@ import { FONT_SIZE, LINE_HEIGHT, TRACKING } from './tokens';
  * screen uses the same style, and nothing else sets a text size or a face. If a place needs a
  * style that isn't here, add it here. The face carries the weight; no style sets a weight on top.
  *
+ * Montserrat since 2026-12-12 (owner): every title and heading is Medium (500), running words
+ * Regular (400), buttons, emphasis and numbers SemiBold (600).
+ *
  * Not in the scale on purpose: any 10pt style (Mahi keeps text at 11 or more), a capitals
  * `overline` (Mahi writes in sentence case) and a monospace style (one typeface).
  */
@@ -18,19 +21,19 @@ const style = (fontFamily: string, fontSize: number, lineHeight: number, letterS
 export const TYPOGRAPHY = {
   // ─── Titles ────────────────────────────────────────────────────────────────
   /** Hero numbers and big statements (32). */
-  display: style(FONTS.extraBold, FONT_SIZE.f32, LINE_HEIGHT.l40, -TRACKING.t0_5),
-  /** A page's title: Messages, Alerts, Settings (28, the heaviest face). */
-  screenTitle: style(FONTS.extraBold, FONT_SIZE.f28, LINE_HEIGHT.l34, TRACKING.t0_2),
-  h1: style(FONTS.bold, FONT_SIZE.f24, LINE_HEIGHT.l32, -TRACKING.t0_5),
-  h2: style(FONTS.bold, FONT_SIZE.f20, LINE_HEIGHT.l28, -TRACKING.t0_3),
-  h3: style(FONTS.semiBold, FONT_SIZE.f17, LINE_HEIGHT.l24),
-  h4: style(FONTS.semiBold, FONT_SIZE.f15, LINE_HEIGHT.l22),
+  display: style(FONTS.medium, FONT_SIZE.f32, LINE_HEIGHT.l40, -TRACKING.t0_5),
+  /** A page's title: Messages, Alerts, Settings (28). */
+  screenTitle: style(FONTS.medium, FONT_SIZE.f28, LINE_HEIGHT.l34, TRACKING.t0_2),
+  h1: style(FONTS.medium, FONT_SIZE.f24, LINE_HEIGHT.l32, -TRACKING.t0_5),
+  h2: style(FONTS.medium, FONT_SIZE.f20, LINE_HEIGHT.l28, -TRACKING.t0_3),
+  h3: style(FONTS.medium, FONT_SIZE.f17, LINE_HEIGHT.l24),
+  h4: style(FONTS.medium, FONT_SIZE.f15, LINE_HEIGHT.l22),
   subtitle: style(FONTS.medium, FONT_SIZE.f15, LINE_HEIGHT.l22),
   /**
-   * A sheet's, pop-up's or pushed page's title: 22 bold, the owner's own value (2026-10-10:
+   * A sheet's, pop-up's or pushed page's title: 22, the owner's own value (2026-10-10:
    * "Keep them at 22").
    */
-  sheetTitle: style(FONTS.bold, FONT_SIZE.f22, LINE_HEIGHT.l28),
+  sheetTitle: style(FONTS.medium, FONT_SIZE.f22, LINE_HEIGHT.l28),
 
   // ─── Body ──────────────────────────────────────────────────────────────────
   /** The words of a post on its card (17, medium). */
@@ -46,8 +49,8 @@ export const TYPOGRAPHY = {
   bodyMedium: style(FONTS.medium, FONT_SIZE.f14, LINE_HEIGHT.l20),
   /** Body at semi-bold: names, row titles. */
   bodyStrong: style(FONTS.semiBold, FONT_SIZE.f14, LINE_HEIGHT.l20),
-  /** Body at bold: emphasised words inside a line. */
-  bodyBold: style(FONTS.bold, FONT_SIZE.f14, LINE_HEIGHT.l20),
+  /** Body at the strongest weight: emphasised words inside a line. */
+  bodyBold: style(FONTS.semiBold, FONT_SIZE.f14, LINE_HEIGHT.l20),
   /** Small regular text: secondary lines (13). */
   small: style(FONTS.regular, FONT_SIZE.f13, LINE_HEIGHT.l18),
   label: style(FONTS.medium, FONT_SIZE.f13, LINE_HEIGHT.l18),
@@ -62,16 +65,16 @@ export const TYPOGRAPHY = {
   micro: style(FONTS.regular, FONT_SIZE.f11, LINE_HEIGHT.l14),
   /** The smallest emphasis: counts (11). */
   microStrong: style(FONTS.semiBold, FONT_SIZE.f11, LINE_HEIGHT.l14),
-  /** Count badges on tabs and icons (11, bold). */
-  badge: style(FONTS.bold, FONT_SIZE.f11, LINE_HEIGHT.l14),
+  /** Count badges on tabs and icons (11, semi-bold). */
+  badge: style(FONTS.semiBold, FONT_SIZE.f11, LINE_HEIGHT.l14),
   /**
    * The heading above a group of rows (Preferences, Today, Earlier): sentence case at the small
-   * semi-bold size, where other apps use a capitals overline.
+   * size in the heading face, where other apps use a capitals overline.
    */
-  sectionHeader: style(FONTS.semiBold, FONT_SIZE.f13, LINE_HEIGHT.l18),
+  sectionHeader: style(FONTS.medium, FONT_SIZE.f13, LINE_HEIGHT.l18),
 
   // ─── Controls ──────────────────────────────────────────────────────────────
-  button: style(FONTS.bold, FONT_SIZE.f14, LINE_HEIGHT.l20, TRACKING.t0_5),
+  button: style(FONTS.semiBold, FONT_SIZE.f14, LINE_HEIGHT.l20, TRACKING.t0_5),
   buttonSmall: style(FONTS.semiBold, FONT_SIZE.f12, LINE_HEIGHT.l16, TRACKING.t0_3),
   /** Every action pill's label (17). */
   pillLabel: style(FONTS.semiBold, FONT_SIZE.f17, LINE_HEIGHT.l24),
@@ -117,10 +120,10 @@ export const FIELD_TEXT = {
 /**
  * Mahi's drawn lettering: not running text, so not part of the scale. The MAHI wordmark,
  * the FEED cue, and the numerals inside drawn circles ("+1", a step number). Each keeps the size
- * it was drawn at, in the bold face; none sets a line height.
+ * it was drawn at, in the semi-bold face; none sets a line height.
  */
 const lettering = (fontSize: number, letterSpacing = 0) =>
-  ({ fontFamily: FONTS.bold, fontSize, letterSpacing }) as const;
+  ({ fontFamily: FONTS.semiBold, fontSize, letterSpacing }) as const;
 
 export const LETTERING = {
   /** MAHI on the front door. */

@@ -22,10 +22,10 @@ const TEXT_TAGS = new Set(['Text', 'TextInput', 'Animated.Text']);
 
 /**
  * Text that would fall back to the phone's own font (San Francisco / Roboto): a style that sets a
- * text size without an Inter Tight face, or a Text whose own styles never name one. Styles passed in from
+ * text size without an Montserrat face, or a Text whose own styles never name one. Styles passed in from
  * outside can't be read here and count as fine; nested Text takes its parent's face.
  */
-function textWithoutInter(file: string): string[] {
+function textWithoutFace(file: string): string[] {
   const sf = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const at = (n: ts.Node) =>
     `${rel(file)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
@@ -46,7 +46,7 @@ function textWithoutInter(file: string): string[] {
   };
   collect(sf);
 
-  // 'yes' names an Inter Tight face, 'no' certainly doesn't, 'unknown' can't be read from here.
+  // 'yes' names an Montserrat face, 'no' certainly doesn't, 'unknown' can't be read from here.
   const face = (e: ts.Expression | undefined): 'yes' | 'no' | 'unknown' => {
     if (!e) return 'no';
     if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e)) return face(e.expression);
@@ -106,11 +106,11 @@ function textWithoutInter(file: string): string[] {
   return found;
 }
 
-/** Every character Inter Tight can draw, read from the font file's character map (formats 4 and 12). */
-function interCharacters(): Set<number> {
+/** Every character Montserrat can draw, read from the font file's character map (formats 4 and 12). */
+function fontCharacters(): Set<number> {
   // Resolved, not joined to a path: node_modules sits at the workspace root, above ui/.
   const font = readFileSync(
-    require.resolve('@expo-google-fonts/inter-tight/400Regular/InterTight_400Regular.ttf')
+    require.resolve('@expo-google-fonts/montserrat/400Regular/Montserrat_400Regular.ttf')
   );
   const chars = new Set<number>();
   let cmap = 0;
@@ -148,8 +148,8 @@ function interCharacters(): Set<number> {
  */
 const EMOJI_CHAR = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}‍️⃣]/u;
 
-/** Characters in the app's own words (strings and JSX text, not comments) that Inter Tight lacks. */
-function charactersOutsideInter(file: string, inter: Set<number>): string[] {
+/** Characters in the app's own words (strings and JSX text, not comments) that Montserrat lacks. */
+function charactersOutsideFont(file: string, drawn: Set<number>): string[] {
   const sf = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const found: string[] = [];
   const visit = (n: ts.Node) => {
@@ -162,7 +162,7 @@ function charactersOutsideInter(file: string, inter: Set<number>): string[] {
       ts.isTemplateTail(n)
     )
       for (const ch of n.text)
-        if (!/\s/.test(ch) && !EMOJI_CHAR.test(ch) && !inter.has(ch.codePointAt(0)!))
+        if (!/\s/.test(ch) && !EMOJI_CHAR.test(ch) && !drawn.has(ch.codePointAt(0)!))
           found.push(
             `${rel(file)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${ch}`
           );
@@ -185,7 +185,7 @@ describe('fonts', () => {
     expect(Object.values(FONTS).filter((f) => /italic/i.test(f))).toEqual([]);
   });
 
-  // The weight is the Inter Tight face itself; fontWeight or fontStyle on top makes Android (and SVG
+  // The weight is the Montserrat face itself; fontWeight or fontStyle on top makes Android (and SVG
   // text) fall back to the phone's own font or a faked style.
   it('sets no fontWeight or fontStyle — the face carries the weight', () => {
     const offenders = files.filter((f) =>
@@ -195,17 +195,17 @@ describe('fonts', () => {
   });
 
   // The home-screen widget and Live Activity (src/widgets) are drawn by iOS in the widget
-  // extension, which can't load Inter Tight (expo-widgets has no way to add a font to it): their text
-  // is SwiftUI's, in Apple's system font. Everything the app itself draws stays Inter Tight.
-  it('gives every piece of text an Inter Tight face', () => {
+  // extension, which can't load Montserrat (expo-widgets has no way to add a font to it): their text
+  // is SwiftUI's, in Apple's system font. Everything the app itself draws stays Montserrat.
+  it('gives every piece of text an Montserrat face', () => {
     const widgets = join('src', 'widgets', '');
-    expect(files.filter((f) => !f.includes(widgets)).flatMap(textWithoutInter)).toEqual([]);
+    expect(files.filter((f) => !f.includes(widgets)).flatMap(textWithoutFace)).toEqual([]);
   });
 
-  // A character Inter Tight lacks is drawn in the phone's own font, Inter Tight face or not.
-  it('writes only characters Inter Tight can draw', () => {
-    const inter = interCharacters();
-    expect(inter.has('A'.codePointAt(0)!)).toBe(true);
-    expect(files.flatMap((f) => charactersOutsideInter(f, inter))).toEqual([]);
+  // A character Montserrat lacks is drawn in the phone's own font, Montserrat face or not.
+  it('writes only characters Montserrat can draw', () => {
+    const drawn = fontCharacters();
+    expect(drawn.has('A'.codePointAt(0)!)).toBe(true);
+    expect(files.flatMap((f) => charactersOutsideFont(f, drawn))).toEqual([]);
   });
 });

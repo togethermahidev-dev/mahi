@@ -56,6 +56,7 @@ import ShortSheet, { type CloseShortSheet } from '@/components/ShortSheet';
 import ListState from '@/components/ListState';
 import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
 import Avatar from '@/components/Avatar';
+import { CheckIcon } from '@/components/ScreenIcons';
 import {
   ALPHA,
   BORDER_WIDTH,
@@ -377,7 +378,7 @@ function PostShare({
             <>
               <View style={[styles.avatarRing, { borderColor: COLORS.accent }]} />
               <View style={[styles.tick, { borderColor: bg }]}>
-                <Text style={styles.tickText}>✓</Text>
+                <CheckIcon size={ICON_SIZE.i14} color={COLORS.offBlack} />
               </View>
             </>
           ) : null}
@@ -733,10 +734,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tickText: {
-    ...TYPOGRAPHY.captionStrong,
-    color: COLORS.offBlack,
   },
   friendName: {
     ...TYPOGRAPHY.bodyStrong,

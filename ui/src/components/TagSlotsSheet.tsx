@@ -23,6 +23,7 @@ import { noteInviteSent, sendableUrl } from '@/lib/inviteAMate';
 import { useAuthStore } from '@/store';
 import KeyboardInset from '@/components/KeyboardInset';
 import Avatar from '@/components/Avatar';
+import { CheckIcon } from '@/components/ScreenIcons';
 import InviteChannelIcon from '@/components/InviteChannelIcon';
 import { shareTargetLook } from '@/lib/shareSheet';
 import { loadContacts, readDeviceContacts } from '@/lib/contactsModule';
@@ -674,7 +675,7 @@ export default function TagSlotsSheet({
           name={p.display_name ?? p.username}
           handle={`@${p.username}${note ? ` · ${note}` : ''}`}
           avatarUrl={p.avatar_url}
-          end={tagged ? 'Tagged ✓' : action === 'invite' ? 'Ask' : action === 'tag' ? 'Tag' : null}
+          end={tagged ? 'Tagged' : action === 'invite' ? 'Ask' : action === 'tag' ? 'Tag' : null}
           disabled={action === 'none'}
           onPress={() => pressPerson(p)}
         />
@@ -691,7 +692,7 @@ export default function TagSlotsSheet({
           name={row.name}
           handle={`@${a.username} · ${inSlot ? slotStateText(inSlot.state).toLowerCase() : 'on Mahi'}`}
           avatarUrl={a.avatar_url}
-          end={tagged ? 'Tagged ✓' : action === 'invite' ? 'Ask' : action === 'tag' ? 'Tag' : null}
+          end={tagged ? 'Tagged' : action === 'invite' ? 'Ask' : action === 'tag' ? 'Tag' : null}
           disabled={action === 'none' && !tagged}
           onPress={() => pressContact(row)}
         />
@@ -1105,7 +1106,7 @@ function PersonRow({
           <View
             style={[styles.gridCheck, { backgroundColor: colors.text, borderColor: colors.bg }]}
           >
-            <Text style={[styles.gridCheckText, { color: colors.bg }]}>✓</Text>
+            <CheckIcon size={ICON_SIZE.i14} color={colors.bg} />
           </View>
         ) : null}
       </View>
@@ -1307,7 +1308,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gridCheckText: { ...TYPOGRAPHY.badge, color: COLORS.offBlack },
   footer: {
     ...TYPOGRAPHY.small,
     textAlign: 'center',

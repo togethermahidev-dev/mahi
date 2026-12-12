@@ -43,7 +43,7 @@ export default function ReactionRow({
               pressed && styles.pressed,
             ]}
           >
-            {/* Inter Tight carries no emoji glyphs: the phone's own emoji font draws these. */}
+            {/* Montserrat carries no emoji glyphs: the phone's own emoji font draws these. */}
             <Text style={styles.emoji}>{emoji}</Text>
           </Pressable>
         );

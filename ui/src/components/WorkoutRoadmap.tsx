@@ -9,9 +9,10 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import { ALPHA, COLORS, RADIUS, SIZE, SPACE } from '@/constants/tokens';
+import { ALPHA, COLORS, ICON_SIZE, RADIUS, SIZE, SPACE } from '@/constants/tokens';
 import { LETTERING, TYPOGRAPHY } from '@/constants/typography';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { CheckIcon } from '@/components/ScreenIcons';
 import { roadmap, stepAction, type StepAction } from '@/lib/workoutRoadmap';
 
 export default function WorkoutRoadmap({
@@ -82,9 +83,13 @@ export default function WorkoutRoadmap({
                 },
               ]}
             >
-              <Text style={[styles.number, index !== current && { color: colors.bg }]}>
-                {index < current ? '✓' : index + 1}
-              </Text>
+              {index < current ? (
+                <CheckIcon size={ICON_SIZE.i24} color={colors.bg} />
+              ) : (
+                <Text style={[styles.number, index !== current && { color: colors.bg }]}>
+                  {index + 1}
+                </Text>
+              )}
             </View>
             <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
             <Text style={[styles.body, { color: colors.muted }]}>{body}</Text>

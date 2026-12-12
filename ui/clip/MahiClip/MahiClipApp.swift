@@ -72,7 +72,7 @@ struct InviteScreen: View {
             showStore = true
           } label: {
             Text("Get Mahi")
-              .font(.inter(MahiTokens.semiBold, MahiTokens.f17))
+              .font(.mahi(MahiTokens.semiBold, MahiTokens.f17))
               .foregroundStyle(MahiTheme.buttonLabel)
               .frame(maxWidth: .infinity)
               .padding(.vertical, MahiTokens.s18)
@@ -132,11 +132,11 @@ struct InviteScreen: View {
       VStack(alignment: .leading, spacing: 0) {
         if let name = preview.displayName, !name.isEmpty {
           Text(name)
-            .font(.inter(MahiTokens.bold, MahiTokens.f17))
+            .font(.mahi(MahiTokens.semiBold, MahiTokens.f17))
             .foregroundStyle(MahiTheme.text)
         }
         Text("@\(preview.username)")
-          .font(.inter(MahiTokens.regular, MahiTokens.f14))
+          .font(.mahi(MahiTokens.regular, MahiTokens.f14))
           .foregroundStyle(MahiTheme.muted)
       }
     }
@@ -145,11 +145,11 @@ struct InviteScreen: View {
   private func words(_ headline: String, _ line: String) -> some View {
     VStack(alignment: .leading, spacing: MahiTokens.s8) {
       Text(headline)
-        .font(.inter(MahiTokens.bold, MahiTokens.f28))
+        .font(.mahi(MahiTokens.medium, MahiTokens.f28))
         .foregroundStyle(MahiTheme.text)
         .accessibilityAddTraits(.isHeader)
       Text(line)
-        .font(.inter(MahiTokens.semiBold, MahiTokens.f16))
+        .font(.mahi(MahiTokens.semiBold, MahiTokens.f16))
         .foregroundStyle(MahiTheme.text)
         .lineSpacing(MahiTokens.l24 - MahiTokens.f16)
     }

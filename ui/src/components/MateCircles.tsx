@@ -10,6 +10,7 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { usePop } from '@/components/Motion';
+import { CheckIcon } from '@/components/ScreenIcons';
 import { haptic } from '@/lib/haptics';
 import { track } from '@/lib/analytics';
 import { themeColors } from '@/lib/themeColors';
@@ -26,6 +27,7 @@ import {
   BORDER_WIDTH,
   COLORS,
   DURATION,
+  ICON_SIZE,
   MOTION,
   OFFSET,
   RADIUS,
@@ -189,7 +191,7 @@ function Circle({
             </Reanimated.View>
           )}
           <View style={[styles.check, { borderColor: dark ? COLORS.offBlack : COLORS.white }]}>
-            <Text style={styles.checkText}>✓</Text>
+            <CheckIcon size={ICON_SIZE.i14} color={COLORS.offBlack} />
           </View>
         </Reanimated.View>
       </View>
@@ -264,10 +266,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.accent,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  checkText: {
-    ...TYPOGRAPHY.captionStrong,
-    color: COLORS.offBlack,
   },
   caption: {
     ...TYPOGRAPHY.caption,

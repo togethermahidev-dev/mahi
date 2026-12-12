@@ -70,7 +70,7 @@ export default function ReactionBadges({
               pressed && styles.pressed,
             ]}
           >
-            {/* Inter Tight carries no emoji glyphs: the phone's own emoji font draws these. */}
+            {/* Montserrat carries no emoji glyphs: the phone's own emoji font draws these. */}
             <Text style={styles.emoji}>{r.emoji}</Text>
             {r.count > 1 ? (
               <Text style={[styles.count, { color: r.mine ? accentText : muted }]}>{r.count}</Text>

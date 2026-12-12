@@ -7,11 +7,9 @@ LogBox.ignoreLogs(['Tried to register two views with the same name', 'RNDateTime
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 // One face each, from its own folder: the package's index would pull all 18 faces into the update.
-import { InterTight_400Regular } from '@expo-google-fonts/inter-tight/400Regular';
-import { InterTight_500Medium } from '@expo-google-fonts/inter-tight/500Medium';
-import { InterTight_600SemiBold } from '@expo-google-fonts/inter-tight/600SemiBold';
-import { InterTight_700Bold } from '@expo-google-fonts/inter-tight/700Bold';
-import { InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight/800ExtraBold';
+import { Montserrat_400Regular } from '@expo-google-fonts/montserrat/400Regular';
+import { Montserrat_500Medium } from '@expo-google-fonts/montserrat/500Medium';
+import { Montserrat_600SemiBold } from '@expo-google-fonts/montserrat/600SemiBold';
 import { FONTS } from '@/constants/fonts';
 
 import SplashScreenComponent from '@/screens/SplashScreen';
@@ -172,11 +170,9 @@ function App(): React.JSX.Element {
   // One-time tips, the tag reminder and the camera's permission question wait until then.
   useCoachBlock(!onboardingSettled);
   const [fontsLoaded] = useFonts({
-    [FONTS.regular]: InterTight_400Regular,
-    [FONTS.medium]: InterTight_500Medium,
-    [FONTS.semiBold]: InterTight_600SemiBold,
-    [FONTS.bold]: InterTight_700Bold,
-    [FONTS.extraBold]: InterTight_800ExtraBold,
+    [FONTS.regular]: Montserrat_400Regular,
+    [FONTS.medium]: Montserrat_500Medium,
+    [FONTS.semiBold]: Montserrat_600SemiBold,
   });
 
   const { session, isLoading, setSession, setIsLoading } = useAuthStore();

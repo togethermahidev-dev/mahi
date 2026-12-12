@@ -31,12 +31,14 @@ import { useAppleSignIn } from '@/hooks/useAppleSignIn';
 import { useGoogleSignIn } from '@/hooks/useGoogleSignIn';
 import { themeColors } from '@/hooks/useAppTheme';
 import { ChoiceMark, choiceDrawHere } from '@/components/NativeChoice';
+import { CheckIcon } from '@/components/ScreenIcons';
 import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
 import {
   ACCOUNT_DELETION,
   ALPHA,
   BORDER_WIDTH,
   COLORS,
+  ICON_SIZE,
   OFFSET,
   RADIUS,
   SIZE,
@@ -163,7 +165,7 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
             on && { backgroundColor: accent },
           ]}
         >
-          {on ? <Text style={styles.boxTick}>✓</Text> : null}
+          {on ? <CheckIcon size={ICON_SIZE.i14} color={COLORS.offBlack} /> : null}
         </View>
       }
     />
@@ -520,10 +522,6 @@ const styles = StyleSheet.create({
     borderWidth: BORDER_WIDTH.w2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  boxTick: {
-    ...TYPOGRAPHY.captionStrong,
-    color: COLORS.offBlack,
   },
   field: {
     gap: SPACE.s8,
