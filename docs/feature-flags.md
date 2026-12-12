@@ -13,7 +13,7 @@ moment that thing is live).
 **State in PostHog (checked and changed 2026-12-12, project 130791):**
 - **On at 100%:** every switch the code reads, except the six below. Turned on that day: `video-posts`,
   `siri-shortcuts`, `spotlight`, `control-post-workout`, `live-activity`; created on: `push-core`,
-  `social-invites`, `recent-searches`, `push-actions`, `profile-links`.
+  `social-invites`, `recent-searches`, `push-actions`, `profile-links`, `quick-actions`.
 - **Off, owner's choice:** `auth-google-signin`, `auth-apple-signin`.
 - **Off, account not set up:** `purchases` (RevenueCat), `identity-verification` (Didit).
 - **Created at 100% but switched off until the owner's database push:** `late-posts`, `quiet-posts` (their
@@ -76,7 +76,7 @@ if (!videoOn) return null;
 
 ## The flags
 
-18 keys, every one read by code. (Suggested follows have no flag: they are always on. Nor do the 12.12 additions — message requests, caption edits, shared post links and the crew strip are standard for everyone. Nor do the twelve switches removed on 2026-10-07 — see [Removed from code 2026-10-07](#removed-from-code-2026-10-07) — nor `feed-rows` and the twenty switches made standard on 2026-10-15 — see [Removed from code 2026-10-15](#removed-from-code-2026-10-15).)
+19 keys, every one read by code. (Suggested follows have no flag: they are always on. Nor do the 12.12 additions — message requests, caption edits, shared post links and the crew strip are standard for everyone. Nor do the twelve switches removed on 2026-10-07 — see [Removed from code 2026-10-07](#removed-from-code-2026-10-07) — nor `feed-rows` and the twenty switches made standard on 2026-10-15 — see [Removed from code 2026-10-15](#removed-from-code-2026-10-15).)
 
 **Tag loop** (keys map to [tag-loop-plan.md](./tag-loop-plan.md) phases; they hide UI only — server rules
 are switched in the `app_config` table):
@@ -359,6 +359,10 @@ tag answered, invite joined) offers "View profile". Each button only opens Mahi 
 writes anything or asks to type. Off: the phone takes the buttons away and a pushed button goes where a tap goes.
 The server names the button set on every push (`supabase/functions/send-push/categories.ts`, harmless where the
 phone has no buttons). `ui/src/lib/pushActions.ts`, `ui/src/lib/push.ts`, `ui/src/hooks/usePushRouting.ts`.
+
+**Long press on the app icon:** `quick-actions` (**default on in code, on at 100% in PostHog since 2026-12-12**,
+added 2026-12-12; needs the 1.0.0 build). On: Post a workout, Find mates and Messages; each only opens its page.
+Off: the icon offers nothing. `ui/src/hooks/useQuickActions.ts`, `ui/src/lib/quickActions.ts` (decision #261).
 
 **The phone's own short sheet:** `native-short-sheets` (**default on in code since 2026-12-12, on in PostHog**, added 2026-10-10; owner, on
 Invite a friend: "The sheet have like a weird overlay does it use the native sheet?"). On, on an iPhone build
