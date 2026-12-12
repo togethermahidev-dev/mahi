@@ -65,12 +65,17 @@ const KNOWN: Record<string, string> = {
   'admins only': 'Only admins can do this.',
   'staff only': 'Only staff can do this.',
   'a reason is needed': 'A reason is needed.',
+  'staff need the second step': 'Sign in again with your authenticator code first.',
 };
+
+// Refusals whose message is already plain words: 22023 (a bad or missing value) and 55000 (the
+// item isn't in the state the action needs, e.g. restoring a comment that isn't removed).
+const PLAIN_CODES = new Set(['22023', '55000']);
 
 /** A server error in plain words. */
 export function errorText(error: { code?: string; message?: string }): string {
   const message = error.message ?? '';
   if (KNOWN[message]) return KNOWN[message];
-  if (error.code === '22023' && message) return message.charAt(0).toUpperCase() + message.slice(1) + '.';
+  if (error.code && PLAIN_CODES.has(error.code) && message) return message.charAt(0).toUpperCase() + message.slice(1) + '.';
   return `Something went wrong: ${message || 'no details'}`;
 }

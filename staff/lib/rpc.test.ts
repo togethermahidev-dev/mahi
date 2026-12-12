@@ -84,3 +84,15 @@ test('server errors become plain words', () => {
   assert.equal(errorText({ code: '22023', message: 'a reason is needed' }), 'A reason is needed.');
   assert.equal(errorText({ message: 'boom' }), 'Something went wrong: boom');
 });
+
+test('a staff session without the authenticator code is told to give it', () => {
+  assert.equal(
+    errorText({ code: '42501', message: 'staff need the second step' }),
+    'Sign in again with your authenticator code first.',
+  );
+});
+
+test("an undo on something that isn't in the state it undoes says why in plain words", () => {
+  // Restore and show-again refuse anything not hidden or removed (55000: wrong state).
+  assert.equal(errorText({ code: '55000', message: 'that post is not hidden' }), 'That post is not hidden.');
+});
