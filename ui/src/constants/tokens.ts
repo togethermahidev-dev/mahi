@@ -934,3 +934,15 @@ export function materialGlyphStyle(fontFamily: string, size: number) {
 export const NATIVE_ICONS = {
   tabWaitMs: 1500,
 } as const;
+
+// ── Native settings controls (sdk-58) ──
+// Settings drawn with the phone's own controls (src/lib/settingsControls.ts).
+export const NATIVE_SETTINGS = {
+  /** The phone's back and close marks in Settings' header. */
+  headerIcon: ICON_SIZE.i20,
+  /** The phone's chevron at the end of a row: smaller than the words, as in the phone's Settings. */
+  rowChevron: ICON_SIZE.i14,
+  /** The sun or moon beside the phone's dark mode switch, and the gap between them. */
+  themeIcon: ICON_SIZE.i20,
+  themeGap: SPACE.s8,
+} as const;

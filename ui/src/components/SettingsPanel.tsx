@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
@@ -15,6 +25,9 @@ import DeleteAccountSheet from '@/components/DeleteAccountSheet';
 import MyInvitesSheet from '@/components/MyInvitesSheet';
 import FindMatesSheet from '@/components/FindMatesSheet';
 import { hasNativeContacts } from '@/lib/contactsModule';
+import { loadExpoSymbols, type ExpoSymbols } from '@/lib/symbolModule';
+import { hasNativeControls } from '@/lib/expoUiModule';
+import { SETTINGS_ICONS, settingsControlDraw, type SettingsIcon } from '@/lib/settingsControls';
 import CountBadge from '@/components/CountBadge';
 import { getMyInvites } from '@/api/invites';
 import { inviteBadgeCount, inviteSummary } from '@/lib/myInvites';
@@ -43,7 +56,16 @@ import {
   type AccountControls,
 } from '@/lib/accountControls';
 import { GLYPH, TYPOGRAPHY } from '@/constants/typography';
-import { COLORS, ALPHA, BORDER_WIDTH, LAYOUT, RADIUS, SIZE, SPACE } from '@/constants/tokens';
+import {
+  COLORS,
+  ALPHA,
+  BORDER_WIDTH,
+  LAYOUT,
+  NATIVE_SETTINGS,
+  RADIUS,
+  SIZE,
+  SPACE,
+} from '@/constants/tokens';
 import { themeColors } from '@/hooks/useAppTheme';
 
 interface SettingsPanelProps {
@@ -178,7 +200,7 @@ function Sheet({
               accessibilityLabel="Back to settings"
               style={({ pressed }) => [styles.headerButton, circle, pressed && styles.pressed]}
             >
-              <Text style={[styles.glyph, { color: text }]}>‹</Text>
+              <Mark icon="back" color={text} size={NATIVE_SETTINGS.headerIcon} />
             </Pressable>
             <Text
               style={[styles.pageTitle, { color: text }]}
@@ -199,9 +221,7 @@ function Sheet({
             >
               Settings
             </Text>
-            <View style={[styles.headerButton, circle]}>
-              <ThemeToggle color={text} size={SIZE.z20} />
-            </View>
+            <ThemeToggle color={text} size={SIZE.z20} frame={[styles.headerButton, circle]} />
           </View>
         )}
         <Pressable
@@ -210,7 +230,7 @@ function Sheet({
           accessibilityLabel="Close settings"
           style={({ pressed }) => [styles.headerButton, circle, pressed && styles.pressed]}
         >
-          <Text style={[styles.glyph, { color: text }]}>×</Text>
+          <Mark icon="close" color={text} size={NATIVE_SETTINGS.headerIcon} />
         </Pressable>
       </View>
 
@@ -360,7 +380,11 @@ function Section({
   );
 }
 
-/** The one row: a title, a second line where there is more to say, and a chevron. */
+/**
+ * The one row: a title, a second line where there is more to say, and the phone's chevron. The
+ * rows stay ours, inside our card: they sit in one scroll with the choices above them, and the
+ * phone's list would scroll on its own inside it.
+ */
 function Row({
   title,
   detail,
@@ -403,8 +427,54 @@ function Row({
         {detail ? <Text style={[styles.detail, { color: muted }]}>{detail}</Text> : null}
       </View>
       <CountBadge count={count} />
-      <Text style={[styles.glyph, { color: danger ? dangerText : muted }]}>›</Text>
+      <Mark icon="chevron" color={danger ? dangerText : muted} size={NATIVE_SETTINGS.rowChevron} />
     </Pressable>
+  );
+}
+
+/**
+ * The phone's icon view, where this build has the phone's controls: Apple's symbols on iPhone,
+ * Material's on Android (drawn from a font there, no native part). Null elsewhere: ours shows.
+ */
+function loadSymbols(): ExpoSymbols | null {
+  const draw = settingsControlDraw({ platform: Platform.OS, nativeControls: hasNativeControls() });
+  if (draw === 'ios') return loadExpoSymbols();
+  if (draw !== 'android') return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-symbols') as ExpoSymbols;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A mark in the header or at a row's end: back, close or the chevron. The phone's icon where it
+ * loads, else ours as a character. The button around it carries the label.
+ */
+function Mark({
+  icon,
+  color,
+  size,
+}: {
+  icon: SettingsIcon;
+  color: string;
+  size: number;
+}): React.JSX.Element {
+  const mark = SETTINGS_ICONS[icon];
+  const ours = <Text style={[styles.glyph, { color }]}>{mark.text}</Text>;
+  const symbols = loadSymbols();
+  if (!symbols) return ours;
+  return (
+    <symbols.SymbolView
+      name={{ ios: mark.ios, android: mark.android }}
+      size={size}
+      tintColor={color}
+      fallback={ours}
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
   );
 }
 
