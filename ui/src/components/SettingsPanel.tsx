@@ -17,6 +17,7 @@ import FindMatesSheet from '@/components/FindMatesSheet';
 import { hasNativeContacts } from '@/lib/contactsModule';
 import { canCopyLink } from '@/lib/copyLink';
 import { copyProfileLink, shareProfile } from '@/lib/shareProfile';
+import { sitePageUrl } from '@/lib/mahiLinks';
 import { NativeIcon } from '@/components/ScreenIcons';
 import { SETTINGS_MARKS, type SettingsMark } from '@/lib/settingsControls';
 import CountBadge from '@/components/CountBadge';
@@ -331,6 +332,28 @@ function Sheet({
                 onPress={() => setHelpOpen(true)}
                 dark={dark}
               />
+              {/* The website's pages, in the phone's browser. */}
+              <Row
+                title="Privacy policy"
+                detail="How Mahi looks after your data"
+                hint="Opens in your browser"
+                onPress={() => openSitePage('privacy')}
+                dark={dark}
+              />
+              <Row
+                title="Terms"
+                detail="The rules for using Mahi"
+                hint="Opens in your browser"
+                onPress={() => openSitePage('terms')}
+                dark={dark}
+              />
+              <Row
+                title="Contact us"
+                detail="Get help or tell us something"
+                hint="Opens in your browser"
+                onPress={() => openSitePage('support')}
+                dark={dark}
+              />
             </Section>
           </>
         )}
@@ -367,6 +390,13 @@ function Sheet({
         </SafeAreaInsetsContext.Provider>
       ) : null}
     </View>
+  );
+}
+
+/** Privacy policy, Terms and Contact us: the website's pages, opened in the phone's browser. */
+function openSitePage(page: 'privacy' | 'terms' | 'support') {
+  Linking.openURL(sitePageUrl(page)).catch((e) =>
+    reportError(e, { flow: 'settings', action: `open_${page}`, level: 'warning' })
   );
 }
 
