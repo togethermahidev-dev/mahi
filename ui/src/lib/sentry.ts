@@ -7,6 +7,7 @@ import {
   scrubBreadcrumb,
   scrubTransaction,
   sentryEnvironment,
+  tracesSampleRate,
   type ErrorContext,
 } from '@/lib/errorReport';
 
@@ -16,11 +17,12 @@ import {
  * event carries the OTA number and update id, so a report says exactly which update it came from.
  */
 export function initSentry() {
+  const environment = sentryEnvironment(Updates.channel, __DEV__);
   Sentry.init({
     dsn: env.sentryDsn ?? undefined,
-    environment: sentryEnvironment(Updates.channel, __DEV__),
+    environment,
     enabled: !!env.sentryDsn && !__DEV__,
-    tracesSampleRate: 1.0,
+    tracesSampleRate: tracesSampleRate(environment),
     attachStacktrace: true,
     // Network and navigation breadcrumbs lose their query (search text, link codes).
     beforeBreadcrumb: scrubBreadcrumb,

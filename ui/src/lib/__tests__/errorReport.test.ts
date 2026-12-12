@@ -3,6 +3,7 @@ import {
   scrubBreadcrumb,
   scrubTransaction,
   sentryEnvironment,
+  tracesSampleRate,
 } from '@/lib/errorReport';
 
 /** Shaped like supabase-js 2.x errors: real Error subclasses with extra fields. */
@@ -233,6 +234,15 @@ describe('sentryEnvironment', () => {
     expect(sentryEnvironment('production', false)).toBe('production');
     expect(sentryEnvironment(null, false)).toBe('development');
     expect(sentryEnvironment('production', true)).toBe('development');
+  });
+});
+
+describe('tracesSampleRate', () => {
+  it('records every session on test lanes and a tenth in the store app, so the quota lasts', () => {
+    expect(tracesSampleRate('production')).toBe(0.1);
+    expect(tracesSampleRate('preview')).toBe(1);
+    expect(tracesSampleRate('testflight')).toBe(1);
+    expect(tracesSampleRate('development')).toBe(1);
   });
 });
 

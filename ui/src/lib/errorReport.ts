@@ -155,6 +155,14 @@ export function sentryEnvironment(channel: string | null | undefined, isDev: boo
   return channel;
 }
 
+/**
+ * Share of sessions recorded for performance: all of them on test lanes (few people, every trace
+ * helps), a tenth in the store app so the monthly quota isn't used up by ordinary use.
+ */
+export function tracesSampleRate(environment: string): number {
+  return environment === 'production' ? 0.1 : 1;
+}
+
 /** A Sentry breadcrumb, as far as `scrubBreadcrumb` needs it. */
 interface Crumb {
   category?: string;
