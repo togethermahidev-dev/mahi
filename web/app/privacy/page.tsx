@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Email, Items, LegalPage, P, Section, legalMetadata, linkClass } from '../_components/LegalPage';
-import { EFFECTIVE_DATE } from '../_lib/contact';
+import { COMPANY, EFFECTIVE_DATE } from '../_lib/contact';
 
 export const metadata = legalMetadata(
   '/privacy/',
@@ -16,8 +16,11 @@ export default function Privacy() {
     >
       <Section title="Who we are">
         <P>
-          Mahi (&quot;we&quot;, &quot;us&quot;) decides how your information is used, which makes us
-          the data controller under UK and EU data protection law. Questions or requests: <Email />.
+          Mahi is run by {COMPANY.name} (&quot;we&quot;, &quot;us&quot;), a company registered in
+          England and Wales, company number {COMPANY.number}, at {COMPANY.address}. We decide how
+          your information is used, which makes us the data controller under UK data protection law,
+          and we are registered with the Information Commissioner&apos;s Office. Questions or
+          requests: <Email />.
         </P>
       </Section>
 
@@ -174,8 +177,8 @@ export default function Privacy() {
           leaving, with nothing that says who they were.
         </P>
         <P>
-          Some of these providers are based outside the UK. Where information leaves the UK or the
-          EU, we rely on the safeguards the law requires. We may also share information if the law
+          Some of these providers are based outside the UK. Where information leaves the UK, we rely
+          on the safeguards UK law requires. We may also share information if the law
           requires it, or to protect someone&apos;s safety.
         </P>
       </Section>
@@ -186,6 +189,7 @@ export default function Privacy() {
           <li>You can delete a post at any time, and unsend a message.</li>
           <li>Emailed codes stop working after 10 minutes. Invite links stop working after 7 days.</li>
           <li>Crash reports are deleted within 90 days.</li>
+          <li>Reports are deleted 2 years after they are closed.</li>
           <li>
             Network address records used to stop abuse, and our record of each emailed code with the
             email address it went to, are deleted after 2 days.
@@ -211,8 +215,9 @@ export default function Privacy() {
             holds no username, name, email, phone number, photo or account number.
           </li>
           <li>
-            Any report made by or about you, for safety. It is no longer linked to your account, but
-            keeps the username, name and photo copied into it when the report was made.
+            Any report made by or about you, for safety, until it is deleted 2 years after it is
+            closed. It is no longer linked to your account, but keeps the username, name and photo
+            copied into it when the report was made.
           </li>
           <li>Crash reports, which hold no name or email, until they are deleted within 90 days.</li>
         </Items>
@@ -227,7 +232,7 @@ export default function Privacy() {
       </Section>
 
       <Section title="Your rights">
-        <P>Under UK and EU data protection law you can ask us to:</P>
+        <P>Under UK data protection law you can ask us to:</P>
         <Items>
           <li>give you a copy of your information;</li>
           <li>correct anything that is wrong;</li>
@@ -238,7 +243,7 @@ export default function Privacy() {
         <P>
           Email <Email subject="Privacy request" /> and we will answer within one month. If you are
           unhappy with how we have handled your information, you can complain to the Information
-          Commissioner&apos;s Office (ico.org.uk) or your local data protection authority.
+          Commissioner&apos;s Office (ico.org.uk).
         </P>
       </Section>
 

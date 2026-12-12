@@ -4,6 +4,13 @@
  */
 export const SUPPORT_EMAIL = 'info@togethermahi.com';
 
+/** The company behind Mahi (owner, 2026-12-12), shown in the privacy policy and terms. */
+export const COMPANY = {
+  name: 'MAHI TECHNOLOGY LTD',
+  number: '16825621',
+  address: '64 Sutherland Grove, London, SW18 5QW, United Kingdom',
+} as const;
+
 /** When the privacy policy and terms took effect. */
 export const EFFECTIVE_DATE = '13 December 2026';
 

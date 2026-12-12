@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { EFFECTIVE_DATE, STORE_PAGES, SUPPORT_EMAIL } from '../app/_lib/contact.ts';
+import { COMPANY, EFFECTIVE_DATE, STORE_PAGES, SUPPORT_EMAIL } from '../app/_lib/contact.ts';
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 const read = (path) => readFileSync(file(path), 'utf8');
@@ -49,6 +49,34 @@ test('the support address is typed once, in the contact file', () => {
   for (const page of STORE_PAGES) {
     assert.doesNotMatch(read(`../app${page.href}page.tsx`), /@togethermahi\.com/);
   }
+});
+
+// Owner, 2026-12-12: the company behind Mahi, typed once and shown in the privacy policy and terms.
+test('the company details are typed once and shown on privacy and terms', () => {
+  assert.deepEqual(COMPANY, {
+    name: 'MAHI TECHNOLOGY LTD',
+    number: '16825621',
+    address: '64 Sutherland Grove, London, SW18 5QW, United Kingdom',
+  });
+  for (const href of ['/privacy/', '/terms/']) {
+    const source = read(`../app${href}page.tsx`);
+    assert.match(source, /COMPANY\.name/);
+    assert.match(source, /COMPANY\.number/);
+    assert.match(source, /COMPANY\.address/);
+    assert.doesNotMatch(source, /MAHI TECHNOLOGY|16825621|Sutherland/);
+  }
+});
+
+// Owner, 2026-12-12: Mahi is offered in the UK only, so the pages name UK law, not EU law.
+test('privacy and terms speak of UK law only', () => {
+  for (const href of ['/privacy/', '/terms/']) {
+    assert.doesNotMatch(read(`../app${href}page.tsx`), /\bEU\b|European/);
+  }
+});
+
+// Owner, 2026-12-12: a report is kept for 2 years after it is closed, then deleted.
+test('the privacy policy says how long reports are kept', () => {
+  assert.match(read('../app/privacy/page.tsx'), /Reports are deleted 2 years after they are closed/);
 });
 
 const built = existsSync(file('../out/index.html'));
