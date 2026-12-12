@@ -14,7 +14,10 @@
 // Secrets: DIDIT_WEBHOOK_SECRET, plus the built-in SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
 import { admin, json } from "../_shared/otp.ts";
 import { isUuid, mapDiditStatus, minimalDecision, verifyDiditWebhook } from "../_shared/didit.ts";
+import { readBodyBytes } from "../_shared/body.ts";
 
+// Didit's event JSON is a few kilobytes; leave room for a full decision object.
+const WEBHOOK_MAX_BODY_BYTES = 512 * 1024;
 const HANDLED_TYPES = new Set(["status.updated", "data.updated"]);
 
 Deno.serve(async (req: Request) => {
@@ -27,7 +30,9 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const rawBody = new Uint8Array(await req.arrayBuffer());
+    // The raw bytes, capped: the signature is checked over them before anything is parsed.
+    const rawBody = await readBodyBytes(req, WEBHOOK_MAX_BODY_BYTES);
+    if (rawBody instanceof Response) return rawBody;
     const ok = await verifyDiditWebhook({
       rawBody,
       signature: req.headers.get("x-signature"),

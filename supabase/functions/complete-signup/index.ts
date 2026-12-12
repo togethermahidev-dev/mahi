@@ -25,12 +25,15 @@ import {
   tryVerifiedCode,
   withinIpLimit,
 } from "../_shared/otp.ts";
+import { readJsonBody } from "../_shared/body.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const { email: rawEmail, password, code } = await req.json().catch(() => ({}));
+    const body = await readJsonBody(req);
+    if (body instanceof Response) return body;
+    const { email: rawEmail, password, code } = body;
     if (!isValidEmail(rawEmail)) return json({ error: "Valid email required" }, 400);
     if (!isStrongPassword(password)) {
       return json({ error: "Use 8 or more characters with two of: a capital letter, a number, a symbol." }, 400);

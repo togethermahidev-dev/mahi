@@ -10,6 +10,7 @@
 // APPLE_PRIVATE_KEY, APPLE_CLIENT_ID (optional); missing → 503.
 import { admin, bearerToken, json } from "../_shared/otp.ts";
 import { APPLE_TOKEN_URL, appleConfig, clientSecret, postToApple, tokenForm } from "../_shared/apple.ts";
+import { readJsonBody } from "../_shared/body.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -21,7 +22,8 @@ Deno.serve(async (req: Request) => {
     const cfg = appleConfig((k) => Deno.env.get(k));
     if (!cfg) return json({ error: "Apple sign-in is not set up on the server yet." }, 503);
 
-    const body = (await req.json().catch(() => ({}))) as { code?: unknown };
+    const body = await readJsonBody(req);
+    if (body instanceof Response) return body;
     const code = typeof body.code === "string" ? body.code.trim() : "";
     if (!code) return json({ error: "Missing Apple code." }, 400);
 

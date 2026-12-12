@@ -9,6 +9,7 @@
 // Deployed with verify_jwt: false like every function in this project; the secret is the gate.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { expoHeaders } from "../_shared/push.ts";
+import { readJsonBody } from "../_shared/body.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -164,7 +165,9 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
   }
   try {
-    const { mode } = await req.json().catch(() => ({ mode: "send" }));
+    const body = await readJsonBody(req);
+    if (body instanceof Response) return body;
+    const { mode } = body;
     const result = mode === "receipts" ? await checkReceipts() : await sendDue();
     return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
   } catch (e) {

@@ -16,12 +16,15 @@ import {
   storeNewCode,
   withinIpLimit,
 } from "../_shared/otp.ts";
+import { readJsonBody } from "../_shared/body.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const { email: rawEmail } = await req.json().catch(() => ({}));
+    const body = await readJsonBody(req);
+    if (body instanceof Response) return body;
+    const { email: rawEmail } = body;
     if (!isValidEmail(rawEmail)) return json({ error: "Valid email required" }, 400);
     const email = normalizeEmail(rawEmail);
     const db = admin();

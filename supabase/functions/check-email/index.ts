@@ -5,12 +5,15 @@
 // sign-up: bad input, any error, or more than 10 a minute or 30 an hour from one network address
 // answers { exists: false }, so it can't be used to sweep a list of emails.
 import { admin, getClientIp, isValidEmail, json, normalizeEmail, withinIpLimit } from "../_shared/otp.ts";
+import { readJsonBody } from "../_shared/body.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const { email } = await req.json().catch(() => ({}));
+    const body = await readJsonBody(req);
+    if (body instanceof Response) return body;
+    const { email } = body;
     if (!isValidEmail(email)) return json({ exists: false });
 
     const db = admin();
