@@ -2,11 +2,13 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
+  authorizeDeletion,
   BANNED_MESSAGE,
   deletionRefusal,
   type DeletionSteps,
   eraseAnalytics,
   POSTHOG_PROJECT_ID,
+  REAUTH_REQUIRED,
   runDeletion,
 } from "./accountDeletion.ts";
 
@@ -159,4 +161,75 @@ Deno.test("analytics: no key, a refusal, listed errors or no connection never pa
   assertEquals(await eraseAnalytics("u1", "k", fakeFetch(202, { deletion_errors: [{ id: "u1" }] })), "failed");
   const offline = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
   assertEquals(await eraseAnalytics("u1", "k", offline), "failed");
+});
+
+// ---- A recent sign-in (S-044) ----
+// A stolen token or an unlocked phone must not be enough to delete an account for good: the
+// token must come from a sign-in (password, or Apple/Google again) in the last 5 minutes. A
+// refreshed token keeps its sign-in time in `amr`, so a background refresh doesn't count.
+function tokenWith(claims: Record<string, unknown>): string {
+  const part = (o: unknown) =>
+    btoa(JSON.stringify(o)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return `${part({ alg: "HS256", typ: "JWT" })}.${part(claims)}.signature`;
+}
+
+const NOW = Date.UTC(2026, 11, 12, 12, 0, 0);
+const nowS = NOW / 1000;
+const signedInAt = (secondsAgo: number) =>
+  tokenWith({ sub: "u1", iat: nowS - secondsAgo, amr: [{ method: "password", timestamp: nowS - secondsAgo }] });
+const knownUser = (token: string) =>
+  Promise.resolve(token ? { userId: "u1" as string | null, failed: false } : { userId: null, failed: true });
+
+Deno.test("deleting an account: no token is refused (401)", async () => {
+  const res = await authorizeDeletion(null, knownUser, NOW);
+  assert(res instanceof Response);
+  assertEquals(res.status, 401);
+});
+
+Deno.test("deleting an account: a token the auth server doesn't know (a stranger) is refused (401)", async () => {
+  const res = await authorizeDeletion(signedInAt(10), () => Promise.resolve({ userId: null, failed: true }), NOW);
+  assert(res instanceof Response);
+  assertEquals(res.status, 401);
+});
+
+Deno.test("deleting an account: a sign-in older than 5 minutes is refused (403 reauth_required)", async () => {
+  const res = await authorizeDeletion(signedInAt(6 * 60), knownUser, NOW);
+  assert(res instanceof Response);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).code, REAUTH_REQUIRED);
+});
+
+Deno.test("deleting an account: a refreshed token (new iat, old sign-in) is refused", async () => {
+  const token = tokenWith({ sub: "u1", iat: nowS - 5, amr: [{ method: "password", timestamp: nowS - 3600 }] });
+  const res = await authorizeDeletion(token, knownUser, NOW);
+  assert(res instanceof Response);
+  assertEquals((await res.json()).code, REAUTH_REQUIRED);
+});
+
+Deno.test("deleting an account: an old token whose sign-in looks recent is refused", async () => {
+  const token = tokenWith({ sub: "u1", iat: nowS - 3600, amr: [{ method: "password", timestamp: nowS - 5 }] });
+  const res = await authorizeDeletion(token, knownUser, NOW);
+  assert(res instanceof Response);
+  assertEquals((await res.json()).code, REAUTH_REQUIRED);
+});
+
+Deno.test("deleting an account: a token with no sign-in time is refused (fails closed)", async () => {
+  for (const claims of [{ sub: "u1", iat: nowS }, { sub: "u1", iat: nowS, amr: [] }, { sub: "u1", amr: "x" }]) {
+    const res = await authorizeDeletion(tokenWith(claims), knownUser, NOW);
+    assert(res instanceof Response);
+    assertEquals(res.status, 403);
+  }
+  const garbled = await authorizeDeletion("not-a-token", knownUser, NOW);
+  assert(garbled instanceof Response);
+  assertEquals(garbled.status, 403);
+});
+
+Deno.test("deleting an account: a sign-in in the last 5 minutes goes ahead", async () => {
+  assertEquals(await authorizeDeletion(signedInAt(60), knownUser, NOW), { userId: "u1" });
+  const apple = tokenWith({
+    sub: "u1",
+    iat: nowS - 30,
+    amr: [{ method: "password", timestamp: nowS - 9999 }, { method: "oauth", timestamp: nowS - 30 }],
+  });
+  assertEquals(await authorizeDeletion(apple, knownUser, NOW), { userId: "u1" });
 });

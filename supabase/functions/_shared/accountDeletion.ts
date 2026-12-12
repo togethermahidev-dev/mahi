@@ -20,6 +20,60 @@ export async function deletionRefusal(db: SupabaseClient, userId: string): Promi
   return data ? null : json({ error: BANNED_MESSAGE, code: "banned" }, 403);
 }
 
+// ---- Who may delete: a recent sign-in (review 2026-12-12, S-044) ----
+// A valid token is not enough: a stolen token or an unlocked phone could delete an account for
+// good. The token must come from a sign-in in the last 5 minutes (the app asks for the password,
+// or Apple/Google, again right before deleting). `iat` alone isn't proof, because a background
+// refresh issues a new token with a new iat; the auth server keeps the sign-in time in `amr`
+// across refreshes, so both must be recent. Anything missing or unreadable is refused.
+export const REAUTH_REQUIRED = "reauth_required";
+export const REAUTH_WINDOW_S = 5 * 60;
+/** Clock drift allowed for a token issued "in the future". */
+const SKEW_S = 60;
+export const REAUTH_MESSAGE = "For your safety, confirm it’s you again, then try again.";
+const SIGN_IN_AGAIN = "Log in again, then try again.";
+
+function tokenClaims(token: string): Record<string, unknown> | null {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const b64 = part.replaceAll("-", "+").replaceAll("_", "/");
+    const claims = JSON.parse(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)));
+    return claims && typeof claims === "object" ? claims as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when the token was issued, and its sign-in made, within the window. */
+export function signedInRecently(token: string, nowMs: number): boolean {
+  const claims = tokenClaims(token);
+  if (!claims) return false;
+  const nowS = nowMs / 1000;
+  const recent = (t: unknown) =>
+    typeof t === "number" && Number.isFinite(t) && t <= nowS + SKEW_S && nowS - t <= REAUTH_WINDOW_S;
+  const amr = Array.isArray(claims.amr) ? claims.amr : [];
+  const times = amr.map((a) => (a && typeof a === "object" ? (a as { timestamp?: unknown }).timestamp : null))
+    .filter((t): t is number => typeof t === "number");
+  return recent(claims.iat) && times.length > 0 && recent(Math.max(...times));
+}
+
+/**
+ * The caller of delete-account: their id, or the reply to send instead. `getUser` asks the auth
+ * server (the token is checked there, not just decoded) before the sign-in time is read.
+ */
+export async function authorizeDeletion(
+  token: string | null,
+  getUser: (token: string) => Promise<{ userId: string | null; failed: boolean }>,
+  nowMs = Date.now(),
+): Promise<{ userId: string } | Response> {
+  if (!token) return json({ error: SIGN_IN_AGAIN }, 401);
+  const { userId, failed } = await getUser(token);
+  if (failed || !userId) return json({ error: SIGN_IN_AGAIN }, 401);
+  if (!signedInRecently(token, nowMs)) return json({ error: REAUTH_MESSAGE, code: REAUTH_REQUIRED }, 403);
+  return { userId };
+}
+
 // ---- The order of a deletion (review 2026-12-12) ----
 // A ban can land between the check above and the delete. So nothing that can't be undone happens
 // before the account itself is gone: the auth user is deleted first (the database's before-delete

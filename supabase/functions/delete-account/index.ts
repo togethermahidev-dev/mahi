@@ -2,7 +2,10 @@
 // Apple requires in-app deletion).
 //
 // No body. The caller is whoever the Authorization token belongs to (checked with the auth
-// server, not just decoded). Steps, in this order (runDeletion in _shared/accountDeletion.ts):
+// server, not just decoded), and only with a sign-in in the last 5 minutes: an older one is
+// refused (403, code "reauth_required"; authorizeDeletion, S-044), so a stolen token or an
+// unlocked phone can't delete an account. Steps, in this order (runDeletion in
+// _shared/accountDeletion.ts):
 //   0. refuse (403, code "banned") a banned or suspended person, before anything is removed, so a
 //      ban can't be escaped by deleting (deletionRefusal → can_delete_account; fails closed)
 //   1. read Apple's kept refresh token (apple-token), which goes with the account
@@ -26,7 +29,13 @@
 // 130791) — when missing, `analytics: "not_configured"`.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { admin, bearerToken, json } from "../_shared/otp.ts";
-import { deletionRefusal, eraseAnalytics, POSTHOG_KEY_ENV, runDeletion } from "../_shared/accountDeletion.ts";
+import {
+  authorizeDeletion,
+  deletionRefusal,
+  eraseAnalytics,
+  POSTHOG_KEY_ENV,
+  runDeletion,
+} from "../_shared/accountDeletion.ts";
 import { APPLE_REVOKE_URL, appleConfig, clientSecret, postToApple, revokeForm, revokePlan } from "../_shared/apple.ts";
 import { reportProblem } from "../_shared/problems.ts";
 
@@ -37,13 +46,13 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const token = bearerToken(req);
-    if (!token) return json({ error: "Log in again, then try again." }, 401);
     const db = admin();
-
-    const { data: auth, error: authError } = await db.auth.getUser(token);
-    const userId = auth?.user?.id;
-    if (authError || !userId) return json({ error: "Log in again, then try again." }, 401);
+    const caller = await authorizeDeletion(bearerToken(req), async (token) => {
+      const { data, error } = await db.auth.getUser(token);
+      return { userId: data?.user?.id ?? null, failed: !!error };
+    });
+    if (caller instanceof Response) return caller;
+    const { userId } = caller;
 
     return await runDeletion({
       refusal: () => deletionRefusal(db, userId),
