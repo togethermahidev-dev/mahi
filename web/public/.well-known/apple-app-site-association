@@ -6,10 +6,11 @@
         "appIDs": ["733RLXDJNY.com.mahi.app"],
         "components": [
           { "/": "/i/*", "comment": "Invite links" },
-          { "/": "/p/*", "comment": "Shared posts" }
+          { "/": "/p/*", "comment": "Shared posts" },
+          { "/": "/u/*", "comment": "Profiles" }
         ],
         "appID": "733RLXDJNY.com.mahi.app",
-        "paths": ["/i/*", "/p/*"]
+        "paths": ["/i/*", "/p/*", "/u/*"]
       }
     ]
   },

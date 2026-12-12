@@ -24,10 +24,18 @@
   PNPM_VERSION = "12.4.2"
   PNPM_FLAGS = "--help"
 
-# Lets invite links (/i/…) and post links (/p/…) open the Mahi iPhone app. Apple reads this file
+# Lets invite (/i/…), post (/p/…) and profile (/u/…) links open the Mahi iPhone app. Apple reads this file
 # with no extension, so it is named as JSON here. Tests: web/scripts/links.test.mjs
 [[headers]]
   for = "/.well-known/apple-app-site-association"
+  [headers.values]
+    Content-Type = "application/json"
+
+# The Android half: lets the same links open the Mahi Android app (App Links, autoVerify). Served
+# straight from web/public, never redirected. Its fingerprints are placeholders until the owner
+# fills them in: pnpm --filter ./web check-assetlinks says which are left.
+[[headers]]
+  for = "/.well-known/assetlinks.json"
   [headers.values]
     Content-Type = "application/json"
 
@@ -43,7 +51,7 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
-# Without the app, every invite and post link gets the one fallback page; the page reads the link
+# Without the app, every invite, post and profile link gets the one fallback page; the page reads the link
 # from the address. (A real file at the path, like /i/index.html itself, still wins.)
 [[redirects]]
   from = "/i/*"
@@ -53,4 +61,9 @@
 [[redirects]]
   from = "/p/*"
   to = "/p/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/u/*"
+  to = "/u/index.html"
   status = 200

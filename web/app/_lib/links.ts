@@ -1,10 +1,11 @@
 /**
- * Invite links (/i/<username>/<code>, older ones /i/<token>) and post links (/p/<id>) on togethermahi.com.
+ * Invite links (/i/<username>/<code>, older ones /i/<token>), post links (/p/<id>) and profile
+ * links (/u/<username>) on togethermahi.com.
  *
  * On an iPhone with Mahi installed these open the app straight away (Universal Links, from
  * public/.well-known/apple-app-site-association) and the pages below are never seen. Everyone
- * else gets a fallback page. The site is a static export, so Netlify serves /i/index.html and
- * /p/index.html for every token and id (netlify.toml); the page reads the link from the address.
+ * else gets a fallback page. The site is a static export, so Netlify serves /i/index.html,
+ * /p/index.html and /u/index.html for every token, id and username (netlify.toml); the page reads the link from the address.
  *
  * Import-free so the node tests can load it (scripts/links.test.mjs). Reads like the app's own
  * ui/src/lib/inviteLink.ts.
@@ -53,7 +54,10 @@ const TOKEN = /^[0-9a-f]{32}$/i;
 /** The code alphabet has no 0, O, 1 or I. */
 const CODE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/;
 
-function segment(pathname: string, prefix: 'i' | 'p'): string | null {
+/** Lower-case letters, numbers, dots and underscores, as the server keeps usernames. */
+const USERNAME = /^[a-z0-9._]{1,30}$/;
+
+function segment(pathname: string, prefix: 'i' | 'p' | 'u'): string | null {
   const match = new RegExp(`^/${prefix}/([^/?#]+)/?$`).exec(pathname);
   if (!match) return null;
   try {
@@ -81,6 +85,17 @@ export function postIdFromPath(pathname: string): string | null {
   return segment(pathname, 'p');
 }
 
+/**
+ * The username in a profile link's path (lower case, an @ in front forgiven), or null when it
+ * can't be one. The page shows only this: nothing about the person is read.
+ */
+export function profileFromPath(pathname: string): string | null {
+  const raw = segment(pathname, 'u');
+  if (!raw) return null;
+  const username = raw.replace(/^@/, '').toLowerCase();
+  return USERNAME.test(username) ? username : null;
+}
+
 /** Opens Mahi when it's installed (its own scheme). */
 export function appInviteLink(invite: string): string {
   return `mahi://i/${encodeURIComponent(invite)}`;
@@ -88,6 +103,10 @@ export function appInviteLink(invite: string): string {
 
 export function appPostLink(postId: string): string {
   return `mahi://p/${encodeURIComponent(postId)}`;
+}
+
+export function appProfileLink(username: string): string {
+  return `mahi://u/${encodeURIComponent(username)}`;
 }
 
 /** The invite link to copy: the sign-up screen takes a whole link as well as a code. */
@@ -161,12 +180,13 @@ export function storeFor(userAgent: string): { name: string; url: string } {
 }
 
 /**
- * Counts an opened link page in PostHog (`invite_page_opened` / `post_page_opened`): the first
+ * Counts an opened link page in PostHog (`invite_page_opened` / `post_page_opened` /
+ * `profile_page_opened`): the first
  * step of the invite funnel. No person is made (`$process_person_profile: false`) and the token
  * is never sent, so visitors don't inflate the people counts. `id` is new for each page load.
  */
 export function pageOpenedEvent(
-  kind: 'invite' | 'post',
+  kind: 'invite' | 'post' | 'profile',
   userAgent: string,
   id: string
 ): { url: string; init: { method: 'POST'; headers: Record<string, string>; body: string } } {

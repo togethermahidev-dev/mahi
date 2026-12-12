@@ -10,6 +10,7 @@ import {
   appClipBanner,
   appInviteLink,
   appPostLink,
+  appProfileLink,
   inviteFromPath,
   inviteHeadline,
   inviteLine,
@@ -17,6 +18,7 @@ import {
   parseInvitePreview,
   pageOpenedEvent,
   postIdFromPath,
+  profileFromPath,
   storeFor,
   webInviteLink,
 } from '../app/_lib/links.ts';
@@ -25,7 +27,7 @@ const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)
 
 const TOKEN = '0123456789abcdef0123456789abcdef';
 
-test('the Apple file lets invite and post links open the app', () => {
+test('the Apple file lets invite, post and profile links open the app', () => {
   const aasa = JSON.parse(read('../public/.well-known/apple-app-site-association'));
   const team = JSON.parse(read('../../ui/eas.json')).submit.production.ios.appleTeamId;
   // The app's own id (the widget extension has its own `com.mahi.app.widgets` line too).
@@ -40,9 +42,9 @@ test('the Apple file lets invite and post links open the app', () => {
   assert.equal(detail.appID, appID);
   assert.deepEqual(
     detail.components.map((c) => c['/']),
-    ['/i/*', '/p/*']
+    ['/i/*', '/p/*', '/u/*']
   );
-  assert.deepEqual(detail.paths, ['/i/*', '/p/*']);
+  assert.deepEqual(detail.paths, ['/i/*', '/p/*', '/u/*']);
 });
 
 test('the Apple file names the App Clip, so invite links can open it', () => {
@@ -79,6 +81,28 @@ test('Netlify serves the Apple file as JSON and the link pages for every token',
     toml,
     /\[\[redirects\]\]\s*from = "\/p\/\*"\s*to = "\/p\/index\.html"\s*status = 200/
   );
+  assert.match(
+    toml,
+    /\[\[redirects\]\]\s*from = "\/u\/\*"\s*to = "\/u\/index\.html"\s*status = 200/
+  );
+  assert.match(
+    toml,
+    /\[\[headers\]\]\s*for = "\/\.well-known\/assetlinks\.json"\s*\[headers\.values\]\s*Content-Type = "application\/json"/
+  );
+  // Apple and Android read these files without following a redirect: nothing may move them.
+  assert.doesNotMatch(toml, /from = "\/\.well-known/);
+});
+
+test('the Android app’s link paths match the Apple file', () => {
+  const config = read('../../ui/app.config.js');
+  for (const host of ['togethermahi.com', 'www.togethermahi.com']) {
+    for (const prefix of ['/i/', '/p/', '/u/']) {
+      assert.ok(
+        config.includes(`{ scheme: 'https', host: '${host}', pathPrefix: '${prefix}' }`),
+        `${host}${prefix} in the Android intent filter`
+      );
+    }
+  }
 });
 
 test('every page tells browsers not to sniff, frame or leak it', () => {
@@ -215,4 +239,26 @@ test('the page keeps whether a tag comes with the link', () => {
   assert.equal(parseInvitePreview({ username: 'sam', open: true }).tag, undefined);
   assert.equal(parseInvitePreview(null), null);
   assert.equal(parseInvitePreview({ display_name: 'x' }), null);
+});
+
+test('a profile link gives its username, like the app reads it', () => {
+  assert.equal(profileFromPath('/u/sam'), 'sam');
+  assert.equal(profileFromPath('/u/Joe.Smith/'), 'joe.smith');
+  assert.equal(profileFromPath('/u/%40sam'), 'sam');
+  assert.equal(profileFromPath('/u/'), null);
+  assert.equal(profileFromPath('/u/a%20b'), null);
+  assert.equal(profileFromPath('/u/%3Cscript%3E'), null);
+  assert.equal(profileFromPath('/u/sam/posts'), null);
+  assert.equal(profileFromPath(`/u/${'a'.repeat(31)}`), null);
+  assert.equal(profileFromPath('/p/sam'), null);
+});
+
+test('a profile link opens the app with the same username', () => {
+  assert.equal(appProfileLink('joe.smith'), 'mahi://u/joe.smith');
+});
+
+test('the profile page reads nothing about the person: only the link itself', () => {
+  const page = read('../app/u/ProfileLanding.tsx');
+  assert.doesNotMatch(page, /fetch\(|supabase|rpc\//i);
+  assert.match(read('../app/u/page.tsx'), /robots: \{ index: false, follow: false \}/);
 });
