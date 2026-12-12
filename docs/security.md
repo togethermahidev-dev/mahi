@@ -203,6 +203,17 @@ Each is a setting only the owner can change. Tick it here when done.
 
 ## Review log
 
+### 2026-12-12: Expo SDK 58 and package updates (branch sdk-58, not built)
+
+Every app, website, staff and server package was updated; new releases younger than a day were
+refused by the install's age rule and the older release used instead (no exceptions added). The
+camera patch was redone for camera 58 and read line by line. The database command-line tool went
+from 2 to 3 on the owner's Mac.
+
+| Finding | How bad | Fix | State |
+|---|---|---|---|
+| The database tool's version 3 names the real database with `--remote`; the guard refused a reset only with `--linked` or `--db-url`, so a reset with `--remote` would have passed (lesson S-116) | Medium | Guard refuses `--remote` too, with tests; the database script's push uses `--remote=` | Fixed 2026-12-12 (guard is local; script in 84a818a) |
+
 ### 2026-10-15: full review (database, server functions, app, website, staff portal, secrets)
 
 Read from the code and migration files; the live database tools were not connected, so nothing
