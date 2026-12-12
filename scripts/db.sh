@@ -134,8 +134,9 @@ case "${1:-}" in
     shift
     # Homebrew's path by default; CI (and anyone on Linux) sets PGBIN to its own.
     PGBIN="${PGBIN:-/opt/homebrew/opt/postgresql@17/bin}"
-    DATA="${TMPDIR:-/tmp}/mahi-local-pg"
-    LPORT=54329
+    # Separate copies can run at once: give each its own LOCAL_PG_DIR and LOCAL_PG_PORT.
+    DATA="${LOCAL_PG_DIR:-${TMPDIR:-/tmp}/mahi-local-pg}"
+    LPORT="${LOCAL_PG_PORT:-54329}"
     [ -x "$PGBIN/postgres" ] || {
       echo "No Postgres 17 at $PGBIN." >&2
       echo "  macOS: brew install postgresql@17 pgtap" >&2
