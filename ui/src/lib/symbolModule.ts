@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import type * as ExpoSymbolsPackage from 'expo-symbols';
 import type * as ExpoFontPackage from 'expo-font';
+import { materialFontSource } from '@/lib/materialFont';
 
 export type ExpoSymbols = typeof ExpoSymbolsPackage;
 
@@ -71,14 +72,11 @@ let fontLoading: Promise<void> | null = null;
  */
 function materialFontFamily(): string | null {
   if (Platform.OS !== 'android' || !loadExpoSymbols()) return null;
+  const weight = materialFontSource();
+  if (!weight) return null;
   try {
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const weight = require('expo-symbols/androidWeights/regular').default as {
-      name: string;
-      font: number;
-    };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const font = require('expo-font') as typeof ExpoFontPackage;
-    /* eslint-enable @typescript-eslint/no-require-imports */
     if (font.isLoaded(weight.name)) return weight.name;
     fontLoading ??= font.loadAsync({ [weight.name]: weight.font }).catch(() => undefined);
     return null;
