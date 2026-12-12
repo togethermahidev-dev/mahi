@@ -5,7 +5,25 @@ each goal in the loop ([HANDOVER §4](./HANDOVER.md#4-the-goal-loop-goal-driven-
 behind a flag that's already live. Only keys that code reads stay in the registry; a shipped surface with no
 flag is simply on.
 
-**State in PostHog (checked 2026-10-01):** 14 of the 15 keys exist, all active at **100% for everyone**.
+**New features ship switched on (owner, 2026-12-12: "Stop switching things off — everything switched on").**
+A new switch is created in PostHog **on at 100%** when its code lands, and it reads as on while flags load.
+It stays off only if the owner says so, or if it needs something not live yet (then it is turned on the
+moment that thing is live).
+
+**State in PostHog (checked and changed 2026-12-12, project 130791):**
+- **On at 100%:** every switch the code reads, except the six below. Turned on that day: `video-posts`,
+  `siri-shortcuts`, `spotlight`, `control-post-workout`, `live-activity`; created on: `push-core`,
+  `social-invites`, `recent-searches`, `push-actions`, `profile-links`.
+- **Off, owner's choice:** `auth-google-signin`, `auth-apple-signin`.
+- **Off, account not set up:** `purchases` (RevenueCat), `identity-verification` (Didit).
+- **Created at 100% but switched off until the owner's database push:** `late-posts`, `quiet-posts` (their
+  server rules, migrations `20261111*`, must be live first). Turn both on straight after the push.
+- `feed-rows` is still in PostHog, off; no code reads it since 2026-10-15 (safe to delete).
+- Features that need the 1.0.0 build (`social-invites`, `push-actions`, `profile-links` sharing, quick
+  actions) show only on that build; older builds never read those keys. `recent-searches` needs migration
+  `20261212100800` live, and `profile-links` needs the website's `/u/` page deployed, both before the build.
+
+**History — state in PostHog (checked 2026-10-01):** 14 of the 15 keys exist, all active at **100% for everyone**.
 The seven added 2026-10-01 (`onboarding-welcome-cards`, `feed-lock-explainer`, `nav-rail-morph`,
 `camera-pip-guide`, `tags-invite-step`, `auth-password-reset`, `account-delete`) and four that had never
 been created (`nav-glass-rail`, `invite-links`, `tag-challenges`, `mahi-points`) were created that day.
@@ -50,22 +68,19 @@ if (!videoOn) return null;
   a missing key). So every new flag must be created in PostHog, at 100%, before the update that uses it ships —
   found 2026-10-01, when seven new features stayed hidden on the test phones until their flags were created.
   This pure logic is unit-tested in [`ui/src/lib/__tests__/featureFlags.test.ts`](../ui/src/lib/__tests__/featureFlags.test.ts).
-- **Default-off flags** (`DEFAULT_OFF_FLAGS` in `featureFlags.ts`: `push-core`, `video-posts`,
-  `camera-tap-focus`, `identity-verification`, `purchases`, `auth-google-signin`, `auth-apple-signin`,
-  `live-activity`, `control-post-workout`, `siri-shortcuts`, `spotlight`, `native-short-sheets`,
-  `late-posts`, `quiet-posts`, `recent-searches` and `push-actions` — since 2026-10-15 that is every switch left): off
-  while flags load, off with no PostHog key, off when missing from PostHog — on only when PostHog returns
-  `true`. Use this for a feature that must never show, even for a moment on cold start (video posts would
-  otherwise be able to ask for the microphone before flags load; the full-screen notifications page would
-  flash up on a first launch).
+- **Default-off flags** (`DEFAULT_OFF_FLAGS` in `featureFlags.ts`, since 2026-12-12 only `identity-verification`,
+  `purchases`, `auth-google-signin`, `auth-apple-signin`, `late-posts` and `quiet-posts`): off while flags load,
+  off with no PostHog key, off when missing from PostHog — on only when PostHog returns `true`. Only for a
+  switch the owner keeps off or one that needs something not live yet; take `late-posts` and `quiet-posts` off
+  this list once their server rules are live. Every other switch is default-on.
 
 ## The flags
 
-15 keys, every one read by code. (Suggested follows have no flag: they are always on. Nor do the 12.12 additions — message requests, caption edits, shared post links and the crew strip are standard for everyone. Nor do the twelve switches removed on 2026-10-07 — see [Removed from code 2026-10-07](#removed-from-code-2026-10-07) — nor `feed-rows` and the twenty switches made standard on 2026-10-15 — see [Removed from code 2026-10-15](#removed-from-code-2026-10-15).)
+18 keys, every one read by code. (Suggested follows have no flag: they are always on. Nor do the 12.12 additions — message requests, caption edits, shared post links and the crew strip are standard for everyone. Nor do the twelve switches removed on 2026-10-07 — see [Removed from code 2026-10-07](#removed-from-code-2026-10-07) — nor `feed-rows` and the twenty switches made standard on 2026-10-15 — see [Removed from code 2026-10-15](#removed-from-code-2026-10-15).)
 
 **Tag loop** (keys map to [tag-loop-plan.md](./tag-loop-plan.md) phases; they hide UI only — server rules
 are switched in the `app_config` table):
-`push-core` (**default off; not in PostHog yet**. On: the last onboarding page, once per device, after the
+`push-core` (**default on in code, created on at 100% in PostHog 2026-12-12**. On: the last onboarding page, once per device, after the
 welcome cards and the private-or-public page, before the camera asks for anything — "Don't miss your tag 🔔",
 "Turn on notifications so you know when a mate tags you.", with Turn on (brings up the phone's own
 question) and Not now (words owner 2026-10-09; Android's back button counts as Not now). After Not now, or
@@ -167,7 +182,9 @@ of the code, then delete it in PostHog. Fifteen of them were made standard on 20
 | `siri-shortcuts` | Mahi's Siri and Shortcuts actions |
 | `auth-apple-signin` | Sign in with Apple (already existed) |
 
-**Held back, not released yet (owner, 2026-10-08).** Five of these are **default off** in code and turned
+**Released 2026-12-12** (owner: "everything switched on"): `live-activity`, `control-post-workout`, `siri-shortcuts` and
+`spotlight` are now default on in code and on at 100% in PostHog; `auth-apple-signin` stays off (owner's choice).
+History — **held back, not released yet (owner, 2026-10-08).** Five of these were **default off** in code and turned
 off in PostHog: `auth-apple-signin`, `live-activity`, `control-post-workout`, `siri-shortcuts`, `spotlight`.
 (The widget's tagger photo and background refresh have no switch since 2026-10-15; with `live-activity` off they have nothing to show.) They stay off while flags load and on a build with
 no PostHog key; only PostHog saying true turns one on. The iPhone side (Control Centre button, Siri) also
@@ -176,8 +193,7 @@ build itself: the Mahi widget in the widget gallery, the "Post a workout" button
 gallery (it reads "Open Mahi"), and the Siri phrases in the Shortcuts app (each just opens Mahi).
 
 **Build 13 native extras** (owner, 2026-10-07). `control-post-workout`, `spotlight` and
-`siri-shortcuts` are held back, default off in code and off in PostHog, until the owner releases them
-(owner, 2026-10-08). Builds 10–12 don't have the native parts, so the switches do nothing there.
+`siri-shortcuts` were held back (owner, 2026-10-08) and are on since 2026-12-12. Builds 10–12 don't have the native parts, so the switches do nothing there.
 - `control-post-workout`: "Post a workout" in Control Centre, on the lock screen or on the Action button
   (iOS 18+). On: a tap opens Mahi on the camera. Off: the app writes the switch to the App Group, the
   button then reads "Open Mahi", and a tap just opens Mahi where it was.
@@ -308,27 +324,28 @@ user-wide servers are set for Mahi.
 guarantee that this key only touches project 130791, scope it in PostHog → Settings → Personal API keys to that
 project with `feature_flag:read` + `feature_flag:write` scopes only. Rotate the seed key before launch.
 
-**A late post after a missed tag:** `late-posts` (**default off in code**, added 2026-11-11, not released yet,
-not yet created in PostHog). On: when your tag ran out and you have not posted since, the camera opens for
+**A late post after a missed tag:** `late-posts` (**default off in code; in PostHog at 100% but switched off until the database push**, added 2026-11-11). On: when your tag ran out and you have not posted since, the camera opens for
 one late post ("You missed @sam’s tag. You can still post late."), the locked feed says "Post late", and the
 miss screen says you can still post late. Off: the camera keeps "Waiting for your next tag". The server allows
 the late post either way once migration `20261111100000_late_posts_and_60_hour_tags` is live, and a late post
 always shows "Posted 2 days late" to everyone. Switch it on only after that migration is live. A late post earns a
 point once `20261111110000_quiet_posts_and_late_points` is live.
 
-**Share your profile:** `profile-links` (**default off in code**, added 2026-12-12, not released yet, not yet
-created in PostHog). On: Settings → Friends shows "Share your profile" (the phone's share sheet) and "Copy profile
+**Share your profile:** `profile-links` (**default on in code, on at 100% in PostHog since 2026-12-12**, added 2026-12-12). On: Settings → Friends shows "Share your profile" (the phone's share sheet) and "Copy profile
 link", both with `togethermahi.com/u/<username>`. Off: neither row shows. Profile links that arrive still open the
 profile either way. Switch it on only after the website with the /u/ page is deployed.
 
-**A quiet post after 3 days with no tag:** `quiet-posts` (**default off in code**, added 2026-11-11, not released yet,
-not yet created in PostHog). On: when you have posted before, have nothing to answer and your last post was 3 days
+**A quiet post after 3 days with no tag:** `quiet-posts` (**default off in code; in PostHog at 100% but switched off until the database push**, added 2026-11-11). On: when you have posted before, have nothing to answer and your last post was 3 days
 ago, the camera opens for one post ("Nobody has tagged you for 3 days. Post one yourself."), and the locked feed says
 "Post". It tags 3 and earns a point. Off: the camera keeps "Waiting for your next tag". The server allows the post
 either way once migration `20261111110000_quiet_posts_and_late_points` is live. Switch it on only after that.
 
-**Recent searches:** `recent-searches` (**default off in code**, added 2026-12-12, not released yet, not yet
-created in PostHog). On: before you type, search shows the people you opened from search, newest first, with
+**Snapchat and Instagram invites:** `social-invites` (**default on in code, on at 100% in PostHog since 2026-12-12**,
+added 2026-12-12; needs the 1.0.0 build). On: Invite a friend shows Snapchat and Instagram buttons that open those
+apps' own screens (decision #253). Off: no such buttons; both stay reachable through Share to…
+`ui/src/lib/socialInvite.ts`, `ui/modules/mahi-social-share`.
+
+**Recent searches:** `recent-searches` (**default on in code, on at 100% in PostHog since 2026-12-12**, added 2026-12-12). On: before you type, search shows the people you opened from search, newest first, with
 their current names and photos; tap one to open their profile, the × takes one off, "Clear all" asks first
 (the phone's own alert) and empties the list. The list is kept on the server and read fresh each time search
 opens (a loading state, then the list); the phone keeps no copy. Anyone blocked either way and banned accounts
@@ -336,15 +353,14 @@ are left out; private accounts stay in, as search shows them. Off: the usual "Fi
 migration `20261212100800_recent_searches` live first. `ui/src/components/GlobalSearchOverlay.tsx`,
 `ui/src/api/recentSearches.ts`, `ui/src/lib/recentSearches.ts`.
 
-**Buttons under a push:** `push-actions` (**default off in code**, added 2026-12-12, not released yet, not yet
-created in PostHog; needs the next native build). On: a tag, its reminders and the feed-lock pushes offer "Open
+**Buttons under a push:** `push-actions` (**default on in code, on at 100% in PostHog since 2026-12-12**, added 2026-12-12; needs the next native build). On: a tag, its reminders and the feed-lock pushes offer "Open
 camera"; a missed tag offers "Post a workout"; a push about a person (follow, request, like, comment, message,
 tag answered, invite joined) offers "View profile". Each button only opens Mahi on that screen, like a tap; none
 writes anything or asks to type. Off: the phone takes the buttons away and a pushed button goes where a tap goes.
 The server names the button set on every push (`supabase/functions/send-push/categories.ts`, harmless where the
 phone has no buttons). `ui/src/lib/pushActions.ts`, `ui/src/lib/push.ts`, `ui/src/hooks/usePushRouting.ts`.
 
-**The phone's own short sheet:** `native-short-sheets` (**default off in code**, added 2026-10-10; owner, on
+**The phone's own short sheet:** `native-short-sheets` (**default on in code since 2026-12-12, on in PostHog**, added 2026-10-10; owner, on
 Invite a friend: "The sheet have like a weird overlay does it use the native sheet?"). On, on an iPhone build
 that has Apple's SwiftUI views (11 and later): Invite a friend opens as Apple's own short sheet, sized to its
 content, with its dimming, grab handle and swipe down. Off, build 10 and Android: our own short sheet. Either
