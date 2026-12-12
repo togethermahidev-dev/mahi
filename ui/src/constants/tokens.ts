@@ -950,8 +950,8 @@ export const NATIVE_SETTINGS = {
  * Material 3 on Android. Colours come from COLORS and the theme; these are the sizes.
  */
 export const NATIVE_CHOICE = {
-  /** The chosen row's checkmark in a list of options (iPhone), in points: Apple's list size. */
-  checkmarkSize: 17,
+  /** The chosen row's checkmark in a list of options (iPhone), in points. */
+  checkmarkSize: ICON_SIZE.i16,
   /** The room a row's mark takes, so rows line up whether a mark is drawn or not. */
   markBox: SIZE.z24,
   /** A fitness goal chip's outline (Android), as our own chip's. */
