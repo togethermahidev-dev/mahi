@@ -69,10 +69,10 @@ if (!videoOn) return null;
   found 2026-10-01, when seven new features stayed hidden on the test phones until their flags were created.
   This pure logic is unit-tested in [`ui/src/lib/__tests__/featureFlags.test.ts`](../ui/src/lib/__tests__/featureFlags.test.ts).
 - **Default-off flags** (`DEFAULT_OFF_FLAGS` in `featureFlags.ts`, since 2026-12-12 only `identity-verification`,
-  `purchases`, `auth-google-signin`, `auth-apple-signin`, `late-posts` and `quiet-posts`): off while flags load,
+  `purchases`, `auth-google-signin` and `auth-apple-signin`): off while flags load,
   off with no PostHog key, off when missing from PostHog — on only when PostHog returns `true`. Only for a
-  switch the owner keeps off or one that needs something not live yet; take `late-posts` and `quiet-posts` off
-  this list once their server rules are live. Every other switch is default-on.
+  switch the owner keeps off or one that needs something not live yet (`late-posts` and `quiet-posts` left it on
+  2026-12-12, once their server rules were live). Every other switch is default-on.
 
 ## The flags
 
@@ -324,7 +324,7 @@ user-wide servers are set for Mahi.
 guarantee that this key only touches project 130791, scope it in PostHog → Settings → Personal API keys to that
 project with `feature_flag:read` + `feature_flag:write` scopes only. Rotate the seed key before launch.
 
-**A late post after a missed tag:** `late-posts` (**default off in code; in PostHog at 100% but switched off until the database push**, added 2026-11-11). On: when your tag ran out and you have not posted since, the camera opens for
+**A late post after a missed tag:** `late-posts` (**on: default-on in code and on at 100% in PostHog since 2026-12-12, after the database push**, added 2026-11-11). On: when your tag ran out and you have not posted since, the camera opens for
 one late post ("You missed @sam’s tag. You can still post late."), the locked feed says "Post late", and the
 miss screen says you can still post late. Off: the camera keeps "Waiting for your next tag". The server allows
 the late post either way once migration `20261111100000_late_posts_and_60_hour_tags` is live, and a late post
@@ -335,7 +335,7 @@ point once `20261111110000_quiet_posts_and_late_points` is live.
 link", both with `togethermahi.com/u/<username>`. Off: neither row shows. Profile links that arrive still open the
 profile either way. Switch it on only after the website with the /u/ page is deployed.
 
-**A quiet post after 3 days with no tag:** `quiet-posts` (**default off in code; in PostHog at 100% but switched off until the database push**, added 2026-11-11). On: when you have posted before, have nothing to answer and your last post was 3 days
+**A quiet post after 3 days with no tag:** `quiet-posts` (**on: default-on in code and on at 100% in PostHog since 2026-12-12, after the database push**, added 2026-11-11). On: when you have posted before, have nothing to answer and your last post was 3 days
 ago, the camera opens for one post ("Nobody has tagged you for 3 days. Post one yourself."), and the locked feed says
 "Post". It tags 3 and earns a point. Off: the camera keeps "Waiting for your next tag". The server allows the post
 either way once migration `20261111110000_quiet_posts_and_late_points` is live. Switch it on only after that.

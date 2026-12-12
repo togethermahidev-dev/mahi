@@ -64,16 +64,13 @@ export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
  * switched on": new features ship on, so only these stay off.
  * `identity-verification` and `purchases`: dormant until the owner sets up Didit / RevenueCat.
  * `auth-google-signin`, `auth-apple-signin`: the owner keeps them off (2026-12-12).
- * `late-posts`, `quiet-posts`: the server rules must be live first; switched on after the
- * owner's database push.
+ * (`late-posts` and `quiet-posts` left this list once their server rules went live, 2026-12-12.)
  */
 export const DEFAULT_OFF_FLAGS: readonly FeatureFlag[] = [
   'identity-verification',
   'purchases',
   'auth-google-signin',
   'auth-apple-signin',
-  'late-posts',
-  'quiet-posts',
 ];
 
 /** Whether a flag reads as on before PostHog has answered (true for all but DEFAULT_OFF_FLAGS). */

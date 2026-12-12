@@ -139,8 +139,6 @@ const KEPT_OFF = [
   'purchases', // RevenueCat account not set up
   'auth-google-signin', // owner, 2026-12-12: keep off
   'auth-apple-signin', // owner, 2026-12-12: keep off
-  'late-posts', // on after the owner's database push (server rules must be live first)
-  'quiet-posts', // on after the owner's database push (server rules must be live first)
 ];
 
 describe('default-off flags', () => {
@@ -169,6 +167,9 @@ describe('default-off flags', () => {
       'push-actions',
       'profile-links',
       'quick-actions',
+      // On after the owner's database push put their server rules live (2026-12-12).
+      'late-posts',
+      'quiet-posts',
     ];
     for (const key of on) expect(flagDefaultOn(key)).toBe(true);
   });
