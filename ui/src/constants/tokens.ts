@@ -911,3 +911,21 @@ export const LAUNCH_LENS = {
   focusScale: 1.12,
   blades: 6,
 } as const;
+
+// ── Native icons (sdk-58) ──
+/**
+ * Android's own icons (Material Symbols): each is one character of the symbols font, drawn at the
+ * icon's size and centred in a square of that size, so it takes the drawing's exact place.
+ */
+export function materialGlyphStyle(fontFamily: string, size: number) {
+  return {
+    fontFamily,
+    fontSize: size,
+    lineHeight: size,
+    width: size,
+    height: size,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+  } as const;
+}

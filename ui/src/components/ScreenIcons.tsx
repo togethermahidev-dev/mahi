@@ -1,14 +1,21 @@
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, Text } from 'react-native';
 import Svg, { Path, Circle, Line, G, Rect } from 'react-native-svg';
-import { COLORS, ALPHA, STROKE } from '@/constants/tokens';
+import { COLORS, ALPHA, STROKE, materialGlyphStyle } from '@/constants/tokens';
 import {
   SF_SYMBOL_WEIGHT,
+  materialAvailable,
+  materialSymbolFor,
   sfSymbolFor,
   symbolsAvailable,
   type ScreenIconKey,
 } from '@/lib/sfSymbols';
-import { hasNativeSymbols, loadExpoSymbols } from '@/lib/symbolModule';
+import {
+  hasFontLoader,
+  hasNativeSymbols,
+  loadExpoSymbols,
+  useMaterialFont,
+} from '@/lib/symbolModule';
 
 export interface IconProps {
   size: number;
@@ -16,23 +23,38 @@ export interface IconProps {
 }
 
 /*
- * Each plain icon below has two looks: the drawing, and on iPhone Apple's own icon (SF Symbol,
- * build 11+). The exported icons at the bottom pick one, so call sites don't
- * change. The brand "echo" icons (CommentIcon, MessagesIcon) are always drawn.
+ * Each plain icon below has two looks: the drawing, and the phone's own icon — Apple's (SF Symbol,
+ * build 11+) on iPhone, Material Symbols on Android. The exported icons at the bottom pick one, so
+ * call sites don't change. The brand "echo" icons (CommentIcon, MessagesIcon) are always drawn.
  * Mapping and rules: src/lib/sfSymbols.ts.
  */
 
 /**
- * Apple's icon at the same size and colour when this iPhone build has it; otherwise the drawing
- * (Android, build 10). Hidden from VoiceOver like the drawings:
- * the button around each icon carries the label.
+ * The phone's own icon at the same size and colour when this build has it; otherwise the drawing
+ * (build 10, or an icon with no match). Hidden from screen readers like the drawings: the button
+ * around each icon carries the label. Other files' icons (camera, invites, profile) use it too.
  */
-function SymbolOr({
+export function NativeIcon({
   icon,
   size,
   color,
   children,
 }: IconProps & { icon: ScreenIconKey; children: React.ReactElement }) {
+  const glyph = materialSymbolFor(icon, materialAvailable(Platform.OS, hasFontLoader()));
+  const family = useMaterialFont(glyph != null);
+  if (glyph && family) {
+    return (
+      <Text
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        allowFontScaling={false}
+        style={[materialGlyphStyle(family, size), { color }]}
+      >
+        {glyph}
+      </Text>
+    );
+  }
   const name = sfSymbolFor(icon, symbolsAvailable(Platform.OS, hasNativeSymbols()));
   const symbols = name ? loadExpoSymbols() : null;
   if (!name || !symbols) return children;
@@ -347,33 +369,33 @@ function KeyboardDrawing({ size, color }: IconProps) {
 
 export function SearchIcon(props: IconProps) {
   return (
-    <SymbolOr icon="search" {...props}>
+    <NativeIcon icon="search" {...props}>
       <SearchDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function CameraIcon(props: IconProps) {
   return (
-    <SymbolOr icon="camera" {...props}>
+    <NativeIcon icon="camera" {...props}>
       <CameraDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function FeedIcon(props: IconProps) {
   return (
-    <SymbolOr icon="feed" {...props}>
+    <NativeIcon icon="feed" {...props}>
       <FeedDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function ProfileIcon(props: IconProps) {
   return (
-    <SymbolOr icon="profile" {...props}>
+    <NativeIcon icon="profile" {...props}>
       <ProfileDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
@@ -401,97 +423,97 @@ function LockDrawing({ size, color }: IconProps) {
 
 export function LockIcon(props: IconProps) {
   return (
-    <SymbolOr icon="lock" {...props}>
+    <NativeIcon icon="lock" {...props}>
       <LockDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 /** Settings' light / dark switch: a sun in light mode, a moon in dark. */
 export function ThemeIcon({ dark, ...props }: IconProps & { dark: boolean }) {
   return (
-    <SymbolOr icon={dark ? 'themeDark' : 'themeLight'} {...props}>
+    <NativeIcon icon={dark ? 'themeDark' : 'themeLight'} {...props}>
       {dark ? <MoonDrawing {...props} /> : <SunDrawing {...props} />}
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function SettingsIcon(props: IconProps) {
   return (
-    <SymbolOr icon="settings" {...props}>
+    <NativeIcon icon="settings" {...props}>
       <SettingsDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function NotificationsIcon(props: IconProps) {
   return (
-    <SymbolOr icon="notifications" {...props}>
+    <NativeIcon icon="notifications" {...props}>
       <NotificationsDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 /** Filled = liked: a solid heart in the same red as the drawing. */
 export function HeartIcon({ size, color, filled = false }: IconProps & { filled?: boolean }) {
   return (
-    <SymbolOr
+    <NativeIcon
       icon={filled ? 'heartFilled' : 'heart'}
       size={size}
       color={filled ? COLORS.dangerAlt : color}
     >
       <HeartDrawing size={size} color={color} filled={filled} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function VideoIcon(props: IconProps) {
   return (
-    <SymbolOr icon="video" {...props}>
+    <NativeIcon icon="video" {...props}>
       <VideoDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function SoundOnIcon(props: IconProps) {
   return (
-    <SymbolOr icon="soundOn" {...props}>
+    <NativeIcon icon="soundOn" {...props}>
       <SoundOnDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function SoundOffIcon(props: IconProps) {
   return (
-    <SymbolOr icon="soundOff" {...props}>
+    <NativeIcon icon="soundOff" {...props}>
       <SoundOffDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 export function MoreIcon(props: IconProps) {
   return (
-    <SymbolOr icon="more" {...props}>
+    <NativeIcon icon="more" {...props}>
       <MoreDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 /** The composers' emoji button. */
 export function EmojiIcon(props: IconProps) {
   return (
-    <SymbolOr icon="emoji" {...props}>
+    <NativeIcon icon="emoji" {...props}>
       <EmojiDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 
 /** The same button while emoji is up: back to letters. */
 export function KeyboardIcon(props: IconProps) {
   return (
-    <SymbolOr icon="keyboard" {...props}>
+    <NativeIcon icon="keyboard" {...props}>
       <KeyboardDrawing {...props} />
-    </SymbolOr>
+    </NativeIcon>
   );
 }
 

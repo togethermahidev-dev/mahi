@@ -1,16 +1,18 @@
 /**
- * Apple's own icons (SF Symbols) on iPhone — needs build 11.
+ * The phone's own icons: Apple's (SF Symbols) on iPhone — needs build 11 — and Google's Material
+ * Symbols on Android.
  *
  * Pure rules, unit-tested: when the app's drawn icons (src/components/ScreenIcons.tsx) swap to
- * Apple's, and which Apple icon each one becomes. The native side (is the symbols module in this
+ * the phone's, and which icon each one becomes. The native side (is the symbols module in this
  * build?) lives in `src/lib/symbolModule.ts`, kept apart so this stays testable under node.
  */
-import type { SymbolViewProps, SymbolWeight } from 'expo-symbols';
+import type { AndroidSymbol, SymbolViewProps, SymbolWeight } from 'expo-symbols';
 
 /** A valid SF Symbol name (checked by the type list that ships with expo-symbols). */
 export type SFSymbolName = Extract<SymbolViewProps['name'], string>;
 
-/** Every icon drawn in ScreenIcons.tsx. */
+/** Every icon the app draws that can become the phone's own (ScreenIcons.tsx and the camera,
+ * invite and profile icons). */
 export type ScreenIconKey =
   | 'search'
   | 'camera'
@@ -31,7 +33,18 @@ export type ScreenIconKey =
   | 'lock'
   | 'like'
   | 'comment'
-  | 'messages';
+  | 'messages'
+  | 'flashOff'
+  | 'flashOn'
+  | 'flashAuto'
+  | 'flipCamera'
+  | 'share'
+  | 'copy'
+  | 'link'
+  | 'invite'
+  | 'info'
+  | 'arrowUp'
+  | 'avatar';
 
 /**
  * Each drawing's Apple icon. `null` keeps the drawing: the brand "echo" icons (a blue offset
@@ -58,6 +71,64 @@ export const SF_SYMBOLS: Record<ScreenIconKey, SFSymbolName | null> = {
   like: null,
   comment: null,
   messages: null,
+  flashOff: 'bolt.slash', // the camera's flash button: off…
+  flashOn: 'bolt.fill', // …on (solid, as in the drawing, so it never reads as auto)…
+  flashAuto: 'bolt.badge.a', // …auto
+  flipCamera: 'arrow.triangle.2.circlepath.camera', // front / back camera
+  share: 'square.and.arrow.up', // share sheet
+  copy: 'doc.on.doc', // copied link
+  link: 'link', // a plain invite link
+  invite: 'person.badge.plus', // "Invite a friend" on the profile
+  info: 'info.circle', // the points card's "i"
+  arrowUp: 'arrow.up', // "Switch to camera" pill
+  avatar: 'person.fill', // the empty profile photo
+};
+
+/** A Material Symbol: its name and its character in the symbols font. */
+export interface MaterialSymbol {
+  name: AndroidSymbol;
+  codepoint: number;
+}
+
+const m = (name: AndroidSymbol, codepoint: number): MaterialSymbol => ({ name, codepoint });
+
+/**
+ * Each drawing's Material icon on Android. The character is kept beside the name (the font map is
+ * not exported by expo-symbols); a test checks every pair against it. `null` keeps the drawing:
+ * the brand echo icons, and solid drawings the outline-only font can't match.
+ */
+export const MATERIAL_SYMBOLS: Record<ScreenIconKey, MaterialSymbol | null> = {
+  search: m('search', 59574),
+  camera: m('photo_camera', 58386),
+  feed: m('format_align_left', 57910),
+  profile: m('person', 59389),
+  settings: m('settings', 59576),
+  notifications: m('notifications', 59380),
+  heart: m('favorite', 59517),
+  heartFilled: null, // no filled heart in the font: the red filled drawing stays
+  video: m('videocam', 57419),
+  soundOn: m('volume_up', 57424),
+  soundOff: m('volume_off', 57423),
+  more: m('more_horiz', 58835),
+  emoji: m('mood', 59378),
+  keyboard: m('keyboard', 58130),
+  themeLight: m('light_mode', 58648),
+  themeDark: m('dark_mode', 58652),
+  lock: m('lock', 59543),
+  like: null,
+  comment: null,
+  messages: null,
+  flashOff: m('flash_off', 58342),
+  flashOn: m('flash_on', 58343),
+  flashAuto: m('flash_auto', 58341),
+  flipCamera: m('cameraswitch', 61419),
+  share: m('share', 59405),
+  copy: m('content_copy', 57677),
+  link: m('link', 57687),
+  invite: m('person_add', 59390),
+  info: m('info', 59534),
+  arrowUp: m('arrow_upward', 58840),
+  avatar: null, // a solid person: the font's is an outline, so the drawing stays
 };
 
 /** Line weight closest to the drawings' 1.8 stroke on a 24-unit grid. */
@@ -75,4 +146,18 @@ export function symbolsAvailable(platform: string, nativeModulePresent: boolean)
 /** The Apple icon to show for a drawing, or null to keep the drawing. */
 export function sfSymbolFor(icon: ScreenIconKey, available: boolean): SFSymbolName | null {
   return available ? SF_SYMBOLS[icon] : null;
+}
+
+/**
+ * Material icons show only on Android, with expo-font's native loader in this build (the icons are
+ * a font shipped in the update). Without it, and on iPhone, the drawings stay.
+ */
+export function materialAvailable(platform: string, fontLoaderPresent: boolean): boolean {
+  return platform === 'android' && fontLoaderPresent;
+}
+
+/** The Material character to show for a drawing, or null to keep the drawing. */
+export function materialSymbolFor(icon: ScreenIconKey, available: boolean): string | null {
+  const symbol = available ? MATERIAL_SYMBOLS[icon] : null;
+  return symbol ? String.fromCharCode(symbol.codepoint) : null;
 }
