@@ -22,7 +22,7 @@ const TEXT_TAGS = new Set(['Text', 'TextInput', 'Animated.Text']);
 
 /**
  * Text that would fall back to the phone's own font (San Francisco / Roboto): a style that sets a
- * text size without an Montserrat face, or a Text whose own styles never name one. Styles passed in from
+ * text size without a Montserrat face, or a Text whose own styles never name one. Styles passed in from
  * outside can't be read here and count as fine; nested Text takes its parent's face.
  */
 function textWithoutFace(file: string): string[] {
@@ -46,7 +46,7 @@ function textWithoutFace(file: string): string[] {
   };
   collect(sf);
 
-  // 'yes' names an Montserrat face, 'no' certainly doesn't, 'unknown' can't be read from here.
+  // 'yes' names a Montserrat face, 'no' certainly doesn't, 'unknown' can't be read from here.
   const face = (e: ts.Expression | undefined): 'yes' | 'no' | 'unknown' => {
     if (!e) return 'no';
     if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e)) return face(e.expression);
@@ -197,7 +197,7 @@ describe('fonts', () => {
   // The home-screen widget and Live Activity (src/widgets) are drawn by iOS in the widget
   // extension, which can't load Montserrat (expo-widgets has no way to add a font to it): their text
   // is SwiftUI's, in Apple's system font. Everything the app itself draws stays Montserrat.
-  it('gives every piece of text an Montserrat face', () => {
+  it('gives every piece of text a Montserrat face', () => {
     const widgets = join('src', 'widgets', '');
     expect(files.filter((f) => !f.includes(widgets)).flatMap(textWithoutFace)).toEqual([]);
   });
