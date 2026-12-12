@@ -2,6 +2,7 @@ import {
   authErrorText,
   functionFailure,
   PASSWORD_CHANGED_SIGNED_IN_ELSEWHERE,
+  PASSWORD_NOT_CHANGED_SIGNED_OUT,
   isPersonAuthAnswer,
   PASSWORD_CHANGED_NOTICE,
   resetFormError,
@@ -186,11 +187,28 @@ describe('a reset that changed the password but could not sign out every phone',
     expect(functionFailure({ error: 'x', passwordChanged: true })).toEqual({
       message: 'x',
       passwordChanged: true,
+      signedOut: false,
     });
     expect(functionFailure({ error: 'x', passwordChanged: 'true' }).passwordChanged).toBe(false);
     expect(functionFailure({})).toEqual({
       message: 'Something went wrong. Please try again.',
       passwordChanged: false,
+      signedOut: false,
     });
+  });
+});
+
+describe('a reset that logged every phone out but could not change the password', () => {
+  it('says the password was not changed, every phone was logged out, and to try again', () => {
+    const text = authErrorText('Your password was not changed…', 'reset', { signedOut: true });
+    expect(text).toBe(PASSWORD_NOT_CHANGED_SIGNED_OUT);
+    expect(text).toMatch(/password was not changed/i);
+    expect(text).toMatch(/logged out/i);
+    expect(text).toMatch(/new code/i);
+  });
+
+  it('reads the flag from the server function’s answer, and only a real true counts', () => {
+    expect(functionFailure({ error: 'x', signedOut: true }).signedOut).toBe(true);
+    expect(functionFailure({ error: 'x', signedOut: 'true' }).signedOut).toBe(false);
   });
 });

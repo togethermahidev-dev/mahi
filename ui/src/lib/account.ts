@@ -30,14 +30,30 @@ export const PASSWORD_CHANGED_NOTICE = 'Your password is changed. Log in with yo
 export const PASSWORD_CHANGED_SIGNED_IN_ELSEWHERE =
   'Your password is changed, but another phone may still be logged in. Log in with your new password.';
 
+/**
+ * reset-password logged every phone out (push tokens go with that) but then couldn't change the
+ * password (it answers an error with `signedOut: true`). Say exactly that: nothing to log in with
+ * yet, so the next step is a new code.
+ */
+export const PASSWORD_NOT_CHANGED_SIGNED_OUT =
+  'Your password was not changed, but every phone logged in to your account was logged out. Ask for a new code and try again.';
+
 const FUNCTION_FALLBACK = 'Something went wrong. Please try again.';
 
-/** A server function's error answer: its message, and whether the password changed anyway. */
-export function functionFailure(body: unknown): { message: string; passwordChanged: boolean } {
+/**
+ * A server function's error answer: its message, whether the password changed anyway, and
+ * whether every phone was logged out anyway.
+ */
+export function functionFailure(body: unknown): {
+  message: string;
+  passwordChanged: boolean;
+  signedOut: boolean;
+} {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   return {
     message: typeof b.error === 'string' ? b.error : FUNCTION_FALLBACK,
     passwordChanged: b.passwordChanged === true,
+    signedOut: b.signedOut === true,
   };
 }
 
@@ -61,9 +77,10 @@ const FALLBACK: Record<AuthStep, string> = {
 export function authErrorText(
   raw: string | null | undefined,
   step: AuthStep,
-  opts: { canReset?: boolean; passwordChanged?: boolean } = {}
+  opts: { canReset?: boolean; passwordChanged?: boolean; signedOut?: boolean } = {}
 ): string {
   if (opts.passwordChanged) return PASSWORD_CHANGED_SIGNED_IN_ELSEWHERE;
+  if (opts.signedOut) return PASSWORD_NOT_CHANGED_SIGNED_OUT;
   const m = raw ?? '';
   if (/network|failed to fetch|no connection|timed? ?out/i.test(m)) {
     return 'Couldn’t reach Mahi. Check your connection and try again.';

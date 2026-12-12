@@ -245,20 +245,51 @@ export function signupUserAttributes(email: string, password: string) {
 // made in between doesn't survive either. Fails closed: if the first sign-out fails the password
 // is left alone; if the one after the change fails, the caller is told (passwordChanged: true)
 // and must not answer success. The change can't be rolled back (the old password is never known
-// here), so the reply has to say plainly that other devices may still be signed in.
+// here), so the reply has to say plainly that other devices may still be signed in. `signedOut`:
+// the first sign-out went through, so every phone is already logged out (and its push token gone)
+// even when the password then failed to change — the reply must say that too (resetFailureReply).
 export async function setPasswordAndSignOut(db: SupabaseClient, userId: string, password: string) {
   const signOut = () => db.rpc("revoke_user_sessions", { p_user: userId });
   const { error: before } = await signOut();
   if (before) {
     console.error("[otp] sign-out before password change failed:", before);
-    return { error: before, passwordChanged: false };
+    return { error: before, passwordChanged: false, signedOut: false };
   }
   const { error } = await db.auth.admin.updateUserById(userId, { password });
-  if (error) return { error, passwordChanged: false };
+  if (error) return { error, passwordChanged: false, signedOut: true };
   const { error: after } = await signOut();
   if (after) {
     console.error("[otp] sign-out after password change failed:", after);
-    return { error: after, passwordChanged: true };
+    return { error: after, passwordChanged: true, signedOut: true };
   }
-  return { error: null, passwordChanged: true };
+  return { error: null, passwordChanged: true, signedOut: true };
+}
+
+// What reset-password answers when setPasswordAndSignOut didn't fully work. Never ok, and each
+// answer says exactly what happened, so the person knows what state their account is in.
+export function resetFailureReply(result: { passwordChanged: boolean; signedOut: boolean }): {
+  status: number;
+  body: { error: string; passwordChanged?: true; signedOut?: true };
+} {
+  if (result.passwordChanged) {
+    return {
+      status: 500,
+      body: {
+        error: "Your password was changed, but we couldn't sign out your other devices. " +
+          "Ask for a new code and reset it again.",
+        passwordChanged: true,
+      },
+    };
+  }
+  if (result.signedOut) {
+    return {
+      status: 500,
+      body: {
+        error: "Your password was not changed, but every phone logged in to your account was logged out. " +
+          "Ask for a new code and try again.",
+        signedOut: true,
+      },
+    };
+  }
+  return { status: 500, body: { error: "Couldn't change your password. Ask for a new code and try again." } };
 }

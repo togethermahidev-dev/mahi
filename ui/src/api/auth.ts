@@ -38,7 +38,12 @@ async function callFunction(
   name: string,
   body: Record<string, string>,
   accessToken?: string
-): Promise<{ error: Error | null; data?: Record<string, unknown>; passwordChanged?: boolean }> {
+): Promise<{
+  error: Error | null;
+  data?: Record<string, unknown>;
+  passwordChanged?: boolean;
+  signedOut?: boolean;
+}> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
       method: 'POST',
@@ -54,7 +59,11 @@ async function callFunction(
       return { error: null, data };
     }
     const failure = functionFailure(await res.json().catch(() => ({})));
-    return { error: new Error(failure.message), passwordChanged: failure.passwordChanged };
+    return {
+      error: new Error(failure.message),
+      passwordChanged: failure.passwordChanged,
+      signedOut: failure.signedOut,
+    };
   } catch {
     return { error: new Error('No connection. Check your internet and try again.') };
   }

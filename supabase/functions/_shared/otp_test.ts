@@ -11,6 +11,7 @@ import {
   isValidEmail,
   MAX_ATTEMPTS,
   outOfTriesToday,
+  resetFailureReply,
   setPasswordAndSignOut,
   serverKey,
   sha256,
@@ -215,7 +216,7 @@ const signOut = ["rpc", "revoke_user_sessions", { p_user: "u1" }];
 
 Deno.test("new password: every session signed out, password set, then signed out again", async () => {
   const { db, calls } = fakeAdmin(null);
-  assertEquals(await setPasswordAndSignOut(db, "u1", "Secret1!"), { error: null, passwordChanged: true });
+  assertEquals(await setPasswordAndSignOut(db, "u1", "Secret1!"), { error: null, passwordChanged: true, signedOut: true });
   assertEquals(calls, [signOut, ["updateUserById", "u1", { password: "Secret1!" }], signOut]);
 });
 
@@ -225,6 +226,7 @@ Deno.test("new password: not changed when the first sign-out fails", async () =>
   const result = await setPasswordAndSignOut(db, "u1", "Secret1!");
   assertEquals(result.error as unknown, failure);
   assertEquals(result.passwordChanged, false);
+  assertEquals(result.signedOut, false);
   assertEquals(calls, [signOut]);
 });
 
@@ -234,7 +236,28 @@ Deno.test("new password: a failed change reports failure and signs out nobody el
   const result = await setPasswordAndSignOut(db, "u1", "Secret1!");
   assertEquals(result.error as unknown, failure);
   assertEquals(result.passwordChanged, false);
+  // The first sign-out went through, so every phone is already logged out: the reply must say so.
+  assertEquals(result.signedOut, true);
   assertEquals(calls.length, 2);
+});
+
+Deno.test("reset reply: password not changed but every phone logged out says exactly that, never ok", () => {
+  const reply = resetFailureReply({ passwordChanged: false, signedOut: true });
+  assertEquals(reply.status, 500);
+  assertEquals(reply.body.signedOut, true);
+  assertEquals(reply.body.passwordChanged, undefined);
+  assert(/password was not changed/i.test(reply.body.error));
+  assert(/logged out/i.test(reply.body.error));
+  assert(/new code/i.test(reply.body.error));
+});
+
+Deno.test("reset reply: nothing happened, and password changed but others still in, each say so", () => {
+  const nothing = resetFailureReply({ passwordChanged: false, signedOut: false });
+  assertEquals(nothing.body, { error: "Couldn't change your password. Ask for a new code and try again." });
+  const changed = resetFailureReply({ passwordChanged: true, signedOut: false });
+  assertEquals(changed.body.passwordChanged, true);
+  assert(/password was changed/i.test(changed.body.error));
+  for (const r of [nothing, changed]) assertEquals(r.status, 500);
 });
 
 Deno.test("new password: a failed sign-out after the change is reported, never success", async () => {

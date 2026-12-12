@@ -99,12 +99,16 @@ export default function ForgotPasswordSheet({
     }
     setError('');
     setLoading(true);
-    const { error: resetError, passwordChanged } = await resetPassword(email, code, password);
+    const {
+      error: resetError,
+      passwordChanged,
+      signedOut,
+    } = await resetPassword(email, code, password);
     if (resetError) {
       setLoading(false);
       posthog.capture('password_reset_failed', { error: resetError.message });
       reportAuthError(resetError, 'auth', 'resetPassword');
-      setError(authErrorText(resetError.message, 'reset', { passwordChanged }));
+      setError(authErrorText(resetError.message, 'reset', { passwordChanged, signedOut }));
       return;
     }
     posthog.capture('password_reset_done');
