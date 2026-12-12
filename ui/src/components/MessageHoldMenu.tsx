@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import KeyboardInset from '@/components/KeyboardInset';
 import ReactionRow from '@/components/ReactionRow';
 import { themeColors } from '@/hooks/useAppTheme';
-import { loadSwiftUI } from '@/lib/expoUiModule';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { loadCompose, loadSwiftUI, type Compose } from '@/lib/expoUiModule';
+import { holdMenuKind } from '@/lib/nativeSheets';
 import { haptic } from '@/lib/haptics';
 import { DOUBLE_TAP_EMOJI, QUICK_EMOJI, type MessageHoldAction } from '@/lib/messageReactions';
 import {
@@ -28,8 +30,10 @@ const ACTION_WORDS: Record<MessageHoldAction, string> = { edit: 'Edit', unsend: 
  *
  * On an iPhone build with @expo/ui (build 11+): Apple's own context menu lifts the bubble and
  * shows, above the menu, the quick row of six emoji and a "+" (a ControlGroup, Apple's compact
- * row), then Edit / Unsend for your own message. Elsewhere (build 10, Android): a bottom sheet
- * with the same row and choices. A double tap is a heart, with a heart popping off the bubble
+ * row), then Edit / Unsend for your own message. On Android with the phone's own controls:
+ * Material 3's bottom sheet with the same row and choices (seven round buttons don't fit a
+ * Material menu's width), closed by a swipe down, a tap outside or back. Elsewhere (build 10,
+ * older Android builds): our own bottom sheet with the same row and choices. A double tap is a heart, with a heart popping off the bubble
  * (Reduce Motion: it fades in and out, no spring).
  * Picking is felt (`selection`); the double tap too (`tick`).
  *
@@ -144,7 +148,9 @@ export default function MessageHoldMenu({
   if (!enabled) return body;
 
   const swift = Platform.OS === 'ios' ? loadSwiftUI() : null;
-  if (swift) {
+  const compose = Platform.OS === 'android' ? loadCompose() : null;
+  const kind = holdMenuKind(Platform.OS, { swiftUI: swift != null, compose: compose != null });
+  if (kind === 'apple' && swift) {
     const { Host, ContextMenu, Button, ControlGroup, RNHostView } = swift.ui;
     return (
       <Host matchContents ignoreSafeArea="all" colorScheme={dark ? 'dark' : 'light'}>
@@ -187,56 +193,72 @@ export default function MessageHoldMenu({
   }
 
   const close = () => setSheetOpen(false);
+  const holdable = (
+    <Pressable
+      onLongPress={() => setSheetOpen(true)}
+      accessibilityHint="Hold for reactions and more"
+      accessibilityActions={a11yActions}
+      onAccessibilityAction={(e) => onA11yAction(e.nativeEvent.actionName)}
+    >
+      {body}
+    </Pressable>
+  );
+
+  // The row and choices, the same in Material's sheet and ours. `choose` closes, then runs it.
+  const rows = (choose: (then: () => void) => void) => (
+    <>
+      {canReact ? (
+        <ReactionRow
+          mine={mine}
+          dark={dark}
+          onPick={(emoji) => choose(() => pick(emoji))}
+          onMore={() => choose(onMore)}
+        />
+      ) : null}
+      {actions.map((action) => (
+        <Pressable
+          key={action}
+          onPress={() => choose(() => onAction(action))}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.row,
+            { borderTopColor: border },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.rowText, { color: action === 'unsend' ? dangerText : text }]}>
+            {ACTION_WORDS[action]}
+          </Text>
+        </Pressable>
+      ))}
+    </>
+  );
+
+  if (kind === 'material' && compose) {
+    return (
+      <>
+        {holdable}
+        {sheetOpen ? (
+          <MaterialHoldSheet compose={compose} dark={dark} onClosed={close}>
+            {(choose) => rows(choose)}
+          </MaterialHoldSheet>
+        ) : null}
+      </>
+    );
+  }
+
   return (
     <>
-      <Pressable
-        onLongPress={() => setSheetOpen(true)}
-        accessibilityHint="Hold for reactions and more"
-        accessibilityActions={a11yActions}
-        onAccessibilityAction={(e) => onA11yAction(e.nativeEvent.actionName)}
-      >
-        {body}
-      </Pressable>
+      {holdable}
       {sheetOpen ? (
         <Modal visible transparent animationType="fade" onRequestClose={close}>
           <View style={styles.fill}>
             <Pressable style={styles.scrim} onPress={close} accessibilityLabel="Close" />
             <View style={[styles.sheet, { backgroundColor: bg }]}>
-              {canReact ? (
-                <ReactionRow
-                  mine={mine}
-                  dark={dark}
-                  onPick={(emoji) => {
-                    close();
-                    pick(emoji);
-                  }}
-                  onMore={() => {
-                    close();
-                    onMore();
-                  }}
-                />
-              ) : null}
-              {actions.map((action) => (
-                <Pressable
-                  key={action}
-                  onPress={() => {
-                    close();
-                    onAction(action);
-                  }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.row,
-                    { borderTopColor: border },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={[styles.rowText, { color: action === 'unsend' ? dangerText : text }]}
-                  >
-                    {ACTION_WORDS[action]}
-                  </Text>
-                </Pressable>
-              ))}
+              {rows((then) => {
+                close();
+                then();
+              })}
               <Pressable
                 onPress={close}
                 accessibilityRole="button"
@@ -257,12 +279,72 @@ export default function MessageHoldMenu({
   );
 }
 
+/**
+ * Material 3's bottom sheet for a held message (Android with the phone's own controls). A choice
+ * runs at once while the sheet slides away; a swipe down, a tap outside or back closes it.
+ */
+function MaterialHoldSheet({
+  compose,
+  dark,
+  onClosed,
+  children,
+}: {
+  compose: { ui: Compose };
+  dark: boolean;
+  /** The sheet has gone. */
+  onClosed: () => void;
+  children: (choose: (then: () => void) => void) => React.ReactNode;
+}): React.JSX.Element {
+  // The sheet once it's on screen, and whether a choice was made: one per opening, as in ours.
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+  const chosenRef = useRef(false);
+  const { bg, text } = themeColors(dark);
+  const { Host, ModalBottomSheet, RNHostView } = compose.ui;
+  const choose = (then: () => void) => {
+    if (chosenRef.current) return;
+    chosenRef.current = true;
+    then();
+    if (sheetRef.current) sheetRef.current.hide().then(onClosed, onClosed);
+    else onClosed();
+  };
+  return (
+    // A clear layer the sheet is opened from; it takes no touches. The sheet is its own window.
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Host
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        colorScheme={dark ? 'dark' : 'light'}
+        seedColor={COLORS.accent}
+      >
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={onClosed}
+          skipPartiallyExpanded
+          containerColor={bg}
+          contentColor={text}
+          scrimColor={withAlpha(COLORS.black, ALPHA.a45)}
+        >
+          <RNHostView matchContents={{ vertical: true }}>
+            <View style={styles.materialSheet}>{children(choose)}</View>
+          </RNHostView>
+        </ModalBottomSheet>
+      </Host>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   heartWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   // Inter Tight carries no emoji glyphs: the phone's own emoji font draws the heart.
   heart: { ...GLYPH.hero },
   fill: { flex: 1, justifyContent: 'flex-end' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: withAlpha(COLORS.black, ALPHA.a45) },
+  // Material's sheet brings its own corners, drag handle and room for the navigation bar.
+  materialSheet: {
+    paddingHorizontal: SPACE.s24,
+    paddingBottom: SPACE.s16,
+    gap: SPACE.s12,
+  },
   sheet: {
     borderTopLeftRadius: RADIUS.r24,
     borderTopRightRadius: RADIUS.r24,
