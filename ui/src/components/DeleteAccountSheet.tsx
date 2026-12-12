@@ -26,6 +26,7 @@ import {
   type DeletionReason,
 } from '@/lib/accountDeletion';
 import { themeColors } from '@/hooks/useAppTheme';
+import { ChoiceMark, choiceDrawHere } from '@/components/NativeChoice';
 import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
 import {
   ACCOUNT_DELETION,
@@ -97,6 +98,30 @@ function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 
   const counter = deletionNoteCounter(note);
   const canContinue = canContinueDeletion(reason, note);
   const canDelete = canDeleteAccount(ticked, typed) && !busy;
+
+  // A line you tick: the phone's checkbox (a switch on an iPhone, at the row's end), else ours.
+  const markAtEnd = choiceDrawHere('list') === 'apple';
+  const mark = (on: boolean) => (
+    <ChoiceMark
+      kind="check"
+      on={on}
+      disabled={busy}
+      dark={dark}
+      tint={accent}
+      muted={muted}
+      fallback={
+        <View
+          style={[
+            styles.box,
+            { borderColor: on ? accent : muted },
+            on && { backgroundColor: accent },
+          ]}
+        >
+          {on ? <Text style={styles.boxTick}>✓</Text> : null}
+        </View>
+      }
+    />
+  );
 
   // Each step's field sits just above its button, at the end of the page: once the keyboard is
   // up, show the end, so the button is never left under it.
@@ -173,11 +198,20 @@ function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 
                     ]}
                   >
                     <Text style={[styles.rowText, { color: text }]}>{option.label}</Text>
-                    <View style={[styles.radio, { borderColor: chosen ? accent : muted }]}>
-                      {chosen ? (
-                        <View style={[styles.radioDot, { backgroundColor: accent }]} />
-                      ) : null}
-                    </View>
+                    <ChoiceMark
+                      kind="radio"
+                      on={chosen}
+                      dark={dark}
+                      tint={accent}
+                      muted={muted}
+                      fallback={
+                        <View style={[styles.radio, { borderColor: chosen ? accent : muted }]}>
+                          {chosen ? (
+                            <View style={[styles.radioDot, { backgroundColor: accent }]} />
+                          ) : null}
+                        </View>
+                      }
+                    />
                   </Pressable>
                 );
               })}
@@ -258,16 +292,10 @@ function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 
                       pressed && styles.pressed,
                     ]}
                   >
-                    <View
-                      style={[
-                        styles.box,
-                        { borderColor: on ? accent : muted },
-                        on && { backgroundColor: accent },
-                      ]}
-                    >
-                      {on ? <Text style={styles.boxTick}>✓</Text> : null}
-                    </View>
+                    {/* An iPhone's switch sits at the end of the row, as in Settings. */}
+                    {markAtEnd ? null : mark(on)}
                     <Text style={[styles.rowText, { color: text }]}>{line}</Text>
+                    {markAtEnd ? mark(on) : null}
                   </Pressable>
                 );
               })}

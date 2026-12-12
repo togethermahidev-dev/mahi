@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import { ChoiceMark } from '@/components/NativeChoice';
 import { useUserStore } from '@/store';
 import { useToastStore } from '@/store/toastStore';
 import { reportError } from '@/lib/sentry';
@@ -110,16 +111,25 @@ export default function PrivacyChoiceStep({
                 >
                   <View style={styles.cardTop}>
                     <Text style={[styles.cardTitle, { color: colors.text }]}>{option.label}</Text>
-                    <View
-                      style={[
-                        styles.radio,
-                        { borderColor: chosen ? colors.accent : colors.border },
-                      ]}
-                    >
-                      {chosen ? (
-                        <View style={[styles.radioDot, { backgroundColor: colors.accent }]} />
-                      ) : null}
-                    </View>
+                    <ChoiceMark
+                      kind="radio"
+                      on={chosen}
+                      dark={dark}
+                      tint={colors.accent}
+                      muted={colors.border}
+                      fallback={
+                        <View
+                          style={[
+                            styles.radio,
+                            { borderColor: chosen ? colors.accent : colors.border },
+                          ]}
+                        >
+                          {chosen ? (
+                            <View style={[styles.radioDot, { backgroundColor: colors.accent }]} />
+                          ) : null}
+                        </View>
+                      }
+                    />
                   </View>
                   <Text style={[styles.cardLine, { color: colors.muted }]}>
                     {option.description}
