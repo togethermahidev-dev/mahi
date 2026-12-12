@@ -102,9 +102,23 @@ $$;
 -- vault, cron, net (pg_cron and pg_net are not available locally)
 create view vault.decrypted_secrets as
   select null::text as name, null::text as decrypted_secret where false;
+-- Jobs are only recorded (never run), so a test can check what a migration scheduled.
+create table cron.job (
+  jobid    bigint generated always as identity primary key,
+  jobname  text unique,
+  schedule text not null,
+  command  text not null
+);
 create function cron.schedule(job_name text, schedule text, command text) returns bigint
-  language sql as $$ select 1::bigint $$;
-create function cron.unschedule(job_name text) returns boolean language sql as $$ select true $$;
+  language sql as $$
+  insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
+  on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+  returning jobid
+$$;
+create function cron.unschedule(job_name text) returns boolean language sql as $$
+  with gone as (delete from cron.job where jobname = job_name returning 1)
+  select exists (select 1 from gone)
+$$;
 create function net.http_post(
   url text, body jsonb default '{}', params jsonb default '{}',
   headers jsonb default '{}', timeout_milliseconds int default 5000
