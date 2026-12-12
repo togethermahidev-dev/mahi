@@ -56,6 +56,15 @@ create table auth.refresh_tokens (
   user_id varchar(255),
   session_id uuid references auth.sessions (id) on delete cascade
 );
+-- Authenticator apps (the columns the staff checks read; live, factor_type and status are enums
+-- whose values are these words).
+create table auth.mfa_factors (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  factor_type text not null,
+  status text not null,
+  created_at timestamptz not null default now()
+);
 
 -- storage
 create table storage.buckets (
