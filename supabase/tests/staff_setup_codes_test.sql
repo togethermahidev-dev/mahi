@@ -14,12 +14,14 @@ $$;
 create function pg_temp.as_user(p text, p_aal text default 'aal2') returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', p_aal)::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', p_aal,
+                             'session_id', pg_temp.uid(p))::text, true);
 $$;
 -- require_staff is internal (staff actions call it as their owner): run it as the owner with the
 -- caller's claims.
 create function pg_temp.claims(p text) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid(p), 'aal', 'aal2')::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid(p), 'aal', 'aal2',
+                                                 'session_id', pg_temp.uid(p))::text, true);
 $$;
 
 insert into auth.users (id, email, email_confirmed_at)
@@ -34,6 +36,10 @@ insert into auth.mfa_factors (id, user_id, factor_type, status) values
   (pg_temp.factor('s', 1), pg_temp.uid('s'), 'totp', 'verified'),
   (pg_temp.factor('s', 2), pg_temp.uid('s'), 'totp', 'unverified'),
   (pg_temp.factor('x', 1), pg_temp.uid('x'), 'totp', 'verified');
+-- Each signed in with their app 1 (20261212101200_staff_session_factor); the sign-in takes the
+-- account's id.
+insert into auth.sessions (id, user_id, factor_id)
+select pg_temp.uid(c), pg_temp.uid(c), pg_temp.factor(c, 1) from unnest(array['a','m','s','x']) c;
 -- The owner's script gives s a set-up code.
 update public.staff_users
    set setup_code_hash = encode(extensions.digest('C0DE1234C0DE1234', 'sha256'), 'hex'),

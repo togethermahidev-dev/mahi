@@ -9,7 +9,8 @@ $$;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2',
+                             'session_id', pg_temp.uid(p))::text, true);
 $$;
 create function pg_temp.signed_in(p text) returns int language sql as $$
   select (select count(*)::int from auth.sessions where user_id = pg_temp.uid(p))
@@ -23,6 +24,12 @@ select pg_temp.uid(c), 'so_test_' || c from unnest(array['a','b','c','x']) c;
 -- Staff need a confirmed email (20261008110000_staff_confirmed_email).
 update auth.users set email_confirmed_at = now() where id in (pg_temp.uid('x'));
 insert into public.staff_users (user_id, role) values (pg_temp.uid('x'), 'admin');
+-- Staff sign in with their approved authenticator app (20261212101200_staff_session_factor);
+-- the app and the sign-in take the account's id.
+insert into auth.mfa_factors (id, user_id, factor_type, status)
+select u, u, 'totp', 'verified' from unnest(array[pg_temp.uid('x')]) u;
+update public.staff_users set approved_factor_id = user_id where user_id = any(array[pg_temp.uid('x')]);
+insert into auth.sessions (id, user_id, factor_id) select u, u, u from unnest(array[pg_temp.uid('x')]) u;
 insert into auth.sessions (id, user_id)
 select gen_random_uuid(), pg_temp.uid(c) from unnest(array['a','b','c']) c;
 insert into auth.refresh_tokens (token, user_id, session_id)
@@ -38,7 +45,7 @@ reset role;
 select is(pg_temp.signed_in('a'), 2, 'a warning leaves them signed in');
 select is(pg_temp.signed_in('b'), 0, 'a suspension signs them out');
 select is(pg_temp.signed_in('c'), 0, 'a ban signs them out');
-select is(pg_temp.signed_in('x'), 0, 'staff were never signed in here (control)');
+select is(pg_temp.signed_in('x'), 1, 'the staff member''s own sign-in is untouched (control)');
 select is((select is_banned from public.profiles where id = pg_temp.uid('c')), true,
   'the app shows them the banned screen');
 select is((select count(*)::int from public.moderation_actions

@@ -17,7 +17,8 @@ $$;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2',
+                             'session_id', pg_temp.uid(p))::text, true);
 $$;
 -- Signed out, calling from one address (the proxy appends the real one last).
 create function pg_temp.signed_out_from(p_ip text) returns void language sql as $$
@@ -53,6 +54,12 @@ update public.profiles set posts_visibility = 'everyone'
 where id in (pg_temp.uid('q'), pg_temp.uid('r'));
 update auth.users set email_confirmed_at = now() where id = pg_temp.uid('t');
 insert into public.staff_users (user_id, role) values (pg_temp.uid('t'), 'admin');
+-- Staff sign in with their approved authenticator app (20261212101200_staff_session_factor);
+-- the app and the sign-in take the account's id.
+insert into auth.mfa_factors (id, user_id, factor_type, status)
+select u, u, 'totp', 'verified' from unnest(array[pg_temp.uid('t')]) u;
+update public.staff_users set approved_factor_id = user_id where user_id = any(array[pg_temp.uid('t')]);
+insert into auth.sessions (id, user_id, factor_id) select u, u, u from unnest(array[pg_temp.uid('t')]) u;
 insert into public.follows (follower_id, following_id) values (pg_temp.uid('f'), pg_temp.uid('p'));
 insert into public.posts (id, user_id, image_url, image_path, streak_day)
 select pg_temp.post(c), pg_temp.uid(c), 'x', pg_temp.uid(c)::text || '/p.jpg', 1

@@ -14,16 +14,23 @@ insert into public.profiles (id, username) values
   ('00000000-0000-0000-0000-00000000f7a2', 'not_staff_two');
 insert into public.staff_users (user_id, role) values
   ('00000000-0000-0000-0000-00000000f7a1', 'admin');
+-- Staff sign in with their approved authenticator app (20261212101200_staff_session_factor);
+-- the app and the sign-in take the account's id.
+insert into auth.mfa_factors (id, user_id, factor_type, status)
+select u, u, 'totp', 'verified' from unnest(array['00000000-0000-0000-0000-00000000f7a1'::uuid]) u;
+update public.staff_users set approved_factor_id = user_id where user_id = any(array['00000000-0000-0000-0000-00000000f7a1'::uuid]);
+insert into auth.sessions (id, user_id, factor_id) select u, u, u from unnest(array['00000000-0000-0000-0000-00000000f7a1'::uuid]) u;
 
 create function pg_temp.as_user(p_id uuid, p_aal text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', p_id, 'role', 'authenticated', 'aal', p_aal)::text, true);
+           json_build_object('sub', p_id, 'role', 'authenticated', 'aal', p_aal,
+                             'session_id', p_id)::text, true);
 $$;
 -- require_staff is internal (staff actions call it as their owner), so it runs as the owner with
 -- the caller's claims.
 create function pg_temp.claims(p_id uuid, p_aal text) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', p_id, 'aal', p_aal)::text, true);
+  select set_config('request.jwt.claims', json_build_object('sub', p_id, 'aal', p_aal, 'session_id', p_id)::text, true);
 $$;
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000f7a1', 'aal1');

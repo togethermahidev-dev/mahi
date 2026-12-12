@@ -15,7 +15,8 @@ $$;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2',
+                             'session_id', pg_temp.uid(p))::text, true);
 $$;
 create function pg_temp.as_service() returns void language sql as $$
   select set_config('role', 'service_role', true),
@@ -43,6 +44,12 @@ insert into public.messages (id, conversation_id, sender_id, content) values
 update auth.users set email_confirmed_at = now() where id in (pg_temp.uid('s'), pg_temp.uid('x'));
 insert into public.staff_users (user_id, role) values
   (pg_temp.uid('s'), 'moderator'), (pg_temp.uid('x'), 'admin');
+-- Staff sign in with their approved authenticator app (20261212101200_staff_session_factor);
+-- the app and the sign-in take the account's id.
+insert into auth.mfa_factors (id, user_id, factor_type, status)
+select u, u, 'totp', 'verified' from unnest(array[pg_temp.uid('s'), pg_temp.uid('x')]) u;
+update public.staff_users set approved_factor_id = user_id where user_id = any(array[pg_temp.uid('s'), pg_temp.uid('x')]);
+insert into auth.sessions (id, user_id, factor_id) select u, u, u from unnest(array[pg_temp.uid('s'), pg_temp.uid('x')]) u;
 
 select has_table('public', 'staff_users', 'staff are listed in their own table');
 select has_table('public', 'user_sanctions', 'warnings, suspensions and bans are kept');

@@ -45,9 +45,12 @@ create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
 $$;
 -- Sign-ins (the columns sanction_user's sign-out uses; user_id is text in refresh_tokens, as live).
+-- factor_id: the authenticator app this sign-in's second step used (null at aal1), as live; the
+-- staff check reads it for the sign-in named by the token's session_id.
 create table auth.sessions (
   id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
+  factor_id uuid,
   created_at timestamptz default now()
 );
 create table auth.refresh_tokens (

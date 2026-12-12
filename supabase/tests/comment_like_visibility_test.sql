@@ -14,7 +14,8 @@ $$;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('role', 'authenticated', true),
          set_config('request.jwt.claims',
-           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+           json_build_object('sub', pg_temp.uid(p), 'role', 'authenticated', 'aal', 'aal2',
+                             'session_id', pg_temp.uid(p))::text, true);
 $$;
 create function pg_temp.post() returns uuid language sql immutable as $$
   select '00000000-0000-0000-0000-0000000c7a01'::uuid
@@ -34,6 +35,12 @@ update public.profiles set is_private = true, posts_visibility = 'followers' whe
 -- Staff need a confirmed email (20261008110000_staff_confirmed_email).
 update auth.users set email_confirmed_at = now() where id in (pg_temp.uid('s'));
 insert into public.staff_users (user_id, role) values (pg_temp.uid('s'), 'admin');
+-- Staff sign in with their approved authenticator app (20261212101200_staff_session_factor);
+-- the app and the sign-in take the account's id.
+insert into auth.mfa_factors (id, user_id, factor_type, status)
+select u, u, 'totp', 'verified' from unnest(array[pg_temp.uid('s')]) u;
+update public.staff_users set approved_factor_id = user_id where user_id = any(array[pg_temp.uid('s')]);
+insert into auth.sessions (id, user_id, factor_id) select u, u, u from unnest(array[pg_temp.uid('s')]) u;
 insert into public.follows (follower_id, following_id) values
   (pg_temp.uid('b'), pg_temp.uid('a')),
   (pg_temp.uid('d'), pg_temp.uid('a'));
