@@ -19,6 +19,9 @@ const contactsRequired = jest.fn();
 const nativeViewRequired = jest.fn();
 const appleAuthRequired = jest.fn();
 const googleSigninRequired = jest.fn();
+const swiftUIRequired = jest.fn();
+const composeRequired = jest.fn();
+const universalUIRequired = jest.fn();
 
 jest.mock('react-native', () => ({
   TurboModuleRegistry: { get: (name: string) => turboGet(name) },
@@ -65,6 +68,21 @@ jest.mock('react-native-purchases-ui', () => {
   return { __esModule: true, default: { presentPaywall: jest.fn() } };
 });
 
+jest.mock('@expo/ui/swift-ui', () => {
+  swiftUIRequired();
+  return { Host: jest.fn() };
+});
+jest.mock('@expo/ui/swift-ui/modifiers', () => ({ frame: jest.fn() }));
+jest.mock('@expo/ui/jetpack-compose', () => {
+  composeRequired();
+  return { Host: jest.fn() };
+});
+jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({ padding: jest.fn() }));
+jest.mock('@expo/ui', () => {
+  universalUIRequired();
+  return { Host: jest.fn(), Switch: jest.fn() };
+});
+
 jest.mock('expo-task-manager', () => {
   taskManagerRequired();
   return { defineTask: jest.fn(), isTaskRegisteredAsync: jest.fn() };
@@ -90,6 +108,9 @@ beforeEach(() => {
   googleSigninRequired.mockReset();
   taskManagerRequired.mockReset();
   backgroundTaskRequired.mockReset();
+  swiftUIRequired.mockReset();
+  composeRequired.mockReset();
+  universalUIRequired.mockReset();
   for (const k of Object.keys(nativeModules)) delete nativeModules[k];
   for (const k of Object.keys(expoModules)) delete expoModules[k];
 });
@@ -603,5 +624,73 @@ describe('share intent loader (expo-share-intent, build 13+)', () => {
     platform.OS = 'android';
     optionalGet.mockReturnValue({});
     expect(loadShareModule().loadShareIntent()).toBeNull();
+  });
+});
+
+describe('@expo/ui loaders (native SwiftUI and Material controls)', () => {
+  function loadExpoUiModule(): typeof import('../expoUiModule') {
+    let mod!: typeof import('../expoUiModule');
+    jest.isolateModules(() => {
+      mod = jest.requireActual('../expoUiModule');
+    });
+    return mod;
+  }
+
+  it('loads nothing on a build without ExpoUI (iPhone builds 10–11, any older Android build)', () => {
+    for (const os of ['ios', 'android']) {
+      platform.OS = os;
+      const m = loadExpoUiModule();
+      expect(m.hasNativeExpoUI()).toBe(false);
+      expect(m.hasNativeControls()).toBe(false);
+      expect(m.loadSwiftUI()).toBeNull();
+      expect(m.loadCompose()).toBeNull();
+      expect(m.loadNativeControls()).toBeNull();
+    }
+    expect(swiftUIRequired).not.toHaveBeenCalled();
+    expect(composeRequired).not.toHaveBeenCalled();
+    expect(universalUIRequired).not.toHaveBeenCalled();
+  });
+
+  it('on an iPhone with ExpoUI: SwiftUI and the shared controls, never Material', () => {
+    expoModules.ExpoUI = {};
+    const m = loadExpoUiModule();
+    expect(m.hasNativeExpoUI()).toBe(true);
+    expect(m.loadSwiftUI()).not.toBeNull();
+    expect(m.loadNativeControls()).not.toBeNull();
+    expect(m.loadCompose()).toBeNull();
+    expect(composeRequired).not.toHaveBeenCalled();
+  });
+
+  it('on Android with ExpoUI: Material and the shared controls, never SwiftUI', () => {
+    platform.OS = 'android';
+    expoModules.ExpoUI = {};
+    const m = loadExpoUiModule();
+    // hasNativeExpoUI stays iPhone only: the existing SwiftUI paths ask it.
+    expect(m.hasNativeExpoUI()).toBe(false);
+    expect(m.hasNativeControls()).toBe(true);
+    expect(m.loadCompose()).not.toBeNull();
+    expect(m.loadNativeControls()).not.toBeNull();
+    expect(m.loadSwiftUI()).toBeNull();
+    expect(swiftUIRequired).not.toHaveBeenCalled();
+  });
+
+  it('requires each package once', () => {
+    platform.OS = 'android';
+    expoModules.ExpoUI = {};
+    const m = loadExpoUiModule();
+    m.loadCompose();
+    m.loadCompose();
+    m.loadNativeControls();
+    m.loadNativeControls();
+    expect(composeRequired).toHaveBeenCalledTimes(1);
+    expect(universalUIRequired).toHaveBeenCalledTimes(1);
+  });
+
+  it('never on the web', () => {
+    platform.OS = 'web';
+    expoModules.ExpoUI = {};
+    const m = loadExpoUiModule();
+    expect(m.hasNativeControls()).toBe(false);
+    expect(m.loadNativeControls()).toBeNull();
   });
 });
