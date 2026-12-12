@@ -3,19 +3,23 @@
 //
 // No body. The caller is whoever the Authorization token belongs to (checked with the auth
 // server, not just decoded). Steps:
+//   0. refuse (403, code "banned") a banned or suspended person, before anything is removed, so a
+//      ban can't be escaped by deleting (deletionRefusal → can_delete_account; fails closed)
 //   1. remove their files: posts/{id}/* (post photos) and avatars/{id}/* (profile photo)
 //   2. if they signed in with Apple and the app kept Apple's refresh token (apple-token), revoke
 //      it at https://appleid.apple.com/auth/revoke (App Store guideline 5.1.1(v)). A failed or
 //      impossible revoke is logged and reported back as `apple`, and never stops the deletion
 //   3. delete their auth user with the admin API; ON DELETE CASCADE then removes the profile,
 //      posts, likes, comments, tags, follows, chats and messages, notifications, push
-//      tokens, points and invites (supabase/tests/account_delete_test.sql)
+//      tokens, points and invites (supabase/tests/account_delete_test.sql). Reports by or about
+//      the person stay for staff (links cleared, the username kept in the report)
 // If step 1 fails nothing else happens, so the app can simply try again.
 // Deploy WITH JWT verification (the default). Secrets: the built-in SUPABASE_URL /
 // SUPABASE_SERVICE_ROLE_KEY; for step 2 APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY,
 // APPLE_CLIENT_ID (optional) — when missing, a kept token can't be revoked (`apple: "not_configured"`).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { admin, bearerToken, json } from "../_shared/otp.ts";
+import { deletionRefusal } from "../_shared/accountDeletion.ts";
 import { APPLE_REVOKE_URL, appleConfig, clientSecret, postToApple, revokeForm, revokePlan } from "../_shared/apple.ts";
 
 const BUCKETS = ["posts", "avatars"];
@@ -32,6 +36,9 @@ Deno.serve(async (req: Request) => {
     const { data: auth, error: authError } = await db.auth.getUser(token);
     const userId = auth?.user?.id;
     if (authError || !userId) return json({ error: "Log in again, then try again." }, 401);
+
+    const refusal = await deletionRefusal(db, userId);
+    if (refusal) return refusal;
 
     for (const bucket of BUCKETS) {
       if (!(await removeFolder(db, bucket, userId))) {
