@@ -943,3 +943,12 @@ export const NATIVE_SETTINGS = {
   /** The phone's chevron at the end of a row: smaller than the words, as in the phone's Settings. */
   rowChevron: ICON_SIZE.i14,
 } as const;
+
+// ── Native sheets and menus (sdk-58) ──
+/** Material 3's own toast (the snackbar) on Android. Its times are fixed by Material. */
+export const NATIVE_SHEETS = {
+  /** How long a 'short' snackbar stays (ms): the same as our shortest toast… */
+  snackbarShortMs: 4000,
+  /** …and a 'long' one (ms), as long as our longest. Material adds time for a screen reader. */
+  snackbarLongMs: 10000,
+} as const;

@@ -10,8 +10,16 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { SnackbarHostRef } from '@expo/ui/jetpack-compose';
 import { useToastStore } from '@/store/toastStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
+import {
+  hasNativeControls,
+  loadCompose,
+  type Compose,
+  type ComposeModifiers,
+} from '@/lib/expoUiModule';
+import { snackbarDuration, toastKind } from '@/lib/nativeSheets';
 import { loadScreens } from '@/lib/screensModule';
 import { toastLines } from '@/lib/toast';
 import { TYPOGRAPHY } from '@/constants/typography';
@@ -36,16 +44,93 @@ import {
  *
  * On iPhone builds with react-native-screens (build 11+) it is drawn in its own window above
  * everything, so a toast raised under an open sheet (comments, notifications, the tag screen) is
- * still seen. Build 10 and Android: as before, under any open sheet.
+ * still seen. Build 10: as before, under any open sheet.
+ *
+ * Android with the phone's own controls: Material 3's snackbar, in the same place, with the same
+ * one button (src/lib/nativeSheets.ts). Material times it (never sooner than ours, longer with a
+ * screen reader) and has TalkBack read it. A new toast waits for the one showing to go, as
+ * Material does. Older Android builds: ours, as before, under any open sheet.
  */
 export function ToastHost(): React.JSX.Element | null {
+  const compose = toastKind(Platform.OS, hasNativeControls()) === 'material' ? loadCompose() : null;
+  return compose ? <MaterialToast compose={compose} /> : <OurToast />;
+}
+
+/** Where the toast sits: clear of the tab bar, the Camera's controls, or the preview's ×. */
+function useToastPlace() {
+  const room = useToastStore((s) => s.room);
+  const insets = useSafeAreaInsets();
+  // Above the tab bar when it shows, and above the Camera's shutter row and lens switch on the
+  // Camera page; at the top, under the preview's ×, while composing.
+  return room.top
+    ? { top: insets.top + OFFSET.o48 + SIZE.z36 + SPACE.s12 }
+    : room.camera > 0
+      ? { bottom: room.tabBar + room.camera + SPACE.s8 }
+      : { bottom: room.tabBar > 0 ? room.tabBar + SPACE.s8 : insets.bottom + OFFSET.o14 };
+}
+
+function MaterialToast({
+  compose,
+}: {
+  compose: { ui: Compose; modifiers: ComposeModifiers };
+}): React.JSX.Element {
+  const message = useToastStore((s) => s.message);
+  const durationMs = useToastStore((s) => s.durationMs);
+  const action = useToastStore((s) => s.action);
+  const place = useToastPlace();
+  const hostRef = useRef<SnackbarHostRef>(null);
+
+  useEffect(() => {
+    if (message == null) return;
+    const host = hostRef.current;
+    const done = () => {
+      // A newer toast may be up by now: only this one's own end clears the store.
+      if (useToastStore.getState().message === message) useToastStore.getState().hide();
+    };
+    if (!host) return done();
+    host
+      .showSnackbar({
+        message,
+        ...(action ? { actionLabel: action.label } : {}),
+        duration: snackbarDuration(durationMs),
+      })
+      .then((result) => {
+        if (result === 'actionPerformed') action?.onPress();
+        done();
+      }, done);
+  }, [message, durationMs, action]);
+
+  // Material's own host (not Apple's: it keeps no safe areas of its own). It stays where the
+  // keyboard leaves it, as ours does.
+  const { Host: MaterialHost, SnackbarHost, Snackbar } = compose.ui;
+  const { padding } = compose.modifiers;
+  return (
+    <MaterialHost
+      matchContents={{ vertical: true }}
+      ignoreSafeAreaKeyboardInsets
+      pointerEvents={action ? 'auto' : 'none'}
+      seedColor={COLORS.accent}
+      style={[styles.material, place]}
+    >
+      <SnackbarHost ref={hostRef} modifiers={[padding(SPACE.s24, 0, SPACE.s24, 0)]}>
+        <Snackbar
+          containerColor={COLORS.offBlack}
+          contentColor={COLORS.offWhite}
+          actionContentColor={COLORS.accent}
+        />
+      </SnackbarHost>
+    </MaterialHost>
+  );
+}
+
+function OurToast(): React.JSX.Element | null {
   const message = useToastStore((s) => s.message);
   const durationMs = useToastStore((s) => s.durationMs);
   const action = useToastStore((s) => s.action);
   const room = useToastStore((s) => s.room);
   const hide = useToastStore((s) => s.hide);
   const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
+  const place = useToastPlace();
   // More lines at large text, so a toast isn't cut off mid-sentence.
   const lines = toastLines(useWindowDimensions().fontScale);
 
@@ -108,14 +193,6 @@ export function ToastHost(): React.JSX.Element | null {
 
   if (message == null) return null;
 
-  // Above the tab bar when it shows, and above the Camera's shutter row and lens switch on the
-  // Camera page; at the top, under the preview's ×, while composing.
-  const place = room.top
-    ? { top: insets.top + OFFSET.o48 + SIZE.z36 + SPACE.s12 }
-    : room.camera > 0
-      ? { bottom: room.tabBar + room.camera + SPACE.s8 }
-      : { bottom: room.tabBar > 0 ? room.tabBar + SPACE.s8 : insets.bottom + OFFSET.o14 };
-
   const toast = (
     <View pointerEvents={action ? 'box-none' : 'none'} style={[styles.container, place]}>
       <Animated.View
@@ -165,6 +242,11 @@ export function ToastHost(): React.JSX.Element | null {
 }
 
 const styles = StyleSheet.create({
+  material: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
   container: {
     position: 'absolute',
     left: 0,
