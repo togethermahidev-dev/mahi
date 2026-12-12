@@ -1,7 +1,7 @@
 // Run: pnpm test:staff (node's own test runner; no packages needed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessFor, canDo, parseRole, readCode, safeNext, secondStep, tokenAal, tokenExpiresSoon } from './guard.ts';
+import { accessFor, canDo, parseRole, readCode, safeNext, sameSiteForm, secondStep, tokenAal, tokenExpiresSoon } from './guard.ts';
 
 test('a person not signed in goes to the sign-in page', () => {
   assert.equal(accessFor({ signedIn: false, role: null, aal: null }), 'sign-in');
@@ -125,4 +125,29 @@ test('a token is refreshed when it ends within a minute, or cannot be read', () 
   assert.equal(tokenExpiresSoon(token(now + 30), now), true);
   assert.equal(tokenExpiresSoon(token(now - 1), now), true);
   assert.equal(tokenExpiresSoon('not-a-token', now), true);
+});
+
+test('sign-out: a form posted from this site passes', () => {
+  // Modern browsers: Sec-Fetch-Site says where the form came from, even when Origin is "null".
+  assert.equal(sameSiteForm({ secFetchSite: 'same-origin', origin: 'https://staff.example.com', host: 'staff.example.com' }), true);
+  assert.equal(sameSiteForm({ secFetchSite: 'same-origin', origin: 'null', host: 'staff.example.com' }), true);
+  assert.equal(sameSiteForm({ secFetchSite: 'same-origin', origin: null, host: 'staff.example.com' }), true);
+  // Older browsers without Sec-Fetch-Site: the Origin host must be this host.
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: 'https://staff.example.com', host: 'staff.example.com' }), true);
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: 'http://localhost:3001', host: 'localhost:3001' }), true);
+});
+
+test('sign-out: a form posted from another site, or from nowhere, is refused', () => {
+  for (const secFetchSite of ['cross-site', 'same-site', 'none']) {
+    // Another site's form, even one that claims the right Origin.
+    assert.equal(sameSiteForm({ secFetchSite, origin: 'https://staff.example.com', host: 'staff.example.com' }), false, secFetchSite);
+    assert.equal(sameSiteForm({ secFetchSite, origin: null, host: 'staff.example.com' }), false, secFetchSite);
+  }
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: 'https://evil.example', host: 'staff.example.com' }), false);
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: 'https://staff.example.com.evil.example', host: 'staff.example.com' }), false);
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: 'null', host: 'staff.example.com' }), false);
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: null, host: 'staff.example.com' }), false);
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: 'not a url', host: 'staff.example.com' }), false);
+  assert.equal(sameSiteForm({ secFetchSite: null, origin: 'https://staff.example.com', host: null }), false);
+  assert.equal(sameSiteForm({ secFetchSite: 'SAME-ORIGIN', origin: null, host: 'staff.example.com' }), false);
 });

@@ -5,7 +5,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { ACCESS_COOKIE, REFRESH_COOKIE, revokeSession, supabaseAs } from '@/lib/supabase';
-import { parseRole } from '@/lib/guard';
+import { parseRole, sameSiteForm } from '@/lib/guard';
 
 function goTo(request: NextRequest, pathname: string, search = '') {
   const url = request.nextUrl.clone();
@@ -32,16 +32,13 @@ export async function GET(request: NextRequest) {
   return signOut(request, !!token);
 }
 
-// The same check Next makes for server actions: the form must come from this site.
+// Only a form posted from this site may sign someone out (lib/guard.ts sameSiteForm, tested).
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-  let sameSite = false;
-  try {
-    sameSite = !!origin && new URL(origin).host === host;
-  } catch {
-    // A missing or unreadable origin is refused.
-  }
+  const sameSite = sameSiteForm({
+    secFetchSite: request.headers.get('sec-fetch-site'),
+    origin: request.headers.get('origin'),
+    host: request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
+  });
   if (!sameSite) return goTo(request, '/');
   return signOut(request, false);
 }

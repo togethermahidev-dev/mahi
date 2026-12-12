@@ -97,3 +97,19 @@ export function tokenAal(token: string | undefined): string | null {
   const aal = claims(token)?.aal;
   return typeof aal === 'string' ? aal : null;
 }
+
+/**
+ * Did this form post come from this site? For sign-out (a plain form, so not covered by Next's
+ * server-action check). Browsers that send Sec-Fetch-Site are trusted on it alone: only
+ * "same-origin" passes, whatever Origin says (it can be "null" under some referrer policies).
+ * Older browsers without it: the Origin's host must be this host. Anything else is refused.
+ */
+export function sameSiteForm(input: { secFetchSite: string | null; origin: string | null; host: string | null }): boolean {
+  if (input.secFetchSite !== null) return input.secFetchSite === 'same-origin';
+  if (!input.origin || !input.host) return false;
+  try {
+    return new URL(input.origin).host === input.host;
+  } catch {
+    return false;
+  }
+}
