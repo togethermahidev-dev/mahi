@@ -16,6 +16,7 @@ import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
 import { hasNativeControls, loadCompose, loadSwiftUI } from '@/lib/expoUiModule';
 import { shortSheetKind } from '@/lib/shortSheet';
 import { themeColors } from '@/lib/themeColors';
+import RenderWith from '@/components/RenderWith';
 
 /** Closes the sheet with its animation, then runs `then` (or tells the owner it was dismissed). */
 export type CloseShortSheet = (then?: () => void) => void;
@@ -25,6 +26,7 @@ export type CloseShortSheet = (then?: () => void) => void;
  * home bar is the sheet's, so the card leaves out its own room at the bottom.
  */
 export type ShortSheetInfo = { native: boolean };
+const NATIVE: ShortSheetInfo = { native: true };
 
 interface ShortSheetProps {
   /** Shown or not. A sheet that is only mounted while open can leave this out. */
@@ -261,7 +263,9 @@ function MaterialShortSheet({
           scrimColor={withAlpha(COLORS.black, ALPHA.a45)}
         >
           <RNHostView matchContents={{ vertical: true }}>
-            <View>{children(close, { native: true })}</View>
+            <View>
+              <RenderWith render={(c: CloseShortSheet) => children(c, NATIVE)} arg={close} />
+            </View>
           </RNHostView>
         </ModalBottomSheet>
       </Host>

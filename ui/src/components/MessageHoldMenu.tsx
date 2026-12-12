@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import KeyboardInset from '@/components/KeyboardInset';
 import ReactionRow from '@/components/ReactionRow';
+import RenderWith from '@/components/RenderWith';
 import { themeColors } from '@/hooks/useAppTheme';
 import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
 import { loadCompose, loadSwiftUI, type Compose } from '@/lib/expoUiModule';
@@ -326,7 +327,9 @@ function MaterialHoldSheet({
           scrimColor={withAlpha(COLORS.black, ALPHA.a45)}
         >
           <RNHostView matchContents={{ vertical: true }}>
-            <View style={styles.materialSheet}>{children(choose)}</View>
+            <View style={styles.materialSheet}>
+              <RenderWith render={children} arg={choose} />
+            </View>
           </RNHostView>
         </ModalBottomSheet>
       </Host>
