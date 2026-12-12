@@ -359,6 +359,7 @@ App side built 2026-10-10 behind switch `share-sheet` (on for everyone); server:
 | 270 | Instagram story card without a Meta app id at launch | Instagram opens the share sheet until the owner has a Meta app id; it is read in the app's code (`EXPO_PUBLIC_META_APP_ID`), so it can be added later with an update, no build. | Owner, 2026-12-12 |
 | 271 | Store and support details | Support email info@togethermahi.com on the website and in the app (Contact us opens /support); Android package `com.mahi.app` confirmed; Google Play organisation account (no 14-day closed test). | Owner, 2026-12-12 |
 | 272 | New app icon | Gradient square with white MAHI on iPhone, the App Clip and the website. Android uses the same design scaled so its round mask shows the whole word, matching the owner's circle version (built from the clean square, so the circle's stray specks are left out). Reaches phones only with the next native build. | Owner, 2026-12-12 (design); Android sizing decided on the owner's standing rule (my recommendation) |
+| 273 | Montserrat is Mahi's typeface | Replaces the old typeface everywhere: app, App Clip, website, staff portal and the code email. Headings Medium (500), body Regular (400), buttons, emphasis and numbers SemiBold (600). Montserrat has no tick or cross character, so ticks are drawn icons. The app and App Clip change with the next native build; the code email after its two functions are redeployed. | Owner, 2026-12-12 |
 
 The owner's design-system rules (2026-10-05), enforced by tests so they can't drift back.
 
