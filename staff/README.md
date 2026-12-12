@@ -106,6 +106,9 @@ upload). Settings:
 
 - Root directory `staff`, build command `pnpm --filter ./staff build` from the repo root.
 - Environment variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the same public values the app uses).
+- Optional `SENTRY_DSN`: server errors go to error reporting (a separate staff project is best). Off while it
+  is unset. Server side only, so the browser still talks to nobody else; reports carry the error and the page
+  address only, never request contents, cookies or who was signed in (`lib/errorReport.ts`, `instrumentation.ts`).
 - Put it on its own address (for example `staff.mahitechnology.com`) and, if the host allows,
   behind its password or single sign-on as well.
 
