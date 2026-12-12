@@ -204,7 +204,8 @@ export default function MessageHoldMenu({
     </Pressable>
   );
 
-  // The row and choices, the same in Material's sheet and ours. `choose` closes, then runs it.
+  // The row, choices and Cancel, the same in Material's sheet and ours. `choose` closes, then
+  // runs it.
   const rows = (choose: (then: () => void) => void) => (
     <>
       {canReact ? (
@@ -231,6 +232,13 @@ export default function MessageHoldMenu({
           </Text>
         </Pressable>
       ))}
+      <Pressable
+        onPress={() => choose(() => {})}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.row, { borderTopColor: border }, pressed && styles.pressed]}
+      >
+        <Text style={[styles.cancelText, { color: text }]}>Cancel</Text>
+      </Pressable>
     </>
   );
 
@@ -259,17 +267,6 @@ export default function MessageHoldMenu({
                 close();
                 then();
               })}
-              <Pressable
-                onPress={close}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.row,
-                  { borderTopColor: border },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.cancelText, { color: text }]}>Cancel</Text>
-              </Pressable>
               <KeyboardInset />
             </View>
           </View>
@@ -281,7 +278,8 @@ export default function MessageHoldMenu({
 
 /**
  * Material 3's bottom sheet for a held message (Android with the phone's own controls). A choice
- * runs at once while the sheet slides away; a swipe down, a tap outside or back closes it.
+ * runs once the sheet has gone (Edit's field would fight the sheet's window for focus); Cancel, a
+ * swipe down, a tap outside or back closes it.
  */
 function MaterialHoldSheet({
   compose,
@@ -303,9 +301,12 @@ function MaterialHoldSheet({
   const choose = (then: () => void) => {
     if (chosenRef.current) return;
     chosenRef.current = true;
-    then();
-    if (sheetRef.current) sheetRef.current.hide().then(onClosed, onClosed);
-    else onClosed();
+    const gone = () => {
+      onClosed();
+      then();
+    };
+    if (sheetRef.current) sheetRef.current.hide().then(gone, gone);
+    else gone();
   };
   return (
     // A clear layer the sheet is opened from; it takes no touches. The sheet is its own window.
