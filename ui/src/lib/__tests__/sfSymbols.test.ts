@@ -63,6 +63,9 @@ describe('SF_SYMBOLS — which Apple icon replaces each drawing', () => {
       info: 'info.circle',
       arrowUp: 'arrow.up',
       avatar: 'person.fill',
+      back: 'chevron.left',
+      close: 'xmark',
+      chevron: 'chevron.right',
     });
   });
 });
@@ -123,8 +126,8 @@ describe('MATERIAL_SYMBOLS — which Material icon replaces each drawing on Andr
       profile: 'person',
       settings: 'settings',
       notifications: 'notifications',
-      heart: 'favorite',
-      // Material's font has no filled heart: the red filled drawing stays.
+      // Material's font has no filled heart, so both hearts stay drawn: liking never changes style.
+      heart: null,
       heartFilled: null,
       video: 'videocam',
       soundOn: 'volume_up',
@@ -150,6 +153,9 @@ describe('MATERIAL_SYMBOLS — which Material icon replaces each drawing on Andr
       arrowUp: 'arrow_upward',
       // A filled person on a coloured circle: the font's person is an outline, so the drawing stays.
       avatar: null,
+      back: 'arrow_back',
+      close: 'close',
+      chevron: 'chevron_right',
     });
   });
 

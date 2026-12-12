@@ -44,7 +44,10 @@ export type ScreenIconKey =
   | 'invite'
   | 'info'
   | 'arrowUp'
-  | 'avatar';
+  | 'avatar'
+  | 'back'
+  | 'close'
+  | 'chevron';
 
 /**
  * Each drawing's Apple icon. `null` keeps the drawing: the brand "echo" icons (a blue offset
@@ -82,6 +85,9 @@ export const SF_SYMBOLS: Record<ScreenIconKey, SFSymbolName | null> = {
   info: 'info.circle', // the points card's "i"
   arrowUp: 'arrow.up', // "Switch to camera" pill
   avatar: 'person.fill', // the empty profile photo
+  back: 'chevron.left', // back out of a page
+  close: 'xmark', // close a sheet
+  chevron: 'chevron.right', // a row that opens a page
 };
 
 /** A Material Symbol: its name and its character in the symbols font. */
@@ -104,8 +110,9 @@ export const MATERIAL_SYMBOLS: Record<ScreenIconKey, MaterialSymbol | null> = {
   profile: m('person', 59389),
   settings: m('settings', 59576),
   notifications: m('notifications', 59380),
-  heart: m('favorite', 59517),
-  heartFilled: null, // no filled heart in the font: the red filled drawing stays
+  // The font has no filled heart, so both stay drawn: a like never switches style mid-tap.
+  heart: null,
+  heartFilled: null,
   video: m('videocam', 57419),
   soundOn: m('volume_up', 57424),
   soundOff: m('volume_off', 57423),
@@ -129,6 +136,9 @@ export const MATERIAL_SYMBOLS: Record<ScreenIconKey, MaterialSymbol | null> = {
   info: m('info', 59534),
   arrowUp: m('arrow_upward', 58840),
   avatar: null, // a solid person: the font's is an outline, so the drawing stays
+  back: m('arrow_back', 58820),
+  close: m('close', 58829),
+  chevron: m('chevron_right', 58828),
 };
 
 /** Line weight closest to the drawings' 1.8 stroke on a 24-unit grid. */
