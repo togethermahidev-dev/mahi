@@ -11,6 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import { reportError } from '@/lib/sentry';
 import type { DeletionAnswer } from '@/lib/accountDeletion';
+import { functionFailure } from '@/lib/account';
 import { unregisterPushToken } from './push';
 
 const SUPABASE_URL = env.supabaseUrl;
@@ -37,7 +38,7 @@ async function callFunction(
   name: string,
   body: Record<string, string>,
   accessToken?: string
-): Promise<{ error: Error | null; data?: Record<string, unknown> }> {
+): Promise<{ error: Error | null; data?: Record<string, unknown>; passwordChanged?: boolean }> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
       method: 'POST',
@@ -52,8 +53,8 @@ async function callFunction(
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       return { error: null, data };
     }
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    return { error: new Error(json.error ?? 'Something went wrong. Please try again.') };
+    const failure = functionFailure(await res.json().catch(() => ({})));
+    return { error: new Error(failure.message), passwordChanged: failure.passwordChanged };
   } catch {
     return { error: new Error('No connection. Check your internet and try again.') };
   }

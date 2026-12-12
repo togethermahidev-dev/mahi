@@ -22,6 +22,25 @@ export function resetFormError(input: { code: string; password: string }): strin
 /** Shown after a reset when the automatic log-in didn't work: good news, not an error. */
 export const PASSWORD_CHANGED_NOTICE = 'Your password is changed. Log in with your new password.';
 
+/**
+ * reset-password changed the password but couldn't sign every other session out (it answers an
+ * error with `passwordChanged: true`). The password did change, so never say it didn't. Mahi has
+ * no "log out everywhere" setting, so this says only what is true and what to do now.
+ */
+export const PASSWORD_CHANGED_SIGNED_IN_ELSEWHERE =
+  'Your password is changed, but another phone may still be logged in. Log in with your new password.';
+
+const FUNCTION_FALLBACK = 'Something went wrong. Please try again.';
+
+/** A server function's error answer: its message, and whether the password changed anyway. */
+export function functionFailure(body: unknown): { message: string; passwordChanged: boolean } {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  return {
+    message: typeof b.error === 'string' ? b.error : FUNCTION_FALLBACK,
+    passwordChanged: b.passwordChanged === true,
+  };
+}
+
 /** Where an auth error happened; each has its own plain fallback. */
 export type AuthStep = 'login' | 'send-code' | 'check-code' | 'reset' | 'create';
 
@@ -42,8 +61,9 @@ const FALLBACK: Record<AuthStep, string> = {
 export function authErrorText(
   raw: string | null | undefined,
   step: AuthStep,
-  opts: { canReset?: boolean } = {}
+  opts: { canReset?: boolean; passwordChanged?: boolean } = {}
 ): string {
+  if (opts.passwordChanged) return PASSWORD_CHANGED_SIGNED_IN_ELSEWHERE;
   const m = raw ?? '';
   if (/network|failed to fetch|no connection|timed? ?out/i.test(m)) {
     return 'Couldn’t reach Mahi. Check your connection and try again.';

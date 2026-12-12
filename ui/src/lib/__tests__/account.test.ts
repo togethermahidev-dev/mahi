@@ -1,5 +1,7 @@
 import {
   authErrorText,
+  functionFailure,
+  PASSWORD_CHANGED_SIGNED_IN_ELSEWHERE,
   isPersonAuthAnswer,
   PASSWORD_CHANGED_NOTICE,
   resetFormError,
@@ -157,5 +159,38 @@ describe('displayNameProblem', () => {
   it('a name that only starts with the letters is fine', () => {
     expect(displayNameProblem('Mahinder')).toBeNull();
     expect(displayNameProblem('')).toBeNull();
+  });
+});
+
+describe('a reset that changed the password but could not sign out every phone', () => {
+  it('says the password is changed, never "couldn’t change your password"', () => {
+    const text = authErrorText(
+      'Couldn’t change your password. Ask for a new code and try again.',
+      'reset',
+      {
+        passwordChanged: true,
+      }
+    );
+    expect(text).toBe(PASSWORD_CHANGED_SIGNED_IN_ELSEWHERE);
+    expect(text).toMatch(/password is changed/);
+    expect(text).not.toMatch(/couldn’t change/i);
+  });
+
+  it('a reset that failed before changing anything keeps the plain fallback', () => {
+    expect(authErrorText('Couldn’t change your password.', 'reset')).toBe(
+      authErrorText(undefined, 'reset')
+    );
+  });
+
+  it('reads the flag from the server function’s answer, and only a real true counts', () => {
+    expect(functionFailure({ error: 'x', passwordChanged: true })).toEqual({
+      message: 'x',
+      passwordChanged: true,
+    });
+    expect(functionFailure({ error: 'x', passwordChanged: 'true' }).passwordChanged).toBe(false);
+    expect(functionFailure({})).toEqual({
+      message: 'Something went wrong. Please try again.',
+      passwordChanged: false,
+    });
   });
 });
