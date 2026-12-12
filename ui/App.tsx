@@ -78,6 +78,7 @@ import { syncAnalyticsIdentity } from '@/lib/analytics';
 import { clearSavedMedia } from '@/lib/savedMedia';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ToastHost } from '@/components/ToastHost';
+import { ObserveReady, withObserveRoot } from '@/lib/observeModule';
 
 /** The phone's own tab bar on builds that have it (build 11+), else the swipe pages. */
 function MainNavigator(): React.JSX.Element {
@@ -156,7 +157,7 @@ async function hydrateForUser(
   useBlockStore.getState().sync(userId);
 }
 
-export default function App(): React.JSX.Element {
+function App(): React.JSX.Element {
   const [splashDone, setSplashDone] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [introDone, setIntroDone] = useState(false);
@@ -348,6 +349,7 @@ export default function App(): React.JSX.Element {
           storeUrl={blockingGate.store_url}
           message={blockingGate.message}
         />
+        <ObserveReady />
         <StatusBar style="auto" />
       </>
     );
@@ -403,6 +405,7 @@ export default function App(): React.JSX.Element {
           }}
           onAuthComplete={() => {}}
         />
+        <ObserveReady />
         <StatusBar style="auto" />
       </>
     );
@@ -410,6 +413,7 @@ export default function App(): React.JSX.Element {
     content = (
       <>
         {showCamera && <MainNavigator />}
+        {showCamera && <ObserveReady />}
         {introDone && (
           <>
             <WelcomeCards userId={session.user.id} onSettled={setWelcomeSettled} />
@@ -435,6 +439,7 @@ export default function App(): React.JSX.Element {
         {/* onAuthComplete is a no-op — onAuthStateChange above drives the
             screen transition. The prop exists for WelcomeScreen's exit animation. */}
         <WelcomeScreen onAuthComplete={() => {}} />
+        <ObserveReady />
         <StatusBar style="auto" />
       </>
     );
@@ -455,3 +460,6 @@ export default function App(): React.JSX.Element {
     </ErrorBoundary>
   );
 }
+
+// Start-up timing on builds that have it (src/lib/observeModule.ts); the app unchanged otherwise.
+export default withObserveRoot(App);

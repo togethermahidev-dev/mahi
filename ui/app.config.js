@@ -2,6 +2,22 @@
 /** The brand colour (COLORS.accent in src/constants/tokens.ts; designTokens.test.ts checks they match). */
 const ACCENT = '#59c2d7';
 
+/**
+ * Why Mahi would read motion. Only the Android camera reads the tilt sensor (CameraScreen.tsx),
+ * to turn a photo taken sideways the right way up; the iPhone never asks. One text for the two
+ * plugins that write the same iPhone key, so whichever runs last says the same thing.
+ */
+const MOTION_TEXT =
+  'Mahi uses your phone’s motion sensor to tell when you hold it sideways, so your workout photos come out the right way up.';
+
+/** One entry of the iPhone privacy manifest: never used for tracking. */
+const collected = (type, linked, purposes) => ({
+  NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+  NSPrivacyCollectedDataTypeLinked: linked,
+  NSPrivacyCollectedDataTypeTracking: false,
+  NSPrivacyCollectedDataTypePurposes: purposes.map((p) => `NSPrivacyCollectedDataTypePurpose${p}`),
+});
+
 /** @type {import('expo/config').ExpoConfig} */
 const config = {
   name: 'Mahi',
@@ -26,6 +42,10 @@ const config = {
     'expo-updates',
     'expo-font',
     'expo-status-bar',
+    // Start-up timing (src/lib/observeModule.ts): how long Mahi takes to open and to become
+    // usable, sent from release builds only. expo-insights (no plugin) counts app opens.
+    'expo-observe',
+    ['expo-sensors', { motionPermission: MOTION_TEXT }],
     // Expo SDK 58 uses the UIKit scene life cycle by default, which apps built with the iOS 27 SDK
     // need to launch on iOS 27 (SDK 57 needed expo-build-properties' enableSceneSupport for it).
     'expo-build-properties',
@@ -116,6 +136,11 @@ const config = {
       {
         locationWhenInUsePermission:
           'Mahi uses your location to optionally tag where a post was taken.',
+        // Mahi never asks for precise location (posts keep a rounded place), but the plugin would
+        // otherwise add its generic text for it.
+        locationFullAccuracyPermission:
+          'Mahi uses your location only to tag roughly where a post was taken, when you choose to.',
+        motionUsagePermission: MOTION_TEXT,
         // Mahi only ever asks while it's in use: no "always" wording for App Review to ask about
         // (security review, 2026-10-15). false leaves the key out.
         locationAlwaysAndWhenInUsePermission: false,
@@ -149,7 +174,8 @@ const config = {
     ],
   ],
   ios: {
-    supportsTablet: true,
+    // iPhone only: the app was never checked on an iPad (store review, owner's standing rule).
+    supportsTablet: false,
     bundleIdentifier: 'com.mahi.app',
     // Sign in with Apple entitlement (EAS turns the capability on for com.mahi.app).
     usesAppleSignIn: true,
@@ -167,8 +193,55 @@ const config = {
       NSPhotoLibraryUsageDescription: 'Mahi uses your photos so you can pick a profile photo.',
       NSLocationWhenInUseUsageDescription:
         'Mahi uses your location to optionally tag where a post was taken.',
+      NSMotionUsageDescription: MOTION_TEXT,
       // No NSUserTrackingUsageDescription: nothing in the app asks to track (no App Tracking
       // Transparency prompt, no advertising ID). Takes effect at the next native build.
+    },
+    // The app's own privacy manifest (each package adds its own too). No tracking. Linked = tied
+    // to the account. Keep it in step with the App Store privacy answers.
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
+          NSPrivacyAccessedAPITypeReasons: ['CA92.1'],
+        },
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
+          NSPrivacyAccessedAPITypeReasons: ['C617.1'],
+        },
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime',
+          NSPrivacyAccessedAPITypeReasons: ['35F9.1'],
+        },
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace',
+          NSPrivacyAccessedAPITypeReasons: ['E174.1'],
+        },
+      ],
+      NSPrivacyCollectedDataTypes: [
+        // The account: email, first name and username, the account id, date of birth.
+        collected('EmailAddress', true, ['AppFunctionality']),
+        collected('Name', true, ['AppFunctionality']),
+        collected('UserID', true, ['AppFunctionality', 'Analytics']),
+        collected('OtherDataTypes', true, ['AppFunctionality']),
+        // Workout photos and videos (with their sound), and messages between mates.
+        collected('PhotosorVideos', true, ['AppFunctionality']),
+        collected('AudioData', true, ['AppFunctionality']),
+        collected('EmailsOrTextMessages', true, ['AppFunctionality']),
+        // Find friends: hashed numbers and emails; a texted invite keeps that name and number.
+        collected('Contacts', true, ['AppFunctionality']),
+        // A post's place, rounded to about a city block, only when chosen.
+        collected('CoarseLocation', true, ['AppFunctionality']),
+        // Crash reports and speed (crash reporter, start-up timing) and in-app analytics.
+        collected('CrashData', true, ['AppFunctionality']),
+        collected('PerformanceData', true, ['AppFunctionality', 'Analytics']),
+        collected('ProductInteraction', true, ['Analytics']),
+        // Start-up timing's own install id and device details, not tied to the account.
+        collected('DeviceID', false, ['AppFunctionality', 'Analytics']),
+        collected('OtherDiagnosticData', false, ['AppFunctionality']),
+      ],
     },
   },
   updates: {
@@ -194,11 +267,13 @@ const config = {
     // No Android backups of Mahi's data (the sign-in session lives in secure-store; see its
     // plugin above). Takes effect at the next native build.
     allowBackup: false,
-    // Never granted, even if a package asks: Mahi only reads contacts and never draws over other
-    // apps.
+    // Never granted, even if a package asks: Mahi only reads contacts, never draws over other
+    // apps and never tracks your activity.
     blockedPermissions: [
       'android.permission.WRITE_CONTACTS',
       'android.permission.SYSTEM_ALERT_WINDOW',
+      // The camera reads only the tilt sensor, which needs no permission.
+      'android.permission.ACTIVITY_RECOGNITION',
     ],
     // The Android half of the same invite, post and profile links. Needs
     // web/public/.well-known/assetlinks.json on the domain, with this app's signing fingerprints.

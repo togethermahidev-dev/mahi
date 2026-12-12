@@ -22,6 +22,12 @@ const googleSigninRequired = jest.fn();
 const swiftUIRequired = jest.fn();
 const composeRequired = jest.fn();
 const universalUIRequired = jest.fn();
+const observeRequired = jest.fn();
+const observeMarker = function ObserveInteractiveMarker(): null {
+  return null;
+};
+const observeWrap = jest.fn((component: unknown) => ({ wrapped: component }));
+const observeConfigure = jest.fn();
 
 jest.mock('react-native', () => ({
   TurboModuleRegistry: { get: (name: string) => turboGet(name) },
@@ -83,6 +89,23 @@ jest.mock('@expo/ui', () => {
   return { Host: jest.fn(), Switch: jest.fn() };
 });
 
+// virtual: the loader is tested with or without the package installed in this checkout.
+jest.mock(
+  'expo-observe',
+  () => {
+    observeRequired();
+    return {
+      ObserveRoot: { wrap: observeWrap },
+      ObserveInteractiveMarker: observeMarker,
+      Observe: { configure: observeConfigure },
+    };
+  },
+  { virtual: true }
+);
+jest.mock('react', () => ({
+  createElement: (type: unknown, props: unknown) => ({ type, props }),
+}));
+
 jest.mock('expo-task-manager', () => {
   taskManagerRequired();
   return { defineTask: jest.fn(), isTaskRegisteredAsync: jest.fn() };
@@ -111,6 +134,9 @@ beforeEach(() => {
   swiftUIRequired.mockReset();
   composeRequired.mockReset();
   universalUIRequired.mockReset();
+  observeRequired.mockReset();
+  observeWrap.mockClear();
+  observeConfigure.mockClear();
   for (const k of Object.keys(nativeModules)) delete nativeModules[k];
   for (const k of Object.keys(expoModules)) delete expoModules[k];
 });
@@ -733,5 +759,64 @@ describe('@expo/ui loaders (native SwiftUI and Material controls)', () => {
     const m = loadExpoUiModule();
     expect(m.hasNativeControls()).toBe(false);
     expect(m.loadNativeControls()).toBeNull();
+  });
+});
+
+describe('expo-observe loader (start-up timing, 1.0.0 build 1+)', () => {
+  function loadObserveModule(): typeof import('../observeModule') {
+    let mod!: typeof import('../observeModule');
+    jest.isolateModules(() => {
+      mod = jest.requireActual('../observeModule');
+    });
+    return mod;
+  }
+  const App = function App(): null {
+    return null;
+  };
+
+  it('looks for both native modules the package loads at its top level', () => {
+    optionalGet.mockReturnValue({});
+    loadObserveModule().hasNativeObserve();
+    expect(optionalGet).toHaveBeenCalledWith('ExpoObserve');
+    expect(optionalGet).toHaveBeenCalledWith('ExpoAppMetrics');
+  });
+
+  it('on a build without it: the app as it is, no marker, and the package never required', () => {
+    optionalGet.mockReturnValue(null);
+    const m = loadObserveModule();
+    expect(m.withObserveRoot(App)).toBe(App);
+    expect(m.ObserveReady()).toBeNull();
+    expect(observeRequired).not.toHaveBeenCalled();
+  });
+
+  it('needs both modules', () => {
+    optionalGet.mockImplementation((name: string) => (name === 'ExpoObserve' ? {} : null));
+    const m = loadObserveModule();
+    expect(m.loadObserve()).toBeNull();
+    expect(observeRequired).not.toHaveBeenCalled();
+  });
+
+  it('treats a lookup that throws as missing', () => {
+    optionalGet.mockImplementation(() => {
+      throw new Error('no');
+    });
+    const m = loadObserveModule();
+    expect(m.hasNativeObserve()).toBe(false);
+    expect(m.withObserveRoot(App)).toBe(App);
+  });
+
+  it('with the modules: wraps the app once and draws the ready marker, required once', () => {
+    optionalGet.mockReturnValue({});
+    const m = loadObserveModule();
+    expect(m.withObserveRoot(App)).toEqual({ wrapped: App });
+    expect(m.ObserveReady()).toEqual({ type: observeMarker, props: null });
+    expect(observeWrap).toHaveBeenCalledTimes(1);
+    expect(observeRequired).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves crash reports to the crash reporter: error messages are never sent with the timings', () => {
+    optionalGet.mockReturnValue({});
+    loadObserveModule().withObserveRoot(App);
+    expect(observeConfigure).toHaveBeenCalledWith({ errorHandlingEnabled: false });
   });
 });
