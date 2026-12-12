@@ -11,6 +11,7 @@ import { admin } from "../_shared/otp.ts";
 import { expoHeaders } from "../_shared/push.ts";
 import { readJsonBody } from "../_shared/body.ts";
 import { reportProblem } from "../_shared/problems.ts";
+import { categoryFor } from "./categories.ts";
 
 const SEND_PUSH_SECRET = Deno.env.get("SEND_PUSH_SECRET") || "";
 const EXPO_HEADERS = expoHeaders(Deno.env.get("EXPO_ACCESS_TOKEN"));
@@ -67,7 +68,14 @@ async function sendDue() {
   const byUser = new Map<string, OutboxRow[]>();
   for (const row of rows) byUser.set(row.user_id, [...(byUser.get(row.user_id) ?? []), row]);
 
-  type Message = { to: string; title: string; body: string; data: unknown; sound: string };
+  type Message = {
+    to: string;
+    title: string;
+    body: string;
+    data: unknown;
+    sound: string;
+    categoryId?: string;
+  };
   const messages: Message[] = [];
   const messageRows: OutboxRow[][] = [];
   const results = new Map<number, { id: number; tickets: TicketRef[]; error: string | null }>();
@@ -80,8 +88,17 @@ async function sendDue() {
       for (const row of group) results.get(row.id)!.error = "no_tokens";
       continue;
     }
+    // The buttons under the push (see categories.ts); phones without them just show the push.
+    const categoryId = categoryFor(latest.kind);
     for (const token of latest.tokens) {
-      messages.push({ to: token, title: "Mahi", body, data: latest.data, sound: "default" });
+      messages.push({
+        to: token,
+        title: "Mahi",
+        body,
+        data: latest.data,
+        sound: "default",
+        ...(categoryId ? { categoryId } : {}),
+      });
       messageRows.push(group);
     }
   }
