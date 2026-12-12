@@ -144,4 +144,47 @@ describe('a build with expo-secure-store', () => {
     await store.setItem(KEY, 'rotated');
     expect(await store.getItem(KEY)).toBe('rotated');
   });
+
+  // docs/security.md: tokens never go to plain storage, not even when the keychain is locked
+  // (a background refresh before the phone's first unlock).
+  it('a refused keychain write never puts the session in AsyncStorage', async () => {
+    const store = load();
+    await store.setItem(KEY, 'first');
+    secureFails.set = true;
+    await store.setItem(KEY, 'rotated');
+    expect(plain.has(KEY)).toBe(false);
+    expect([...plain.values()]).not.toContain('rotated');
+  });
+
+  it('the session waits in memory and goes to the keychain on the next try', async () => {
+    const store = load();
+    secureFails.set = true;
+    await store.setItem(KEY, 'rotated');
+    secureFails.set = false;
+    expect(await store.getItem(KEY)).toBe('rotated');
+    expect(plain.has(KEY)).toBe(false);
+    // A new launch (memory gone) still finds it: it reached the keychain.
+    expect(await load().getItem(KEY)).toBe('rotated');
+  });
+
+  it('sign-out also forgets a session waiting in memory', async () => {
+    const store = load();
+    secureFails.set = true;
+    await store.setItem(KEY, 'rotated');
+    await store.removeItem(KEY);
+    expect(await store.getItem(KEY)).toBeNull();
+  });
+
+  it('an old AsyncStorage copy is deleted even when the keychain refuses it, and kept for this run', async () => {
+    plain.set('@mahi:install_started', '1');
+    plain.set(KEY, 'old session');
+    secureFails.set = true;
+    const store = load();
+    expect(await store.getItem(KEY)).toBe('old session');
+    expect(plain.has(KEY)).toBe(false);
+    expect(await store.getItem(KEY)).toBe('old session');
+    secureFails.set = false;
+    await store.getItem(KEY);
+    expect(await load().getItem(KEY)).toBe('old session');
+  });
 });

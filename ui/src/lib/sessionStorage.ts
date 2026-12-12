@@ -10,8 +10,12 @@
  * - The keychain holds it in pieces (expo-secure-store warns above 2048 bytes per value).
  * - Readable after the first unlock (so the widget's background refresh can use it), on this
  *   device only (not carried to another phone by a backup).
- * - If the keychain refuses a write, the session goes to AsyncStorage rather than being lost,
- *   and the keychain copy is dropped so an older token never wins over the new one.
+ * - If the keychain refuses a write (say, a background refresh before the phone's first unlock),
+ *   the session is never put in AsyncStorage (docs/security.md): it is kept in memory for this
+ *   run, the older keychain copy is dropped so it never wins over the new one, and the keychain
+ *   write is tried again on the next read, save or refresh.
+ * - An old AsyncStorage copy (from builds before the keychain) is deleted from AsyncStorage on
+ *   the first read whether or not the keychain takes it; if it doesn't, it waits in memory too.
  * - The iPhone keychain survives deleting the app; AsyncStorage doesn't. So the first launch of an
  *   install (no install mark in AsyncStorage yet) wipes any session a deleted app left in the
  *   keychain before reading it — a reinstall never comes back signed in as the last person.
@@ -79,6 +83,21 @@ async function writeSecure(s: SecureStore, key: string, value: string): Promise<
   await s.setItemAsync(`${key}.count`, String(pieces.length), options(s));
 }
 
+/** Sessions the keychain refused this run, waiting for the next try. Never written anywhere else. */
+const waiting = new Map<string, string>();
+
+/** Puts the session in the keychain, or keeps it in memory to try again; never in AsyncStorage. */
+async function saveSecure(s: SecureStore, key: string, value: string): Promise<void> {
+  try {
+    await writeSecure(s, key, value);
+    waiting.delete(key);
+  } catch (err) {
+    reportError(err, { flow: 'auth', action: 'saveSession', level: 'warning' });
+    waiting.set(key, value);
+    await removeSecure(s, key).catch(() => undefined);
+  }
+}
+
 const freshInstallChecks = new Map<string, Promise<void>>();
 
 /** Once per launch: on an install's first launch, drop a keychain session left by a deleted app. */
@@ -102,6 +121,11 @@ export const sessionStorage = {
     const s = loadSecureStore();
     if (!s) return AsyncStorage.getItem(key);
     await clearLeftoverSession(s, key);
+    const pending = waiting.get(key);
+    if (pending != null) {
+      await saveSecure(s, key, pending);
+      return pending;
+    }
     try {
       const value = await readSecure(s, key);
       if (value != null) return value;
@@ -110,12 +134,10 @@ export const sessionStorage = {
     }
     const old = await AsyncStorage.getItem(key);
     if (old != null) {
-      try {
-        await writeSecure(s, key, old);
-        await AsyncStorage.removeItem(key);
-      } catch (err) {
-        reportError(err, { flow: 'auth', action: 'moveSession', level: 'warning' });
-      }
+      await saveSecure(s, key, old);
+      await AsyncStorage.removeItem(key).catch((err) =>
+        reportError(err, { flow: 'auth', action: 'moveSession', level: 'warning' })
+      );
     }
     return old;
   },
@@ -124,17 +146,12 @@ export const sessionStorage = {
     const s = loadSecureStore();
     if (!s) return AsyncStorage.setItem(key, value);
     await clearLeftoverSession(s, key);
-    try {
-      await writeSecure(s, key, value);
-      await AsyncStorage.removeItem(key);
-    } catch (err) {
-      reportError(err, { flow: 'auth', action: 'saveSession', level: 'warning' });
-      await removeSecure(s, key).catch(() => undefined);
-      await AsyncStorage.setItem(key, value);
-    }
+    await saveSecure(s, key, value);
+    await AsyncStorage.removeItem(key);
   },
 
   async removeItem(key: string): Promise<void> {
+    waiting.delete(key);
     const s = loadSecureStore();
     if (s) {
       await removeSecure(s, key).catch((err) =>
