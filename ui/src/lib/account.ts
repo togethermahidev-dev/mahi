@@ -103,6 +103,7 @@ export function authErrorText(
   if (/enter the \d+-digit code/i.test(m)) return `Enter the ${CODE_LENGTH}-digit code.`;
   if (/13 or older/i.test(m)) return UNDER_AGE_MESSAGE;
   if (/valid date of birth/i.test(m)) return DOB_MESSAGE;
+  if (/enter your date of birth/i.test(m)) return DOB_REQUIRED_MESSAGE;
   return FALLBACK[step];
 }
 
@@ -117,6 +118,7 @@ const PERSON_ANSWERS = [
   /enter the \d+-digit code/i,
   /13 or older/i,
   /valid date of birth/i,
+  /enter your date of birth/i,
 ];
 
 /**
@@ -150,6 +152,8 @@ export function displayNameProblem(input: string): string | null {
 export const MIN_AGE = 13;
 export const UNDER_AGE_MESSAGE = 'You need to be 13 or older to use Mahi.';
 const DOB_MESSAGE = 'Enter a valid date of birth.';
+/** complete-signup's answer (date_of_birth_required) when no date of birth was sent. */
+const DOB_REQUIRED_MESSAGE = 'Enter your date of birth.';
 
 type DateOfBirth = { dd: string; mm: string; yyyy: string };
 

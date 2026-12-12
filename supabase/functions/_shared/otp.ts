@@ -248,19 +248,22 @@ export function signupUserAttributes(email: string, password: string, termsAccep
 export const MIN_SIGNUP_AGE = 13;
 export const UNDER_AGE = "You need to be 13 or older to use Mahi.";
 export const INVALID_DATE_OF_BIRTH = "Enter a valid date of birth.";
+export const DATE_OF_BIRTH_REQUIRED = "Enter your date of birth.";
 
 // complete-signup: Mahi is for people 13 and over (store review, build 1.0.0). `dob` is the
 // date of birth the app sends, "YYYY-MM-DD". A date that isn't real, is after today or more than
 // 120 years ago is refused; so is anyone whose 13th birthday (UTC) is after today. No date at all
-// is let through: installed builds 10 to 14 don't send one and would otherwise be unable to sign
-// up; the app from 1.0.0 always sends it. Once those builds are gone, refuse a missing date too.
+// is refused too ("date_of_birth_required"), so a direct call can't skip the check. (Test builds
+// 10 to 14 didn't send one; they never reach the store and are cut off at launch.)
 // The date itself is not kept here: the app writes it with the profile and the database moves it
 // into profile_private (20261006130000_private_details).
 export function signupAgeProblem(
   dob: unknown,
   now: Date,
-): null | { code: "under_13" | "invalid_date_of_birth"; error: string } {
-  if (dob === undefined || dob === null) return null;
+): null | { code: "date_of_birth_required" | "under_13" | "invalid_date_of_birth"; error: string } {
+  if (dob === undefined || dob === null) {
+    return { code: "date_of_birth_required", error: DATE_OF_BIRTH_REQUIRED };
+  }
   const invalid = { code: "invalid_date_of_birth" as const, error: INVALID_DATE_OF_BIRTH };
   const m = typeof dob === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob) : null;
   if (!m) return invalid;

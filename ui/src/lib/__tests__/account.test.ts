@@ -254,4 +254,9 @@ describe('authErrorText: the age answers from complete-signup', () => {
     );
     expect(isPersonAuthAnswer('You need to be 13 or older to use Mahi.')).toBe(true);
   });
+
+  it('asks for the date of birth when the server says it was missing', () => {
+    expect(authErrorText('Enter your date of birth.', 'create')).toBe('Enter your date of birth.');
+    expect(isPersonAuthAnswer('Enter your date of birth.')).toBe(true);
+  });
 });

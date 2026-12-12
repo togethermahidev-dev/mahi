@@ -153,9 +153,13 @@ Deno.test("sign-up age: a date that isn't real, is in the future or isn't a date
   }
 });
 
-Deno.test("sign-up age: no date at all is let through for apps already on phones (the app now always sends one)", () => {
-  assertEquals(signupAgeProblem(undefined, now), null);
-  assertEquals(signupAgeProblem(null, now), null);
+Deno.test("sign-up age: no date at all is refused with its own code (a direct call can't skip the check)", () => {
+  for (const missing of [undefined, null]) {
+    assertEquals(signupAgeProblem(missing, now), {
+      code: "date_of_birth_required",
+      error: "Enter your date of birth.",
+    }, String(missing));
+  }
 });
 
 Deno.test("checked code: only one inside the five tries is looked up", async () => {

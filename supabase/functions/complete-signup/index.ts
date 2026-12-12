@@ -1,6 +1,6 @@
 // complete-signup — creates the account once the email's code has been verified.
 //
-// Body: { email, password, code, date_of_birth?, terms_accepted? }. The account is created only if
+// Body: { email, password, code, date_of_birth, terms_accepted? }. The account is created only if
 // verify-otp stamped a code for this email in the last 30 minutes AND the code sent here is that
 // same code, so knowing someone's email is not enough to take the account in that window. Tries
 // here count against the code's same five tries as verify-otp (tryVerifiedCode), so the code can't
@@ -12,8 +12,9 @@
 // The password must pass the same rule as reset-password before the code is tried, so a weak
 // password does not use up a try. Limits: none once the email is out of sign-up tries for the day
 // (TRIES_PER_DAY); 5 per network address per minute and 10 per hour.
-// Age: under 13, or a date of birth that isn't real or is in the future, is refused before the code
-// is tried (code "under_13" / "invalid_date_of_birth"; signupAgeProblem). The date is only checked
+// Age: no date of birth, under 13, or a date that isn't real or is in the future, is refused before
+// the code is tried (code "date_of_birth_required" / "under_13" / "invalid_date_of_birth";
+// signupAgeProblem). The date is only checked
 // here; the app saves it with the profile, which moves it into profile_private. There is no phone
 // number here: it is optional and saved with the profile too. terms_accepted: true stamps
 // app_metadata.terms_accepted_at (the app shows "By continuing you agree to the Terms and Privacy
