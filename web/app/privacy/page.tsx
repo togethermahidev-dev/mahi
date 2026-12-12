@@ -32,8 +32,9 @@ export default function Privacy() {
           </li>
           <li>A username, first name and last name, so friends can find and recognise you.</li>
           <li>
-            Your date of birth and phone number, to keep Mahi safe. They are kept private and never
-            shown to other people.
+            Your date of birth, to check you are 13 or over, and your phone number if you add one.
+            Both are kept private and never shown to other people. Your phone number and email
+            address let people who already have them in their contacts find you with Find friends.
           </li>
           <li>Your fitness goals, if you pick any, and your time zone, so deadlines follow your clock.</li>
           <li>
@@ -51,7 +52,7 @@ export default function Privacy() {
           </li>
           <li>
             Where a post was taken, only if you choose to add it. We round it to about 100 metres,
-            and we remove location details from every photo and video file you upload.
+            and our server removes location details from the photo and video files you upload.
           </li>
           <li>Your likes, comments, private messages and message reactions.</li>
         </Items>
@@ -86,9 +87,13 @@ export default function Privacy() {
           <li>
             What you do in the app (for example posting, tagging and following), the app version
             and errors or crashes, linked to your account number but never your name, email, phone
-            number, contacts or messages. We use this to see what works and fix what breaks. Our
-            analytics service may work out a rough town or city from your phone&apos;s network
-            address; never your exact location.
+            number, contacts or messages. We use this to see what works and fix what breaks. We ask
+            our analytics service not to work out where you are from your phone&apos;s network
+            address.
+          </li>
+          <li>
+            How long the app takes to open, how often it is opened, and your phone&apos;s model and
+            system version, sent with a random install code that is not linked to your account.
           </li>
           <li>A notification token for your phone, if you turn notifications on.</li>
           <li>
@@ -100,8 +105,8 @@ export default function Privacy() {
         <P>To keep Mahi safe:</P>
         <Items>
           <li>
-            New posts (captions and photos) and comments may be checked by an automated
-            content-checking service for harmful content. Anything it flags goes to our staff, who
+            New posts (captions and photos) and comments may be checked for harmful content by an AI
+            moderation service (OpenAI). Anything it flags goes to our staff, who
             decide what happens.
           </li>
         </Items>
@@ -162,8 +167,8 @@ export default function Privacy() {
         <P>
           We use service providers to run Mahi, and they may use your information only to provide
           their service to us: hosting, database and sign-in; an analytics service; a
-          crash-reporting service; delivery of app updates and notifications (including Apple and
-          Google); an email service for codes; an automated content-checking service; the host of
+          crash-reporting service; delivery of app updates and notifications, and app speed measurement (including Apple and
+          Google); an email service for codes; an AI moderation service (OpenAI); the host of
           this website and its waiting list; and our team&apos;s workspace, which receives staff
           alerts about new sign-ups (the username only) and reports, and the reason someone gave for
           leaving, with nothing that says who they were.
@@ -181,10 +186,12 @@ export default function Privacy() {
           <li>You can delete a post at any time, and unsend a message.</li>
           <li>Emailed codes stop working after 10 minutes. Invite links stop working after 7 days.</li>
           <li>Crash reports are deleted within 90 days.</li>
-          <li>Network address records used to stop abuse are kept only as long as needed for that.</li>
           <li>
-            Safety backups of the database are kept for a limited time, then your information is gone
-            from those too.
+            Network address records used to stop abuse, and our record of each emailed code with the
+            email address it went to, are deleted after 2 days.
+          </li>
+          <li>
+            Backups of the database are deleted within 30 days.
           </li>
         </Items>
       </Section>
@@ -194,7 +201,7 @@ export default function Privacy() {
           In the app, go to Profile, then Settings, then Security and privacy, then Delete account.
           Deleting removes your profile and username, posts, photos and videos, chats and messages,
           Mahi points, friends, followers and tags, likes, comments, invites, notifications and
-          notification tokens. It cannot be undone. Your activity in our analytics is erased.
+          notification tokens. It cannot be undone. We also ask our analytics service to erase your activity there.
         </P>
         <P>What we keep:</P>
         <Items>

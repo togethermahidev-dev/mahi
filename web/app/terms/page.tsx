@@ -114,7 +114,11 @@ export default function Terms() {
       </Section>
 
       <Section title="The law that applies">
-        <P>These terms are governed by the law of England and Wales.</P>
+        <P>
+          These terms are governed by the law of England and Wales. If you live elsewhere in the UK
+          or in the EU, you keep the protections of your local law and can bring a claim in your
+          local courts.
+        </P>
       </Section>
 
       <Section title="Contact">

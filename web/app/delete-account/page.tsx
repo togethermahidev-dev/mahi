@@ -40,7 +40,7 @@ export default function DeleteAccount() {
           <li>Your friends, followers and tags</li>
           <li>Your likes, comments, invites, notifications and notification tokens</li>
           <li>Your sign-in, email address, date of birth and phone number</li>
-          <li>Your activity in our analytics</li>
+          <li>Your activity in our analytics (we ask our analytics service to erase it)</li>
         </Items>
       </Section>
 
@@ -56,7 +56,7 @@ export default function DeleteAccount() {
             keeps the username, name and photo copied into it when the report was made.
           </li>
           <li>Crash reports, which hold no name or email, until they are deleted within 90 days.</li>
-          <li>Safety backups of the database, for a limited time.</li>
+          <li>Backups of the database, deleted within 30 days.</li>
         </Items>
         <P>
           A suspended or banned account can&apos;t be deleted until our staff have reviewed it. Our{' '}
