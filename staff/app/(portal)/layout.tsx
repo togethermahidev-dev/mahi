@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/staff';
 import { Badge } from '@/components/bits';
 import { SideNav, TabBar } from '@/components/Nav';
 import { secondaryButtonClass } from '@/components/styles';
+import { StaffLock } from '@/components/StaffLock';
 import { Wordmark } from '@/components/Wordmark';
 
 // Every page inside (portal) is staff-only: requireStaff runs on the server before anything renders.
@@ -11,6 +12,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const { user, role } = await requireStaff();
   return (
     <div className="min-h-dvh">
+      <StaffLock />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-white focus:p-s12">
         Skip to the page
       </a>
