@@ -35,9 +35,9 @@ insert into public.messages (id, conversation_id, sender_id, content) values
   ('00000000-0000-0000-0000-0000000e2d01', '00000000-0000-0000-0000-0000000e2e01', pg_temp.uid('a'), 'hi');
 
 -- The automatic check hid post 2 and removed comment 2 (no staff member named).
-update public.posts set hidden_at = now(), hidden_reason = 'automatic check'
+update public.posts set hidden_at = now(), hidden_reason = 'automatic check', hidden_by_check = true
 where id = '00000000-0000-0000-0000-0000000e2f02';
-update public.post_comments set removed_at = now(), removed_reason = 'automatic check'
+update public.post_comments set removed_at = now(), removed_reason = 'automatic check', removed_by_check = true
 where id = '00000000-0000-0000-0000-0000000e2c02';
 
 -- Nothing to undo: refused, nothing logged.
