@@ -55,6 +55,8 @@ import { getAppGate, getProfile, signOut, updateTimezone } from '@/api';
 import { gateVerdict, type AppGate } from '@/lib/versionGate';
 import { APP_BUILD, APP_VERSION } from '@/lib/appBuild';
 import UpdateRequiredScreen from '@/components/UpdateRequiredScreen';
+import OtaUpdate, { UpdateScreenBoundary } from '@/components/OtaUpdate';
+import { setUpdateSpot, type UpdateSpot } from '@/lib/updateHold';
 import AccountStanding from '@/components/AccountStanding';
 import WelcomeCards from '@/components/WelcomeCards';
 import CreateAccountSheet from '@/components/CreateAccountSheet';
@@ -193,6 +195,8 @@ export default function App(): React.JSX.Element {
   // The widget and Live Activity, refreshed in the background (build 13+).
   useWidgetRefresh();
   const [blockingGate, setBlockingGate] = useState<AppGate | null>(null);
+  // The gate as read, also when it lets this build in: it can require a newer over-the-air update.
+  const [appGate, setAppGate] = useState<AppGate | null>(null);
   const { colorScheme, colors } = useAppTheme();
 
   // Restore persisted session on cold start + handle all auth events (sign in,
@@ -284,6 +288,7 @@ export default function App(): React.JSX.Element {
           extra: { platform: Platform.OS, rpc: 'get_app_gate' },
         });
       }
+      setAppGate(data);
       if (gateVerdict({ version: APP_VERSION, build: APP_BUILD }, data) === 'blocked')
         setBlockingGate(data);
     });
@@ -314,6 +319,16 @@ export default function App(): React.JSX.Element {
         hasProfile: profileId === session.user.id,
       })
     : 'app';
+
+  // Where the update screens may appear (lib/updateHold.ts): never over sign-up or onboarding.
+  let updateSpot: UpdateSpot;
+  if (!splashDone || !fontsLoaded || isLoading) updateSpot = 'starting';
+  else if (blockingGate) updateSpot = 'blocked';
+  else if (!session) updateSpot = 'welcome';
+  else if (signUpStep === 'profile') updateSpot = 'signup';
+  else if (signUpStep !== 'app' || !introDone) updateSpot = 'starting';
+  else updateSpot = onboardingSettled ? 'app' : 'onboarding';
+  useEffect(() => setUpdateSpot(updateSpot), [updateSpot]);
 
   let content: React.JSX.Element;
 
@@ -431,6 +446,10 @@ export default function App(): React.JSX.Element {
         <GestureHandlerRootView style={{ flex: 1 }}>
           {content}
           <ToastHost />
+          {/* Over-the-air updates: Downloading → Applying → restart, or "Update ready". */}
+          <UpdateScreenBoundary>
+            <OtaUpdate gate={appGate} blocked={blockingGate != null} />
+          </UpdateScreenBoundary>
         </GestureHandlerRootView>
       </SafeAreaProvider>
     </ErrorBoundary>

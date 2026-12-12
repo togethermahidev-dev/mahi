@@ -22,6 +22,7 @@ import OtpCodeInput from '@/components/OtpCodeInput';
 import { FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
 import { COLORS, ALPHA, RADIUS, SPACE } from '@/constants/tokens';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
+import { useHoldUpdateWhile } from '@/lib/updateHold';
 
 interface Props {
   visible: boolean;
@@ -43,6 +44,8 @@ export default function ForgotPasswordSheet({
   onDismiss,
   onLoggedIn,
 }: Props): React.JSX.Element {
+  // No update screen while signing in (lib/updateHold.ts).
+  useHoldUpdateWhile(visible, 'signin');
   const { dark } = useAppTheme();
   const bg = dark ? COLORS.bgDark : COLORS.white;
   const text = dark ? COLORS.white : COLORS.inkDeep;

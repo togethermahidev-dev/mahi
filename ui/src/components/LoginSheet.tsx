@@ -19,6 +19,7 @@ import { reportAuthError } from '@/lib/authReport';
 import { FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
 import { COLORS, ALPHA, BORDER_WIDTH, RADIUS, SPACE } from '@/constants/tokens';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
+import { useHoldUpdateWhile } from '@/lib/updateHold';
 
 const DOMAINS = ['gmail.com', 'icloud.com', 'outlook.com', 'yahoo.com'];
 
@@ -33,6 +34,8 @@ export default function LoginSheet({
   onDismiss,
   onAuthComplete,
 }: Props): React.JSX.Element {
+  // No update screen while signing in (lib/updateHold.ts).
+  useHoldUpdateWhile(visible, 'signin');
   const { dark } = useAppTheme();
   const bg = dark ? COLORS.bgDark : COLORS.white;
   const text = dark ? COLORS.white : COLORS.inkDeep;

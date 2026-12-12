@@ -16,6 +16,10 @@ const config = {
     eas: {
       projectId: 'e05bad51-f352-464e-b344-78d7d60b5ce4',
     },
+    // Read back from each over-the-air update (src/lib/otaUpdate.ts isRequired): every update is
+    // sent required (installed at the next full start behind "Downloading update") unless it is
+    // published with MAHI_UPDATE_OPTIONAL=1, which only offers "Update ready".
+    update: { mandatory: process.env.MAHI_UPDATE_OPTIONAL !== '1' },
   },
   plugins: [
     'expo-dev-client',
@@ -170,7 +174,10 @@ const config = {
   updates: {
     url: 'https://u.expo.dev/e05bad51-f352-464e-b344-78d7d60b5ce4',
     checkAutomatically: 'ON_LOAD',
-    fallbackToCacheTimeout: 30000,
+    // Open at once from the code already on the phone; the launch check runs behind the app and
+    // an update it finds shows "Downloading update" (src/hooks/useOtaUpdate.ts). Native: takes
+    // effect from the next build.
+    fallbackToCacheTimeout: 0,
     enableBsdiffPatchSupport: true,
   },
   // Follows `version`, so an OTA reaches exactly the builds of that version. Never set by hand.

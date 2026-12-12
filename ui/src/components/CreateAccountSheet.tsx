@@ -46,6 +46,7 @@ import { env } from '@/lib/env';
 import { FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
 import { COLORS, ALPHA, BORDER_WIDTH, RADIUS, SIZE, SPACE } from '@/constants/tokens';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
+import { useHoldUpdateWhile } from '@/lib/updateHold';
 import { ChoiceChip } from '@/components/NativeChoice';
 
 const SUPABASE_URL = env.supabaseUrl;
@@ -83,6 +84,8 @@ export default function CreateAccountSheet({
   socialUserId,
   socialProvider,
 }: Props): React.JSX.Element {
+  // No update screen while signing in (lib/updateHold.ts).
+  useHoldUpdateWhile(visible, 'signin');
   const social = socialUserId != null;
   // Apple and Google accounts skip email, password and code: their steps are 3 (details) and 4
   // (profile).

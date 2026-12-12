@@ -6,7 +6,8 @@
  * node environment compiled through ts-jest is faster and far less brittle.
  *
  * Only `*.test.ts` files are picked up. `.tsx` component tests are intentionally
- * out of scope here.
+ * out of scope here; a `.ts` test may still call a `.tsx` component through
+ * src/test/miniReact.ts (no renderer, React Native mocked) and read its elements.
  */
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 module.exports = {
@@ -30,5 +31,8 @@ module.exports = {
   // `isolatedModules: true`.
   transform: {
     '^.+\\.ts$': 'ts-jest',
+    // A component a pure test calls straight (with src/test/miniReact.ts standing in for React,
+    // and React Native mocked): its JSX compiles to plain element objects. Test files stay .ts.
+    '^.+\\.tsx$': ['ts-jest', { tsconfig: { jsx: 'react-jsx' } }],
   },
 };

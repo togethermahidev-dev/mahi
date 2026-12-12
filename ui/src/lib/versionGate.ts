@@ -12,6 +12,13 @@ export type AppGate = {
   min_build: number | null;
   store_url: string | null;
   message: string | null;
+  /**
+   * The lowest over-the-air update number (`OTA_NUMBER`) phones on `min_update_version` must run;
+   * below it an available update is required (lib/otaUpdate.ts `serverRequires`). Older servers
+   * leave both out: read as null, nothing required.
+   */
+  min_update?: number | null;
+  min_update_version?: string | null;
 };
 
 export function gateVerdict(

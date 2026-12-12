@@ -161,6 +161,7 @@ import {
   type CaptureState,
 } from '@/lib/captureGuide';
 import { reportError } from '@/lib/sentry';
+import { useHoldUpdateWhile } from '@/lib/updateHold';
 import { requestLocationPermission, getCurrentLocation } from '@/lib/location';
 import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
 import {
@@ -1701,6 +1702,11 @@ export default function CameraScreen({
     'unknown'
   );
   const recording = recordingSince !== null;
+  // "Update ready" never comes up while a post is being made or sent (lib/updateHold.ts).
+  useHoldUpdateWhile(
+    captureState !== 'idle' || isUploading || recording || frontPhoto !== null || rearPhoto !== null,
+    'save'
+  );
   const cameraMode = videoOn && (shotMode === 'video' || holdVideo) ? 'video' : 'picture';
 
   useEffect(() => {

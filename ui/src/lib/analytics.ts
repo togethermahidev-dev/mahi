@@ -14,6 +14,7 @@ import { APP_BUILD } from '@/lib/appBuild';
 import { OTA_NUMBER } from '@/constants/ota';
 import { identityStep } from '@/lib/analyticsIdentity';
 import type { DeletionReasonCounted } from '@/lib/accountDeletion';
+import type { UpdateStep } from '@/lib/otaUpdate';
 
 export type TagLoopEvents = {
   /**
@@ -85,6 +86,21 @@ export type TagLoopEvents = {
   invite_claimed: { inviter_id: string };
   /** The feed went from locked to open for this user. */
   feed_unlocked: Record<string, never>;
+  /**
+   * An over-the-air update moved on a step (src/hooks/useOtaUpdate.ts): `downloading` /
+   * `applying` (the full screen or a restart), `ready` (offered, after `held_minutes` waiting for
+   * a safe moment), `held`, `launch_quiet` (found mid-task, downloaded quietly), `launch_timeout`,
+   * failures (`check_failed`, `download_failed`, `restart_failed`, `emergency_launch`) and
+   * `server_required_none` (the server requires an update but none could be found: let in).
+   * `required`: sent required, a roll back or required by the server; `by_server`: the server's
+   * lowest update number made it required.
+   */
+  app_update: {
+    step: UpdateStep;
+    required?: boolean;
+    by_server?: boolean;
+    held_minutes?: number;
+  };
   /** A push was tapped. */
   push_opened: { route: string };
   /** The notifications page was answered; `granted` is what the phone's own question got. */
