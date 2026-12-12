@@ -203,7 +203,9 @@ case "${1:-}" in
       '$1==h && $2==p && $4==u {print substr($0, index($0,$5)); exit}' ~/.pgpass)
     [ -n "$pw" ] || { echo "No password for $DB_USER in ~/.pgpass" >&2; exit 1; }
     enc=$(PW="$pw" python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["PW"],safe=""))')
-    supabase db push --db-url "postgresql://$DB_USER:$enc@$HOST:$PORT/$DB" "$@"
+    # Database tool 3+: --remote=<address> (its old name --db-url goes in version 4; 3 pushes to a
+    # local database when no target is given).
+    supabase db push --remote="postgresql://$DB_USER:$enc@$HOST:$PORT/$DB" "$@"
     ;;
   *)
     sed -n 2,12p "$0"
