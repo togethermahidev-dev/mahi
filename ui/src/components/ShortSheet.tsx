@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -11,7 +12,8 @@ import {
 import { useReducedMotion } from 'react-native-reanimated';
 import { ALPHA, COLORS, DURATION, withAlpha } from '@/constants/tokens';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
-import { hasNativeExpoUI, loadSwiftUI } from '@/lib/expoUiModule';
+import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
+import { hasNativeControls, loadCompose, loadSwiftUI } from '@/lib/expoUiModule';
 import { shortSheetKind } from '@/lib/shortSheet';
 import { themeColors } from '@/lib/themeColors';
 
@@ -44,7 +46,8 @@ interface ShortSheetProps {
 /**
  * A short sheet at the bottom of the screen (src/lib/shortSheet.ts says which one shows).
  * - The phone's own: Apple's sheet, sized to its content, with its dimming, grab handle and swipe
- *   down (builds 11 and later, switch `native-short-sheets`).
+ *   down (builds 11 and later, switch `native-short-sheets`); on Android, Material 3's bottom
+ *   sheet on a build with the phone's own controls (same switch).
  * - Ours: the grey fades in on its own and only the card slides up; with Reduce Motion the card
  *   fades too. It used to be one see-through layer that slid up, grey and all.
  */
@@ -53,9 +56,12 @@ export default function ShortSheet(props: ShortSheetProps): React.JSX.Element | 
   const kind = shortSheetKind({
     wantsNative: props.native === true,
     switchOn,
-    hasNative: hasNativeExpoUI(),
+    platform: Platform.OS,
+    hasNative: hasNativeControls(),
   });
-  return kind === 'native' ? <NativeShortSheet {...props} /> : <OurShortSheet {...props} />;
+  if (kind === 'apple') return <NativeShortSheet {...props} />;
+  if (kind === 'material') return <MaterialShortSheet {...props} />;
+  return <OurShortSheet {...props} />;
 }
 
 function OurShortSheet({
@@ -173,6 +179,91 @@ function NativeShortSheet({
             </RNHostView>
           </Group>
         </BottomSheet>
+      </Host>
+    </View>
+  );
+}
+
+/**
+ * Material 3's bottom sheet (Android), sized to its content, with its own scrim, drag handle,
+ * swipe down and back. It keeps clear of the navigation bar itself, so the card leaves out its own
+ * room at the bottom, as in Apple's.
+ */
+function MaterialShortSheet({
+  visible = true,
+  dark,
+  onDismiss,
+  children,
+}: ShortSheetProps): React.JSX.Element | null {
+  // The sheet once it's on screen, and whether it is already sliding away from `close`.
+  const sheetRef = useRef<ModalBottomSheetRef>(null);
+  const closingRef = useRef(false);
+  // Mounted while open, and while it slides away after the owner's `visible` went false.
+  const [mounted, setMounted] = useState(visible);
+  // Ours to lower: a swipe down, a tap outside, back, or `close`.
+  const [presented, setPresented] = useState(true);
+  // Opened again: a fresh sheet. (Once lowered by us it stays down until `visible` goes false.)
+  if (visible && !mounted) {
+    setMounted(true);
+    setPresented(true);
+  }
+
+  useEffect(() => {
+    if (visible) return;
+    let cancelled = false;
+    const gone = () => {
+      if (!cancelled) setMounted(false);
+    };
+    if (sheetRef.current) sheetRef.current.hide().then(gone, gone);
+    else gone();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible]);
+
+  const compose = loadCompose();
+  if (!compose || !mounted || !presented) return null;
+  const { Host, ModalBottomSheet, RNHostView } = compose.ui;
+  const { bg, text } = themeColors(dark);
+
+  const close: CloseShortSheet = (then) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const done = () => {
+      closingRef.current = false;
+      setPresented(false);
+      (then ?? onDismiss)();
+    };
+    if (sheetRef.current) sheetRef.current.hide().then(done, done);
+    else done();
+  };
+
+  return (
+    // A clear layer the sheet is opened from; it takes no touches. The sheet is its own window.
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Host
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        colorScheme={dark ? 'dark' : 'light'}
+        seedColor={COLORS.accent}
+      >
+        <ModalBottomSheet
+          ref={sheetRef}
+          onDismissRequest={() => {
+            // Already sliding away from `close` or the owner: that path finishes it.
+            if (closingRef.current || !visible) return;
+            setPresented(false);
+            onDismiss();
+          }}
+          skipPartiallyExpanded
+          containerColor={bg}
+          contentColor={text}
+          scrimColor={withAlpha(COLORS.black, ALPHA.a45)}
+        >
+          <RNHostView matchContents={{ vertical: true }}>
+            <View>{children(close, { native: true })}</View>
+          </RNHostView>
+        </ModalBottomSheet>
       </Host>
     </View>
   );

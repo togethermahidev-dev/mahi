@@ -6,21 +6,35 @@ import { shortSheetKind } from '../shortSheet';
 // Owner, 2026-10-10, on Invite a friend: "The sheet have like a weird overlay does it use the
 // native sheet?" It did not: the grey layer was part of the sheet and slid up with it.
 describe('which short sheet shows', () => {
-  it("is the phone's own sheet where the sheet asks for it, the switch is on and the build has it", () => {
-    expect(shortSheetKind({ wantsNative: true, switchOn: true, hasNative: true })).toBe('native');
+  const on = { wantsNative: true, switchOn: true, hasNative: true };
+
+  it("is Apple's own sheet on an iPhone where the sheet asks for it, the switch is on and the build has it", () => {
+    expect(shortSheetKind({ ...on, platform: 'ios' })).toBe('apple');
   });
 
-  it('is our own sheet on a build without it (build 10, Android)', () => {
-    expect(shortSheetKind({ wantsNative: true, switchOn: true, hasNative: false })).toBe('ours');
+  // Android: Material 3's bottom sheet, on a build that has the phone's own controls.
+  it("is Material's own bottom sheet on Android, on the same terms", () => {
+    expect(shortSheetKind({ ...on, platform: 'android' })).toBe('material');
+  });
+
+  it('is our own sheet on a build without them (build 10 and older Android builds)', () => {
+    expect(shortSheetKind({ ...on, platform: 'ios', hasNative: false })).toBe('ours');
+    expect(shortSheetKind({ ...on, platform: 'android', hasNative: false })).toBe('ours');
   });
 
   it('is our own sheet with the switch off', () => {
-    expect(shortSheetKind({ wantsNative: true, switchOn: false, hasNative: true })).toBe('ours');
+    expect(shortSheetKind({ ...on, platform: 'ios', switchOn: false })).toBe('ours');
+    expect(shortSheetKind({ ...on, platform: 'android', switchOn: false })).toBe('ours');
   });
 
   // A sheet with a text field, or the invite to accept, stays ours until it is proven on a phone.
   it("is our own sheet where the sheet has not asked for the phone's", () => {
-    expect(shortSheetKind({ wantsNative: false, switchOn: true, hasNative: true })).toBe('ours');
+    expect(shortSheetKind({ ...on, platform: 'ios', wantsNative: false })).toBe('ours');
+    expect(shortSheetKind({ ...on, platform: 'android', wantsNative: false })).toBe('ours');
+  });
+
+  it('is our own sheet anywhere else (the web)', () => {
+    expect(shortSheetKind({ ...on, platform: 'web' })).toBe('ours');
   });
 });
 
