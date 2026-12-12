@@ -358,6 +358,7 @@ App side built 2026-10-10 behind switch `share-sheet` (on for everyone); server:
 | 269 | In-app purchases package held at 11.1.1 | Version 12 installs its iPhone part only through Swift packages, which the build does not use yet; purchases stay switched off. Move to 12 when the build moves to Swift packages. | Decided on the owner's standing rule (my recommendation), 2026-12-12 |
 | 270 | Instagram story card without a Meta app id at launch | Instagram opens the share sheet until the owner has a Meta app id; it is read in the app's code (`EXPO_PUBLIC_META_APP_ID`), so it can be added later with an update, no build. | Owner, 2026-12-12 |
 | 271 | Store and support details | Support email info@togethermahi.com on the website and in the app (Contact us opens /support); Android package `com.mahi.app` confirmed; Google Play organisation account (no 14-day closed test). | Owner, 2026-12-12 |
+| 272 | New app icon | Gradient square with white MAHI on iPhone, the App Clip and the website. Android uses the same design scaled so its round mask shows the whole word, matching the owner's circle version (built from the clean square, so the circle's stray specks are left out). Reaches phones only with the next native build. | Owner, 2026-12-12 (design); Android sizing decided on the owner's standing rule (my recommendation) |
 
 The owner's design-system rules (2026-10-05), enforced by tests so they can't drift back.
 
