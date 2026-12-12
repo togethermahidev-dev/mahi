@@ -117,7 +117,7 @@ export type ShareTarget = 'whatsapp' | 'messages' | 'snapchat' | 'instagram' | '
 /**
  * The buttons shown. Snapchat and Instagram are not: a button for one must open that app's own
  * share screen (owner, 2026-10-10). The Invite a friend sheet adds both with the switch
- * `social-invites` (src/lib/socialInvite.ts, decision #252); everywhere else both are reached
+ * `social-invites` (src/lib/socialInvite.ts, decision #253); everywhere else both are reached
  * through "More…", the phone's own sheet.
  */
 export const SHARE_TARGETS: readonly { target: ShareTarget; label: string }[] = [

@@ -1,5 +1,5 @@
 // Lets Mahi ask whether Snapchat and Instagram are on the phone, for the invite buttons (switch
-// `social-invites`, decision #252; rules in ui/src/lib/socialInvite.ts):
+// `social-invites`, decision #253; rules in ui/src/lib/socialInvite.ts):
 // - iPhone: `instagram-stories` (Instagram's story composer) and `snapchat` in
 //   LSApplicationQueriesSchemes, added to whatever is there already.
 // - Android: Instagram and Snapchat in the manifest's <queries>, plus the `snapchat` scheme, so

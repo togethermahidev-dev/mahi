@@ -5,7 +5,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
- * Invites straight to Instagram (switch `social-invites`, decision #252).
+ * Invites straight to Instagram (switch `social-invites`, decision #253).
  *
  * Android: a share aimed at Instagram alone, so Instagram's own "send to" chat picker opens with
  * the invite already written. Needs Instagram in the manifest's <queries> (../../app.plugin.js) so

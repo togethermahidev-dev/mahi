@@ -1,7 +1,7 @@
 /**
  * Invites straight to Snapchat and Instagram (switch `social-invites`, build 1.0.0+): the rules,
  * pure so they run under the node-only jest harness. The taps are in src/lib/inviteAMate.ts, the
- * native half in ui/modules/mahi-social-share. Decision #252.
+ * native half in ui/modules/mahi-social-share. Decision #253.
  *
  * - Snapchat: Snap's Creative Kit for the web link (`snapchat.com/scan?attachmentUrl=…`). With
  *   Snapchat on the phone it opens Snapchat, which offers to put the invite link on a snap or send

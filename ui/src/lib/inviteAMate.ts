@@ -118,7 +118,7 @@ export async function sendLinkTo(
 /**
  * One round button on the share sheet, for an invite link. Copy link copies it; WhatsApp and
  * Messages open with the invite already written (the share sheet when that app isn't on the
- * phone); Snapchat and Instagram open their own screens (decision #252, switch `social-invites`);
+ * phone); Snapchat and Instagram open their own screens (decision #253, switch `social-invites`);
  * "Share to…" opens the phone's share sheet. True
  * when the link went somewhere; where it went is recorded for "Your invites".
  */

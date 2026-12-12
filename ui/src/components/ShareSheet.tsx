@@ -514,7 +514,7 @@ function InviteShare({
   const insets = useSafeAreaInsets();
   const { bg } = themeColors(dark);
   const parts = shareSheetParts('invite');
-  // Snapchat and Instagram open their own screens (switch `social-invites`, decision #252).
+  // Snapchat and Instagram open their own screens (switch `social-invites`, decision #253).
   const social = useFeatureFlag('social-invites');
   const targets = useMemo(() => shareTargets(canCopyLink(), social), [social]);
   const [busy, setBusy] = useState<ShareSheetTarget | null>(null);

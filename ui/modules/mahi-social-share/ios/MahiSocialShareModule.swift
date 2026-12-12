@@ -21,7 +21,7 @@ struct StoryCard: Record {
   @Field var bottomColor: String = ""
 }
 
-/// Invites straight to Instagram (switch `social-invites`, decision #252).
+/// Invites straight to Instagram (switch `social-invites`, decision #253).
 ///
 /// iPhone: Meta's "Sharing to Stories". The card is drawn here, put on the clipboard under
 /// Instagram's own keys with the story's background colours, and Instagram's story composer is
