@@ -206,9 +206,13 @@ function RoomProbe({ onRoom }: { onRoom: (room: number) => void }) {
   return null;
 }
 
-/** Android: each tab's Material icon drawn into an image (expo-symbols). null until ready. */
+/**
+ * Android: each tab's Material icon drawn into an image (expo-symbols' font, through expo-font's
+ * native loader). null until ready. The bar takes images (or icons built into the app), so the
+ * font's character is drawn once per tab; a build that can't draw it shows the titles alone.
+ */
 function useAndroidIcons(): Record<TabKey, ImageSourcePropType | null> | null {
-  // No icon library in this build: the bar shows the titles alone, straight away.
+  // No font loader in this build: the bar shows the titles alone, straight away.
   const [icons, setIcons] = useState<Record<TabKey, ImageSourcePropType | null> | null>(() =>
     Platform.OS === 'android' && !loadExpoSymbols()
       ? { camera: null, feed: null, messages: null, profile: null }
