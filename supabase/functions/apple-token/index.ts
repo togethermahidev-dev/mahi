@@ -11,6 +11,7 @@
 import { admin, bearerToken, json } from "../_shared/otp.ts";
 import { APPLE_TOKEN_URL, appleConfig, clientSecret, postToApple, tokenForm } from "../_shared/apple.ts";
 import { readJsonBody } from "../_shared/body.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -54,6 +55,7 @@ Deno.serve(async (req: Request) => {
     return json({ saved: true });
   } catch (err) {
     console.error("[apple-token] error:", err instanceof Error ? err.message : err);
+    reportProblem("apple-token", err);
     return json({ error: "Something went wrong." }, 500);
   }
 });

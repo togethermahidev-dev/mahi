@@ -15,6 +15,7 @@
 import { admin, json } from "../_shared/otp.ts";
 import { isUuid, mapDiditStatus, minimalDecision, verifyDiditWebhook } from "../_shared/didit.ts";
 import { readBodyBytes } from "../_shared/body.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 // Didit's event JSON is a few kilobytes; leave room for a full decision object.
 const WEBHOOK_MAX_BODY_BYTES = 512 * 1024;
@@ -80,6 +81,7 @@ Deno.serve(async (req: Request) => {
     return json({ result });
   } catch (err) {
     console.error("[didit-webhook] error:", err);
+    reportProblem("didit-webhook", err);
     return json({ error: "Try again" }, 500);
   }
 });

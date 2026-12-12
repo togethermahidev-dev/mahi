@@ -14,6 +14,7 @@
 // built-in SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
 import { admin, bearerToken, json } from "../_shared/otp.ts";
 import { DIDIT_SESSION_URL, MAX_SESSIONS_PER_DAY, sessionRequestBody } from "../_shared/didit.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 const TRY_AGAIN = "Couldn't start the identity check. Please try again.";
 
@@ -87,6 +88,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     console.error("[didit-session] error:", err);
+    reportProblem("didit-session", err);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 });

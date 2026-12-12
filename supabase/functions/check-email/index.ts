@@ -6,6 +6,7 @@
 // answers { exists: false }, so it can't be used to sweep a list of emails.
 import { admin, getClientIp, isValidEmail, json, normalizeEmail, withinIpLimit } from "../_shared/otp.ts";
 import { readJsonBody } from "../_shared/body.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -27,6 +28,7 @@ Deno.serve(async (req: Request) => {
     return json({ exists: !!userId });
   } catch (err) {
     console.error("check-email error:", err);
+    reportProblem("check-email", err);
     return json({ exists: false });
   }
 });

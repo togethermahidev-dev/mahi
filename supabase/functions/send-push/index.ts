@@ -10,6 +10,7 @@
 import { admin } from "../_shared/otp.ts";
 import { expoHeaders } from "../_shared/push.ts";
 import { readJsonBody } from "../_shared/body.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 const SEND_PUSH_SECRET = Deno.env.get("SEND_PUSH_SECRET") || "";
 const EXPO_HEADERS = expoHeaders(Deno.env.get("EXPO_ACCESS_TOKEN"));
@@ -170,6 +171,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
   } catch (e) {
     console.error("[send-push]", e);
+    reportProblem("send-push", e);
     return new Response(JSON.stringify({ error: String(e) }), { status: 500 });
   }
 });

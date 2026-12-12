@@ -15,6 +15,7 @@
 // Deploy with --no-verify-jwt; the secret is the gate.
 import { admin } from "../_shared/otp.ts";
 import { mergeScores, parseScores, reasonFor, scoresToDecision } from "../_shared/moderation.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 const SECRET = Deno.env.get("MODERATE_CONTENT_SECRET") || "";
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") || "";
@@ -126,6 +127,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
   } catch (e) {
     console.error("[moderate-content]", e);
+    reportProblem("moderate-content", e);
     return new Response(JSON.stringify({ error: String(e) }), { status: 500 });
   }
 });

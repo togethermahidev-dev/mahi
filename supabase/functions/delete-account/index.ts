@@ -28,6 +28,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { admin, bearerToken, json } from "../_shared/otp.ts";
 import { deletionRefusal, eraseAnalytics, POSTHOG_KEY_ENV, runDeletion } from "../_shared/accountDeletion.ts";
 import { APPLE_REVOKE_URL, appleConfig, clientSecret, postToApple, revokeForm, revokePlan } from "../_shared/apple.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 const BUCKETS = ["posts", "avatars"];
 const PAGE = 1000;
@@ -62,6 +63,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     console.error("[delete-account] error:", err);
+    reportProblem("delete-account", err);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 });

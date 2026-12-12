@@ -29,6 +29,7 @@ import {
   withinIpLimit,
 } from "../_shared/otp.ts";
 import { readJsonBody } from "../_shared/body.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -66,6 +67,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true });
   } catch (err) {
     console.error("[reset-password] error:", err);
+    reportProblem("reset-password", err);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 });

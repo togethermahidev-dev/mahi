@@ -12,6 +12,7 @@
 // Deploy with --no-verify-jwt; the secret is the gate.
 import { admin } from "../_shared/otp.ts";
 import { handleStripRequest } from "../_shared/mediaLocation.ts";
+import { reportProblem } from "../_shared/problems.ts";
 
 const supabase = admin();
 
@@ -40,6 +41,7 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error("[strip-media-location]", e);
+    reportProblem("strip-media-location", e);
     return new Response(JSON.stringify({ error: "failed" }), { status: 500 });
   }
 });
