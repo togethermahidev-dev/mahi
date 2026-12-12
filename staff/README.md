@@ -66,7 +66,10 @@ TOTP MFA turned on. Sign-out is the button (a POST from this site); a link can't
 - A wrong password and a right password on an account that isn't staff get the same words, and
   sign-in tries are limited (10 per email and 30 per address every 15 minutes; 10 codes per person).
 - 30 minutes with nothing done signs staff out (on the page, and on the server at the next
-  request). Saved to a home screen, the portal signs out as soon as it leaves the screen.
+  request). A request with session cookies but no last-seen time counts as idle too. Signing out
+  ends the session on Supabase as well, not just the cookies: when the access token has already
+  ended, the refresh token is swapped for a fresh one first so the logout is accepted
+  (`lib/revoke.ts`). Saved to a home screen, the portal signs out as soon as it leaves the screen.
 - Security headers, including a full content policy, are in `next.config.ts` (tested).
 
 | Role | Can |
@@ -109,6 +112,11 @@ upload). Settings:
 - Optional `SENTRY_DSN`: server errors go to error reporting (a separate staff project is best). Off while it
   is unset. Server side only, so the browser still talks to nobody else; reports carry the error and the page
   address only, never request contents, cookies or who was signed in (`lib/errorReport.ts`, `instrumentation.ts`).
+- The per-address sign-in limit reads the caller's address from a header the host sets itself and
+  a caller can't fake: `x-vercel-forwarded-for` or `x-real-ip` on Vercel, `x-nf-client-connection-ip`
+  on Netlify. Without one it uses only the last `x-forwarded-for` entry (added by the nearest proxy),
+  never the first, which the caller can type (`lib/loginLimit.ts`). On any other host, check which
+  header it sets before going live.
 - Put it on its own address (for example `staff.mahitechnology.com`) and, if the host allows,
   behind its password or single sign-on as well.
 

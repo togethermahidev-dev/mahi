@@ -1,6 +1,6 @@
 // Runs before every page (Next 16's name for middleware). Three jobs only:
 //   1. No session cookies at all → the sign-in page (remembering where they were going).
-//   2. Nothing done for 30 minutes (lib/idle.ts) → the session is ended on Supabase, the cookies
+//   2. Nothing done for 30 minutes, or no last-seen time at all (lib/idle.ts) → the session is ended on Supabase, the cookies
 //      cleared, and the sign-in page says why. Every other request notes the time.
 //   3. The access token is about to end → swap the refresh token for a new pair, so pages always
 //      see a live session. A refresh that fails clears the cookies.
@@ -29,7 +29,8 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!open && idleExpired(request.cookies.get(SEEN_COOKIE)?.value)) {
-    if (access) await revokeSession(access);
+    // The access token has usually ended by now: revokeSession swaps the refresh token first.
+    await revokeSession(access, refresh);
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = '?reason=idle';

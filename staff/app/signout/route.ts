@@ -17,7 +17,8 @@ function goTo(request: NextRequest, pathname: string, search = '') {
 
 async function signOut(request: NextRequest, reason: '' | 'not-staff' | 'idle') {
   const token = request.cookies.get(ACCESS_COOKIE)?.value;
-  if (token) await revokeSession(token);
+  const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
+  if (token || refresh) await revokeSession(token, refresh);
   const response = goTo(request, '/login', reason ? `?reason=${reason}` : '');
   response.cookies.delete(ACCESS_COOKIE);
   response.cookies.delete(REFRESH_COOKIE);

@@ -4,6 +4,7 @@
 // Only the public anon key is used; the service-role key must never be added to this app.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { endSession } from './revoke.ts';
 
 export const ACCESS_COOKIE = 'mahi_staff_at';
 export const REFRESH_COOKIE = 'mahi_staff_rt';
@@ -33,16 +34,12 @@ export async function supabaseWithSession(accessToken: string, refreshToken: str
   return error ? null : client;
 }
 
-/** Ends the session on Supabase too, so a stolen cookie stops working. Never throws. */
-export async function revokeSession(accessToken: string): Promise<void> {
-  try {
-    await fetch(`${env('SUPABASE_URL')}/auth/v1/logout?scope=local`, {
-      method: 'POST',
-      headers: { apikey: env('SUPABASE_ANON_KEY'), Authorization: `Bearer ${accessToken}` },
-    });
-  } catch {
-    // The cookies are cleared anyway.
-  }
+/**
+ * Ends the session on Supabase too, so a stolen cookie stops working. Give the refresh token when
+ * there is one: an expired access token is swapped through it first (lib/revoke.ts). Never throws.
+ */
+export async function revokeSession(accessToken: string | undefined, refreshToken?: string): Promise<void> {
+  await endSession({ access: accessToken, refresh: refreshToken }, { url: env('SUPABASE_URL'), key: env('SUPABASE_ANON_KEY') });
 }
 
 // Refresh tokens last until used or revoked; the cookie is kept for a working week.

@@ -7,9 +7,12 @@ export const IDLE_MS = 30 * 60_000;
 export const PING_MS = 5 * 60_000;
 export const SEEN_COOKIE = 'mahi_staff_seen';
 
-/** Has the session sat unused too long? No time yet (just signed in) is fine; a broken one is not. */
+/**
+ * Has the session sat unused too long? Only asked when session cookies are present. Sign-in always
+ * sets the time, so a missing one (deleted, or never set) counts as idle, like a broken one.
+ */
 export function idleExpired(seen: string | undefined, now: number = Date.now()): boolean {
-  if (seen === undefined) return false;
+  if (seen === undefined) return true;
   if (!/^[0-9]+$/.test(seen)) return true;
   const at = Number(seen);
   return at > now || now - at > IDLE_MS;

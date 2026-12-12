@@ -49,12 +49,19 @@ export function loginKeys(email: string, address: string): [string, string] {
 
 const ADDRESS = /^[0-9A-Fa-f.:]{2,45}$/;
 
+// Headers the host sets itself, overwriting anything the caller sent: Vercel's own and its
+// x-real-ip, and Netlify's. Checked in this order.
+const HOST_HEADERS = ['x-vercel-forwarded-for', 'x-nf-client-connection-ip', 'x-real-ip'];
+
 /**
- * The caller's address as the hosting in front of the portal reports it (its proxy sets these
- * headers). Anything not shaped like an address shares one 'unknown' key.
+ * The caller's address, for the per-address limit. A host header wins. Without one, only the LAST
+ * x-forwarded-for entry is used (the one the nearest proxy added): the first is whatever the caller
+ * typed, so trusting it would let anyone pick a new address for every try. Anything not shaped like
+ * an address shares one 'unknown' key. See README (Deploying).
  */
 export function clientAddress(headers: Headers): string {
-  const value = (headers.get('x-forwarded-for')?.split(',')[0] ?? headers.get('x-real-ip') ?? '').trim();
+  const own = HOST_HEADERS.map((name) => headers.get(name)).find((v) => v && v.trim());
+  const value = (own ? own.split(',')[0] : (headers.get('x-forwarded-for')?.split(',').at(-1) ?? '')).trim();
   return ADDRESS.test(value) ? value.toLowerCase() : 'unknown';
 }
 

@@ -51,7 +51,7 @@ export async function signIn(_prev: SignInState, form: FormData): Promise<SignIn
   const token = data.session.access_token;
   const { data: role, error: roleError } = await supabaseAs(token).rpc('my_staff_role');
   if (roleError || !parseRole(role)) {
-    await revokeSession(token);
+    await revokeSession(token, data.session.refresh_token);
     return { error: signInRefusal('not_staff') };
   }
 
@@ -123,7 +123,7 @@ export async function verifyCode(_prev: SignInState, form: FormData): Promise<Si
     if (refusal) {
       const fresh = await supabaseWithSession(data.access_token, data.refresh_token);
       await fresh?.auth.mfa.unenroll({ factorId });
-      await revokeSession(data.access_token);
+      await revokeSession(data.access_token, data.refresh_token);
       return { error: refusal };
     }
   }
