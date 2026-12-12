@@ -1,6 +1,6 @@
 /**
- * Report a post, comment or person: the phone's menu of reasons, then the server call, then a
- * toast (docs/moderation.md). One flow for PostCard, PostViewer, CommentSheet and profiles.
+ * Report a post, comment, message or person: the phone's menu of reasons, then the server call, then a
+ * toast (docs/moderation.md). One flow for PostCard, PostViewer, CommentSheet, profiles and chats.
  */
 import { reportContent, type ReportKind } from '@/api/moderation';
 import { showNativeMenu } from '@/lib/nativeMenu';
@@ -13,6 +13,7 @@ const TITLES: Record<ReportKind, string> = {
   post: 'Report this post?',
   comment: 'Report this comment?',
   user: 'Report this person?',
+  message: 'Report this message?',
 };
 
 export function startReport(kind: ReportKind, id: string, title?: string, onDone?: () => void) {

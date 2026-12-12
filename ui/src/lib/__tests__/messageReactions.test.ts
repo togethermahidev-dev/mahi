@@ -96,7 +96,8 @@ describe('messageHoldActions (what the hold menu offers besides reacting)', () =
     expect(messageHoldActions({ own: true, canEdit: false })).toEqual(['unsend']);
   });
 
-  it('their message: nothing but the reactions', () => {
-    expect(messageHoldActions({ own: false, canEdit: true })).toEqual([]);
+  it('their message: report it', () => {
+    expect(messageHoldActions({ own: false, canEdit: true })).toEqual(['report']);
+    expect(messageHoldActions({ own: false, canEdit: false })).toEqual(['report']);
   });
 });

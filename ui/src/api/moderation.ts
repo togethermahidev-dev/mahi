@@ -1,7 +1,7 @@
 /**
  * Moderation API
  *
- * Block / unblock users; report people, posts and comments; read your own standing
+ * Block / unblock users; report people, posts, comments and messages; read your own standing
  * (docs/moderation.md).
  */
 
@@ -30,7 +30,7 @@ export type ReportReason =
   | 'other';
 
 /** What can be reported from the app, and the server call for each. */
-export type ReportKind = 'user' | 'post' | 'comment';
+export type ReportKind = 'user' | 'post' | 'comment' | 'message';
 
 export type ReportResult = { report_id: string; already_reported: boolean };
 
@@ -38,9 +38,10 @@ const REPORT_CALLS: Record<ReportKind, { fn: string; arg: string }> = {
   user: { fn: 'report_user', arg: 'p_user_id' },
   post: { fn: 'report_post', arg: 'p_post_id' },
   comment: { fn: 'report_comment', arg: 'p_comment_id' },
+  message: { fn: 'report_message', arg: 'p_message_id' },
 };
 
-/** Report a person, post or comment. A repeat is not an error: `already_reported` is true. */
+/** Report a person, post, comment or message. A repeat is not an error: `already_reported` is true. */
 export async function reportContent(
   kind: ReportKind,
   id: string,

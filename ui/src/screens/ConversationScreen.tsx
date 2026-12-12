@@ -40,9 +40,15 @@ import EmojiKeyboardSheet from '@/components/EmojiKeyboardSheet';
 import SharedPostCard from '@/components/SharedPostCard';
 import PostViewer from '@/components/PostViewer';
 import UserProfileScreen from '@/screens/UserProfileScreen';
-import { messageHoldActions, myReaction, reactionsOf } from '@/lib/messageReactions';
+import {
+  messageHoldActions,
+  myReaction,
+  reactionsOf,
+  type MessageHoldAction,
+} from '@/lib/messageReactions';
 import { messagePreviewText, messageWordsEditable } from '@/lib/sharedPost';
 import { useToastStore } from '@/store/toastStore';
+import { startReport } from '@/lib/reportFlow';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { useConversation } from '@/hooks/useConversation';
 import { useCoverRail } from '@/hooks/useChrome';
@@ -279,8 +285,13 @@ function Conversation({
     flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
-  // Hold your own message: edit it (for 15 minutes) or unsend it (the hold menu's choices).
-  const runHoldAction = async (msg: Message, action: 'edit' | 'unsend') => {
+  // Hold your own message: edit it (for 15 minutes) or unsend it; hold theirs: report it (the
+  // reasons menu is the confirm: nothing is sent until a reason is picked; then a thanks toast).
+  const runHoldAction = async (msg: Message, action: MessageHoldAction) => {
+    if (action === 'report') {
+      startReport('message', msg.id);
+      return;
+    }
     if (action === 'edit') {
       setEditing(msg);
       setInputText(msg.content);

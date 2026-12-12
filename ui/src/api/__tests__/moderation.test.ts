@@ -10,6 +10,7 @@ describe('reportContent', () => {
     ['post', 'report_post', 'p_post_id'],
     ['comment', 'report_comment', 'p_comment_id'],
     ['user', 'report_user', 'p_user_id'],
+    ['message', 'report_message', 'p_message_id'],
   ] as const)('a %s calls %s', async (kind, fn, arg) => {
     rpc.mockResolvedValue({ data: { report_id: 'r1', already_reported: false }, error: null });
     const res = await reportContent(kind, 'id1', 'spam');

@@ -61,14 +61,14 @@ export function firstEmoji(text: string): string | null {
   return EMOJI.exec(text)?.[0] ?? null;
 }
 
-export type MessageHoldAction = 'edit' | 'unsend';
+export type MessageHoldAction = 'edit' | 'unsend' | 'report';
 
 /**
  * What the hold menu offers besides the reactions: my own message can be edited while
  * `canEdit` (fresh — `canStillEdit` — and I can still send here) and unsent any time; theirs
- * offers nothing more.
+ * can be reported.
  */
 export function messageHoldActions(input: { own: boolean; canEdit: boolean }): MessageHoldAction[] {
-  if (!input.own) return [];
+  if (!input.own) return ['report'];
   return input.canEdit ? ['edit', 'unsend'] : ['unsend'];
 }

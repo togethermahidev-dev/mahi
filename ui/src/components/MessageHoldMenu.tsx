@@ -24,14 +24,18 @@ import {
 } from '@/constants/tokens';
 import { GLYPH, TYPOGRAPHY } from '@/constants/typography';
 
-const ACTION_WORDS: Record<MessageHoldAction, string> = { edit: 'Edit', unsend: 'Unsend' };
+const ACTION_WORDS: Record<MessageHoldAction, string> = {
+  edit: 'Edit',
+  unsend: 'Unsend',
+  report: 'Report',
+};
 
 /**
  * Hold a message to react or act on it (owner, 2026-10-07).
  *
  * On an iPhone build with @expo/ui (build 11+): Apple's own context menu lifts the bubble and
  * shows, above the menu, the quick row of six emoji and a "+" (a ControlGroup, Apple's compact
- * row), then Edit / Unsend for your own message. On Android with the phone's own controls:
+ * row), then Edit / Unsend for your own message, or Report for theirs. On Android with the phone's own controls:
  * Material 3's bottom sheet with the same row and choices (seven round buttons don't fit a
  * Material menu's width), closed by a swipe down, a tap outside or back. Elsewhere (build 10,
  * older Android builds): our own bottom sheet with the same row and choices. A double tap is a heart, with a heart popping off the bubble
@@ -54,13 +58,13 @@ export default function MessageHoldMenu({
   onPress,
   children,
 }: {
-  /** False: just `children` (a message still sending, or theirs in a waiting request). */
+  /** False: just `children` (a message still sending). */
   enabled: boolean;
   /** Reactions are allowed here (an open chat). */
   canReact: boolean;
   /** The emoji I already reacted with, if any. */
   mine: string | null;
-  /** What else the hold offers (my own message: Edit while fresh, Unsend). */
+  /** What else the hold offers (my own message: Edit while fresh, Unsend; theirs: Report). */
   actions: MessageHoldAction[];
   dark: boolean;
   onReact: (emoji: string) => void;
@@ -128,7 +132,7 @@ export default function MessageHoldMenu({
   const onA11yAction = (name: string) => {
     if (name.startsWith('react:')) pick(name.slice('react:'.length));
     else if (name === 'more') onMore();
-    else if (name === 'edit' || name === 'unsend') onAction(name);
+    else if (name === 'edit' || name === 'unsend' || name === 'report') onAction(name);
   };
 
   const body = (
@@ -187,6 +191,14 @@ export default function MessageHoldMenu({
                 onPress={() => onAction('unsend')}
               />
             ) : null}
+            {actions.includes('report') ? (
+              <Button
+                label="Report"
+                systemImage="exclamationmark.bubble"
+                role="destructive"
+                onPress={() => onAction('report')}
+              />
+            ) : null}
           </ContextMenu.Items>
         </ContextMenu>
       </Host>
@@ -228,7 +240,7 @@ export default function MessageHoldMenu({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.rowText, { color: action === 'unsend' ? dangerText : text }]}>
+          <Text style={[styles.rowText, { color: action === 'edit' ? text : dangerText }]}>
             {ACTION_WORDS[action]}
           </Text>
         </Pressable>
