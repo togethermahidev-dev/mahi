@@ -4,6 +4,7 @@
 
 import { canDo, type StaffAction, type StaffRole } from './guard.ts';
 import type { AuditRow, Person, Sanction } from './types.ts';
+import { SETTINGS, settingValueText, type SettingUnit } from './settings.ts';
 
 export type ActionInfo = {
   /** The button's words, sentence case. */
@@ -205,6 +206,15 @@ const THINGS: Record<string, string> = { post: 'a post', comment: 'a comment', m
 export function auditSentence(row: AuditRow, ctx: { names: Map<string, string>; owner?: string | null }): string {
   const staffName = row.staff_id ? ctx.names.get(row.staff_id) : null;
   const actor = row.staff_id ? (staffName ? `@${staffName}` : 'A staff member') : 'The automatic check';
+  if (row.action === 'approve_staff_factor') return `${actor} set up their authenticator app with a set-up code`;
+  if (row.action === 'set_app_setting') {
+    const m = row.metadata ?? {};
+    const key = String(m.key ?? '');
+    const unit = (['minutes', 'hours', 'days'].includes(String(m.unit)) ? m.unit : 'count') as SettingUnit;
+    const name = SETTINGS[key]?.name.toLowerCase() ?? key.replace(/_/g, ' ');
+    const value = (v: unknown) => settingValueText(typeof v === 'number' ? v : null, unit);
+    return `${actor} changed ${name} from ${value(m.from)} to ${value(m.to)}`;
+  }
   const verb = VERBS[row.action];
   if (!verb) return `${actor} did ${row.action.replace(/_/g, ' ')}`;
   let object: string;

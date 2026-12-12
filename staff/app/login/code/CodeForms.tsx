@@ -4,13 +4,31 @@ import { useActionState } from 'react';
 import { startEnrol, verifyCode, type EnrolState, type SignInState } from '../actions';
 import { inputClass, primaryButtonClass } from '@/components/styles';
 
-/** The 6-digit code field and its button. `factorId` only while setting up a new app. */
+/**
+ * The 6-digit code field and its button. `factorId` only while setting up a new app, which also
+ * asks for the one-time set-up code the owner gave.
+ */
 export function CodeForm({ next, factorId }: { next: string; factorId?: string }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(verifyCode, null);
   return (
     <form action={action} className="mt-s24 flex flex-col gap-s12">
       <input type="hidden" name="next" value={next} />
       {factorId && <input type="hidden" name="factorId" value={factorId} />}
+      {factorId && (
+        <label className="flex flex-col gap-s4 text-f14 font-semi-bold">
+          Set-up code from the owner
+          <input
+            name="setupCode"
+            type="text"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={64}
+            required
+            className={inputClass}
+          />
+        </label>
+      )}
       <label className="flex flex-col gap-s4 text-f14 font-semi-bold">
         6-digit code
         <input
@@ -21,7 +39,7 @@ export function CodeForm({ next, factorId }: { next: string; factorId?: string }
           pattern="[0-9 ]*"
           maxLength={7}
           required
-          autoFocus
+          autoFocus={!factorId}
           className={inputClass}
         />
       </label>
@@ -55,7 +73,7 @@ export function EnrolForm({ next }: { next: string }) {
           Can&apos;t scan it? Type in this key instead:{' '}
           <span className="break-all font-semi-bold select-all">{state.secret}</span>
         </p>
-        <p className="text-f14">2. Enter the 6-digit code the app now shows.</p>
+        <p className="text-f14">2. Enter the set-up code the owner gave you, and the 6-digit code the app now shows.</p>
         <CodeForm next={next} factorId={state.factorId} />
       </div>
     );

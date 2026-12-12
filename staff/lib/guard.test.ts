@@ -1,7 +1,18 @@
 // Run: pnpm test:staff (node's own test runner; no packages needed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessFor, canDo, parseRole, readCode, safeNext, sameSiteForm, secondStep, tokenAal, tokenExpiresSoon } from './guard.ts';
+import {
+  accessFor,
+  canDo,
+  parseRole,
+  readCode,
+  safeNext,
+  sameSiteForm,
+  secondStep,
+  setUpRefusal,
+  tokenAal,
+  tokenExpiresSoon,
+} from './guard.ts';
 
 test('a person not signed in goes to the sign-in page', () => {
   assert.equal(accessFor({ signedIn: false, role: null, aal: null }), 'sign-in');
@@ -41,6 +52,29 @@ test('the code step: done at aal2, a code when an authenticator is set up, else 
   // A verified phone factor is not an authenticator app.
   assert.deepEqual(secondStep('aal1', [{ id: 'p1', factor_type: 'phone', status: 'verified' }]), { step: 'enrol' });
   assert.deepEqual(secondStep(null, [totp('f1', 'verified')]), { step: 'code', factorId: 'f1' });
+});
+
+test('with the set-up codes: only the approved authenticator app counts', () => {
+  const totp = (id: string, status: string) => ({ id, factor_type: 'totp', status });
+  assert.deepEqual(secondStep('aal1', [totp('f1', 'verified')], 'f1'), { step: 'code', factorId: 'f1' });
+  assert.deepEqual(secondStep('aal2', [totp('f1', 'verified')], 'f1'), { step: 'done' });
+  // An app the owner's set-up code never approved (or a second one): blocked, even at aal2.
+  assert.deepEqual(secondStep('aal1', [totp('f1', 'verified')], null), { step: 'blocked' });
+  assert.deepEqual(secondStep('aal2', [totp('f1', 'verified'), totp('f2', 'verified')], 'f1'), { step: 'blocked' });
+  assert.deepEqual(secondStep('aal1', [totp('f0', 'unverified')], null), { step: 'enrol' });
+});
+
+test('staff at aal2 with an unapproved authenticator app go back to the code step', () => {
+  assert.equal(accessFor({ signedIn: true, role: 'admin', aal: 'aal2', appApproved: false }), 'second-step');
+  assert.equal(accessFor({ signedIn: true, role: 'admin', aal: 'aal2', appApproved: true }), 'allow');
+});
+
+test('the set-up code answer in plain words', () => {
+  assert.equal(setUpRefusal(true, null), null);
+  assert.match(setUpRefusal(false, null)!, /wrong or has expired/);
+  assert.match(setUpRefusal(null, { code: '54000' })!, /Wait an hour/);
+  assert.match(setUpRefusal(null, { code: '42501' })!, /couldn't be finished/);
+  assert.match(setUpRefusal('yes', null)!, /couldn't be finished/);
 });
 
 test('a 6-digit code is read with spaces allowed; anything else is refused', () => {

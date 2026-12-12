@@ -130,6 +130,21 @@ test('the audit log reads as a sentence', () => {
   assert.equal(auditSentence({ ...row, action: 'warn_user', target_type: 'user', target_id: 'gone' }, { names }), '@joe warned someone');
   assert.equal(auditSentence({ ...row, action: 'dismiss_report', target_type: 'report', target_id: 'r1' }, { names }), '@joe dismissed a report');
   assert.equal(auditSentence({ ...row, staff_id: 'unknown', action: 'something_new' }, { names }), 'A staff member did something new');
+  assert.equal(
+    auditSentence(
+      { ...row, action: 'set_app_setting', target_type: 'setting', metadata: { key: 'tag_window', from: 60, to: 72, unit: 'hours' } },
+      { names },
+    ),
+    '@joe changed time to answer a tag from 60 hours to 72 hours',
+  );
+  assert.equal(
+    auditSentence({ ...row, action: 'set_app_setting', target_type: 'setting', metadata: { key: 'new_thing', from: 1, to: 2, unit: 'count' } }, { names }),
+    '@joe changed new thing from 1 to 2',
+  );
+  assert.equal(
+    auditSentence({ ...row, action: 'approve_staff_factor', target_type: 'staff', target_id: 'staff' }, { names }),
+    '@joe set up their authenticator app with a set-up code',
+  );
 });
 
 test('search matches usernames, names and the reported words, ignoring case and @', () => {

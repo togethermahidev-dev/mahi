@@ -66,6 +66,7 @@ const KNOWN: Record<string, string> = {
   'staff only': 'Only staff can do this.',
   'a reason is needed': 'A reason is needed.',
   'staff need the second step': 'Sign in again with your authenticator code first.',
+  'staff need an approved authenticator app': 'Your authenticator app was not set up with a set-up code. Ask the owner.',
 };
 
 // Refusals whose message is already plain words: 22023 (a bad or missing value) and 55000 (the

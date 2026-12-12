@@ -27,6 +27,8 @@ export const TARGET_TYPES: Record<string, string> = {
   comment: 'Comment',
   message: 'Message',
   report: 'Report',
+  staff: 'Staff member',
+  setting: 'App setting',
 };
 
 export const AUDIT_ACTIONS: Record<string, string> = {
@@ -44,6 +46,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   unban_user: 'Lifted bans and suspensions',
   ai_hide_post: 'Hid a post (automatic check)',
   ai_remove_comment: 'Removed a comment (automatic check)',
+  approve_staff_factor: 'Set up an authenticator app',
+  set_app_setting: 'Changed an app setting',
 };
 
 export const SANCTION_KINDS: Record<string, string> = {

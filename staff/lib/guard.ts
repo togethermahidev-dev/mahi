@@ -29,28 +29,52 @@ export function parseRole(value: unknown): StaffRole | null {
 /**
  * What to do with a request: let it in, send to sign-in, sign a non-staff person out, or send
  * staff who have only given their password to the authenticator-code step. Staff pages need the
- * session's assurance level to be aal2 (password + code); the database checks it too.
+ * session's assurance level to be aal2 (password + code), from the authenticator app the owner's
+ * set-up code approved (`appApproved`, false when another app is set up); the database checks both.
  */
 export function accessFor(input: {
   signedIn: boolean;
   role: StaffRole | null;
   aal: string | null;
+  appApproved?: boolean;
 }): 'allow' | 'sign-in' | 'sign-out' | 'second-step' {
   if (!input.signedIn) return 'sign-in';
   if (!input.role) return 'sign-out';
-  return input.aal === 'aal2' ? 'allow' : 'second-step';
+  return input.aal === 'aal2' && input.appApproved !== false ? 'allow' : 'second-step';
 }
 
 export type Factor = { id: string; factor_type: string; status: string };
 
-/** The code step after the password: done at aal2, else a code from a set-up app, else set one up. */
+/**
+ * The code step after the password. `approvedId` is the app the owner's set-up code approved
+ * (staff_users.approved_factor_id; undefined when not known). Any other verified authenticator
+ * app blocks the step: the database gives it no staff rights, so only the owner can sort it out.
+ * Otherwise: done at aal2, else a code from the set-up app, else set one up.
+ */
 export function secondStep(
   aal: string | null,
   factors: readonly Factor[] | undefined,
-): { step: 'done' } | { step: 'code'; factorId: string } | { step: 'enrol' } {
+  approvedId?: string | null,
+): { step: 'done' } | { step: 'code'; factorId: string } | { step: 'enrol' } | { step: 'blocked' } {
+  const apps = (factors ?? []).filter((f) => f.factor_type === 'totp' && f.status === 'verified');
+  if (approvedId !== undefined && apps.some((f) => f.id !== approvedId)) return { step: 'blocked' };
   if (aal === 'aal2') return { step: 'done' };
-  const app = factors?.find((f) => f.factor_type === 'totp' && f.status === 'verified');
-  return app ? { step: 'code', factorId: app.id } : { step: 'enrol' };
+  return apps.length ? { step: 'code', factorId: apps[0].id } : { step: 'enrol' };
+}
+
+/** Does the account have no verified authenticator app other than the approved one? */
+export function appApproved(factors: readonly Factor[] | undefined, approvedId: string | null | undefined): boolean {
+  return secondStep(null, factors, approvedId ?? null).step !== 'blocked';
+}
+
+/** staff_approve_factor's answer in plain words, or null when the new app was approved. */
+export function setUpRefusal(approved: unknown, error: { code?: unknown } | null): string | null {
+  if (!error && approved === true) return null;
+  // The sixth try in the hour: the set-up code (good for 24 hours) still works after the wait.
+  if (error?.code === '54000') return 'Too many tries. Wait an hour, then try again with the same set-up code.';
+  return !error && approved === false
+    ? 'That set-up code is wrong or has expired. Ask the owner for a new one.'
+    : "The set-up couldn't be finished. Ask the owner for a new set-up code.";
 }
 
 /** The 6 digits typed in (spaces allowed), or null. */

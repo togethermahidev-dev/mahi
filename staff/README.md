@@ -17,6 +17,10 @@ Pages (a sidebar on wide screens, a tab bar along the bottom on phones; works fr
 - **People**: search; standing badges; everyone suspended or banned now; one person's page with the
   same actions, their history, reports about them and what staff did.
 - **Audit log**: sentences ("@joe hid a post by @sam"), filter by who and by action.
+- **Settings** (app settings): the server values staff may tune (time to answer a tag, extra time,
+  invite lifetime, days before a quiet post, feed lock times, invite and notification limits).
+  Everyone sees them; only admins change one, inside its range, with a note, after a confirm step.
+  Each change is in the audit log. Version numbers, the update gate and switches are not here.
 
 ### Actions can't happen by accident
 
@@ -53,9 +57,17 @@ every staff call from non-staff anyway.
 
 The password is not enough: staff then enter a 6-digit code from an authenticator app (Supabase
 Auth TOTP, `/login/code`). The first time, that page sets the app up (a QR code, or a key to type
-in). Only after the code (session level `aal2`) are pages and actions open; `requireStaff` sends
-anyone at password-only level back to the code step. Supabase Auth must have TOTP MFA turned on.
-Sign-out is the button (a POST from this site); a link can't sign anyone out.
+in) and asks for a **one-time set-up code from the owner** (`staff/setup-code.sql`): the database
+gives staff rights only to the app that code approved, so someone who learns a staff password
+can't set up their own. Only after the code (session level `aal2`) are pages and actions open;
+`requireStaff` sends anyone at password-only level back to the code step. Supabase Auth must have
+TOTP MFA turned on. Sign-out is the button (a POST from this site); a link can't sign anyone out.
+
+- A wrong password and a right password on an account that isn't staff get the same words, and
+  sign-in tries are limited (10 per email and 30 per address every 15 minutes; 10 codes per person).
+- 30 minutes with nothing done signs staff out (on the page, and on the server at the next
+  request). Saved to a home screen, the portal signs out as soon as it leaves the screen.
+- Security headers, including a full content policy, are in `next.config.ts` (tested).
 
 | Role | Can |
 | --- | --- |
@@ -70,8 +82,9 @@ They need a normal Mahi account first. Then, in a **new migration** (never the d
 insert into public.staff_users (user_id, role) values ('<their user id>', 'moderator');  -- or 'admin'
 ```
 
-…and push it the usual way (`scripts/db.sh backup`, then `scripts/db.sh push`). To remove someone,
-a new migration that deletes their row. Their next page load signs them out.
+…and push it the usual way (`scripts/db.sh backup`, then `scripts/db.sh push`). Then make their
+set-up code with `staff/setup-code.sql` and give it to them privately. To remove someone, a new
+migration that deletes their row. Their next page load signs them out.
 
 ## How it's built
 

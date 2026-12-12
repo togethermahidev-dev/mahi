@@ -1,6 +1,6 @@
 'use client';
 
-// The portal's four places: a sidebar on wide screens, a tab bar along the bottom on phones.
+// The portal's five places: a sidebar on wide screens, a tab bar along the bottom on phones.
 // The current place is marked in words for screen readers (aria-current) and with a filled tab.
 
 import Link from 'next/link';
@@ -11,6 +11,7 @@ const PLACES = [
   { href: '/reports', name: 'Reports' },
   { href: '/users', name: 'People' },
   { href: '/audit', name: 'Audit log' },
+  { href: '/settings', name: 'Settings' },
 ];
 
 function isHere(pathname: string, href: string): boolean {
@@ -44,7 +45,7 @@ export function TabBar() {
   const pathname = usePathname();
   return (
     <nav aria-label="Main" className="pin-bottom fixed z-10 border-t-w1 border-off-white bg-white pb-safe md:hidden">
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {PLACES.map((p) => {
           const here = isHere(pathname, p.href);
           return (
