@@ -127,6 +127,15 @@ describe("the camera's segments on the phone's own control", () => {
     expect(press).toMatch(/checked: selected/);
   });
 
+  // The chip takes no touches of its own (our Pressable does), so `enabled` only changes its look:
+  // without it the location chip stopped looking dimmed while a post uploads.
+  it('dim the location chip while it is disabled, and keep taps blocked by our press', () => {
+    const chip = component.slice(component.indexOf('export function CameraChip'));
+    expect(chip.match(/<FilterChip[^>]*>/)?.[0] ?? '').toMatch(/enabled=\{!disabled\}/);
+    const press = chip.match(/<Pressable[^>]*>/)?.[0] ?? '';
+    expect(press).toMatch(/disabled=\{disabled\}/);
+  });
+
   it('pass each segment through segmentSpoken, so its hint is read', () => {
     expect(component).toMatch(/contentDescription: segmentSpoken\(s\)/);
   });

@@ -304,13 +304,15 @@ export function CameraChip({
         >
           <FilterChip
             selected={selected}
+            // Only its look: our Pressable already blocks taps. Material dims a disabled chip.
+            enabled={!disabled}
             colors={{
               containerColor: c.wash,
               labelColor: c.words,
               selectedContainerColor: c.chosen,
               selectedLabelColor: c.chosenWords,
             }}
-            border={{ color: selected ? c.chosen : c.edge }}
+            border={{ color: selected && !disabled ? c.chosen : c.edge }}
             modifiers={[fillMaxWidth(), height(NATIVE_CHOICE.cameraHeight)]}
           >
             <FilterChip.Label>
