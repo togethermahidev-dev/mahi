@@ -943,3 +943,27 @@ export const NATIVE_SETTINGS = {
   /** The phone's chevron at the end of a row: smaller than the words, as in the phone's Settings. */
   rowChevron: ICON_SIZE.i14,
 } as const;
+
+// ── Native choice controls (sdk-58) ──
+/**
+ * The one-off choices the phone draws (src/components/NativeChoice.tsx): Apple's on an iPhone,
+ * Material 3 on Android. Colours come from COLORS and the theme; these are the sizes.
+ */
+export const NATIVE_CHOICE = {
+  /** The chosen row's checkmark in a list of options (iPhone), in points: Apple's list size. */
+  checkmarkSize: 17,
+  /** The room a row's mark takes, so rows line up whether a mark is drawn or not. */
+  markBox: SIZE.z24,
+  /** A fitness goal chip's outline (Android), as our own chip's. */
+  chipBorder: BORDER_WIDTH.w1_5,
+  /** The camera's location chip and Photo / Video row (Android), as tall as our glass pill. */
+  cameraHeight: SIZE.z36,
+} as const;
+
+/** A named text style (TYPOGRAPHY.x) as Material's own text takes it: its face and size. */
+export function composeText(style: { fontFamily: string; fontSize: number }): {
+  fontFamily: string;
+  fontSize: number;
+} {
+  return { fontFamily: style.fontFamily, fontSize: style.fontSize };
+}
