@@ -87,6 +87,7 @@ import { EmojiKeyboardButton, EmojiPanel, useEmojiKeyboard } from '@/components/
 import { FREE_TEXT_PREDICTION } from '@/lib/emojiKeyboard';
 import WorkoutIdeasSheet from '@/components/WorkoutIdeasSheet';
 import FlashButton from '@/components/FlashButton';
+import { CameraChip, CameraSegments, type CameraSegment } from '@/components/NativeChoice';
 import FocusSquare, { FOCUS_SQUARE_SIZE, type FocusTap } from '@/components/FocusSquare';
 import CapturePipGuide from '@/components/CapturePipGuide';
 import FeedCue, { FEED_CUE_WIDTH } from '@/components/FeedCue';
@@ -459,6 +460,16 @@ const PIP_H = SIZE.z170;
 const PIP_MARGIN = SPACE.s16;
 /** A recorded video's shape for the preview window (upright phone video). */
 const VIDEO_ASPECT = 9 / 16;
+
+/** The lens and Photo / Video choices as the phone draws them (Android; src/components/NativeChoice.tsx). */
+const LENS_SEGMENTS: readonly CameraSegment<'normal' | 'wide'>[] = [
+  { key: 'normal', label: '1×', spoken: 'Normal lens, 1×' },
+  { key: 'wide', label: '0.5×', spoken: 'Wide lens, 0.5×' },
+];
+const SHOT_SEGMENTS: readonly CameraSegment<'photo' | 'video'>[] = [
+  { key: 'photo', label: 'Photo' },
+  { key: 'video', label: 'Video' },
+];
 
 /**
  * A preview pill on glass, with NavRail's fallbacks: Liquid Glass on iOS 26+, a frosted blur on
@@ -1104,25 +1115,38 @@ function DualPhotoPreview({
                 width: pillRowW,
               }}
             >
-              <PressScale
-                accessibilityRole="switch"
-                accessibilityLabel="Add location"
-                accessibilityState={{ checked: locationEnabled, disabled: isUploading }}
-                hitSlop={SLOP_PILL}
+              {/* Android: Material's chip; an iPhone keeps the glass pill. */}
+              <CameraChip
+                label={locationEnabled ? 'Location on' : '+ Add location'}
+                spoken="Add location"
+                selected={locationEnabled}
+                onChange={onToggleLocation}
                 disabled={isUploading}
-                onPress={onToggleLocation}
-                style={{ flex: 1 }}
-              >
-                <GlassPill active={locationEnabled}>
-                  <Text
-                    style={[styles.captionPillText, locationEnabled && { color: COLORS.offBlack }]}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
+                fallback={
+                  <PressScale
+                    accessibilityRole="switch"
+                    accessibilityLabel="Add location"
+                    accessibilityState={{ checked: locationEnabled, disabled: isUploading }}
+                    hitSlop={SLOP_PILL}
+                    disabled={isUploading}
+                    onPress={onToggleLocation}
+                    style={{ flex: 1 }}
                   >
-                    {locationEnabled ? 'Location on' : '+ Add location'}
-                  </Text>
-                </GlassPill>
-              </PressScale>
+                    <GlassPill active={locationEnabled}>
+                      <Text
+                        style={[
+                          styles.captionPillText,
+                          locationEnabled && { color: COLORS.offBlack },
+                        ]}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {locationEnabled ? 'Location on' : '+ Add location'}
+                      </Text>
+                    </GlassPill>
+                  </PressScale>
+                }
+              />
             </View>
 
             <PressScale
@@ -3259,100 +3283,131 @@ export default function CameraScreen({
           >
             <View style={styles.toggleRow}>
               {facing === 'back' && ultraWideLens && (
-                <View
-                  style={styles.lensToggle}
-                  accessibilityRole="radiogroup"
-                  accessibilityLabel="Lens"
-                >
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityLabel="Normal lens, 1×"
-                    accessibilityState={{ checked: !useUltraWide, disabled: isCapturing }}
-                    hitSlop={SLOP_LENS}
-                    style={({ pressed }) => [
-                      styles.lensOption,
-                      !useUltraWide && styles.lensOptionActive,
-                      pressed && { opacity: ALPHA.a80 },
-                    ]}
-                    disabled={isCapturing}
-                    onPress={() => {
-                      if (!useUltraWide) return;
-                      haptic('selection');
-                      setUseUltraWide(false);
-                    }}
-                  >
-                    <Text
-                      style={[styles.lensOptionText, !useUltraWide && styles.lensOptionTextActive]}
+                <CameraSegments
+                  segments={LENS_SEGMENTS}
+                  value={useUltraWide ? 'wide' : 'normal'}
+                  disabled={isCapturing}
+                  onChange={(key) => {
+                    const wide = key === 'wide';
+                    if (wide === useUltraWide) return;
+                    haptic('selection');
+                    setUseUltraWide(wide);
+                  }}
+                  fallback={
+                    <View
+                      style={styles.lensToggle}
+                      accessibilityRole="radiogroup"
+                      accessibilityLabel="Lens"
                     >
-                      1×
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityLabel="Wide lens, 0.5×"
-                    accessibilityState={{ checked: useUltraWide, disabled: isCapturing }}
-                    hitSlop={SLOP_LENS}
-                    style={({ pressed }) => [
-                      styles.lensOption,
-                      useUltraWide && styles.lensOptionActive,
-                      pressed && { opacity: ALPHA.a80 },
-                    ]}
-                    disabled={isCapturing}
-                    onPress={() => {
-                      if (useUltraWide) return;
-                      haptic('selection');
-                      setUseUltraWide(true);
-                    }}
-                  >
-                    <Text
-                      style={[styles.lensOptionText, useUltraWide && styles.lensOptionTextActive]}
-                    >
-                      0.5×
-                    </Text>
-                  </Pressable>
-                </View>
+                      <Pressable
+                        accessibilityRole="radio"
+                        accessibilityLabel="Normal lens, 1×"
+                        accessibilityState={{ checked: !useUltraWide, disabled: isCapturing }}
+                        hitSlop={SLOP_LENS}
+                        style={({ pressed }) => [
+                          styles.lensOption,
+                          !useUltraWide && styles.lensOptionActive,
+                          pressed && { opacity: ALPHA.a80 },
+                        ]}
+                        disabled={isCapturing}
+                        onPress={() => {
+                          if (!useUltraWide) return;
+                          haptic('selection');
+                          setUseUltraWide(false);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.lensOptionText,
+                            !useUltraWide && styles.lensOptionTextActive,
+                          ]}
+                        >
+                          1×
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="radio"
+                        accessibilityLabel="Wide lens, 0.5×"
+                        accessibilityState={{ checked: useUltraWide, disabled: isCapturing }}
+                        hitSlop={SLOP_LENS}
+                        style={({ pressed }) => [
+                          styles.lensOption,
+                          useUltraWide && styles.lensOptionActive,
+                          pressed && { opacity: ALPHA.a80 },
+                        ]}
+                        disabled={isCapturing}
+                        onPress={() => {
+                          if (useUltraWide) return;
+                          haptic('selection');
+                          setUseUltraWide(true);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.lensOptionText,
+                            useUltraWide && styles.lensOptionTextActive,
+                          ]}
+                        >
+                          0.5×
+                        </Text>
+                      </Pressable>
+                    </View>
+                  }
+                />
               )}
               {videoOn && (
-                <View
-                  style={styles.lensToggle}
-                  accessibilityRole="radiogroup"
-                  accessibilityLabel="Photo or video"
-                >
-                  {(['photo', 'video'] as const).map((m) => (
-                    <Pressable
-                      key={m}
-                      style={({ pressed }) => [
-                        styles.lensOption,
-                        shotMode === m && styles.lensOptionActive,
-                        pressed && { opacity: ALPHA.a80 },
-                      ]}
-                      disabled={switchDisabled}
-                      hitSlop={SLOP_LENS}
-                      accessibilityRole="radio"
-                      accessibilityLabel={m === 'photo' ? 'Photo' : 'Video'}
-                      accessibilityHint={
-                        m === 'photo'
-                          ? 'Tap the shutter for a photo. Hold it to record a video.'
-                          : 'Tap the shutter to start and stop a video of up to 15 seconds.'
-                      }
-                      accessibilityState={{ checked: shotMode === m, disabled: switchDisabled }}
-                      onPress={() => {
-                        if (shotMode === m) return;
-                        haptic('selection');
-                        setShotMode(m);
-                      }}
+                <CameraSegments
+                  segments={SHOT_SEGMENTS}
+                  value={shotMode}
+                  disabled={switchDisabled}
+                  onChange={(m) => {
+                    if (shotMode === m) return;
+                    haptic('selection');
+                    setShotMode(m);
+                  }}
+                  fallback={
+                    <View
+                      style={styles.lensToggle}
+                      accessibilityRole="radiogroup"
+                      accessibilityLabel="Photo or video"
                     >
-                      <Text
-                        style={[
-                          styles.lensOptionText,
-                          shotMode === m && styles.lensOptionTextActive,
-                        ]}
-                      >
-                        {m === 'photo' ? 'Photo' : 'Video'}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                      {(['photo', 'video'] as const).map((m) => (
+                        <Pressable
+                          key={m}
+                          style={({ pressed }) => [
+                            styles.lensOption,
+                            shotMode === m && styles.lensOptionActive,
+                            pressed && { opacity: ALPHA.a80 },
+                          ]}
+                          disabled={switchDisabled}
+                          hitSlop={SLOP_LENS}
+                          accessibilityRole="radio"
+                          accessibilityLabel={m === 'photo' ? 'Photo' : 'Video'}
+                          accessibilityHint={
+                            m === 'photo'
+                              ? 'Tap the shutter for a photo. Hold it to record a video.'
+                              : 'Tap the shutter to start and stop a video of up to 15 seconds.'
+                          }
+                          accessibilityState={{ checked: shotMode === m, disabled: switchDisabled }}
+                          onPress={() => {
+                            if (shotMode === m) return;
+                            haptic('selection');
+                            setShotMode(m);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.lensOptionText,
+                              shotMode === m && styles.lensOptionTextActive,
+                            ]}
+                          >
+                            {m === 'photo' ? 'Photo' : 'Video'}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  }
+                />
               )}
             </View>
           </View>
