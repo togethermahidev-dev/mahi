@@ -362,7 +362,7 @@ function FindMates({ onClose, dark }: { onClose: () => void; dark: boolean }) {
           <Text style={[styles.sectionTitle, { color: muted }]} accessibilityRole="header">
             {item.title}
           </Text>
-          {/* The sender hears about the mutual follow before inviting (CLAUDE.md invariant). */}
+          {/* The sender hears about the mutual follow before inviting (project rule). */}
           {item.key === 'h-invite' ? (
             <Text style={[styles.noneLine, { color: muted }]}>
               When they join from your link, you’ll follow each other.

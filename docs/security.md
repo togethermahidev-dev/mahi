@@ -1,6 +1,6 @@
 # Security rules
 
-The one place for how Mahi stays safe. `CLAUDE.md` and `RULES.md` point here. Read it before any
+The one place for how Mahi stays safe. the project rules file and `RULES.md` point here. Read it before any
 database, server function, deep link, sign-in or staff portal change. Written after the full
 review of 2026-10-08 (log at the bottom).
 

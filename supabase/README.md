@@ -120,7 +120,7 @@ shows who a post answered (`answered_taggers`) and Invited initials for unjoined
 `rollbacks/20261008140000_…`; the file is `rollbacks/20261008150000_security_hardening_live.rollback.sql`
 (the migration is applied, so its header stays as it is).
 
-Rules (enforced by `.claude/hooks/guard.cjs`):
+Rules (enforced by the project's local guard hook):
 
 - Create migrations with `supabase migration new <name>` (14-digit timestamp prefix, newest last).
   Never edit a migration once it has been pushed; add a new one.

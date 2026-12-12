@@ -1,4 +1,4 @@
-# mahi-fitness — Project Rules for Claude
+# mahi-fitness — Project Rules
 
 ## Core loop (owner, 2026-10-09 — docs/core-workflow.md is the source of truth)
 
@@ -397,4 +397,4 @@
 - A short sheet at the bottom of the screen always goes through `ShortSheet` (decision #205): never a
   see-through `Modal` that slides (its grey layer slides up with it; `shortSheet.test.ts` fails on one).
   `native` on it asks for the phone's own short sheet, only for a sheet seen that way on a phone
-- The keyboard never covers a sheet, field or button — see CLAUDE.md (`KeyboardInset`)
+- The keyboard never covers a sheet, field or button — see the project rules file (`KeyboardInset`)

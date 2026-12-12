@@ -288,9 +288,9 @@ REST equivalent (used to seed the current set), `POST` to
 
 ## MCP scoping & keys (project-specific)
 
-Both backend MCPs are defined **only** in this repo's gitignored `.mcp.json` and enabled only in
-`.claude/settings.json` — they do **not** load in any other project, and Mahi's `~/.claude.json` entry has no
-user-scoped servers.
+Both backend database and analytics connections are defined **only** in this repo's git-ignored local
+settings and enabled only for this project — they do **not** load in any other project, and no
+user-wide servers are set for Mahi.
 
 - **Supabase MCP** — pinned to `--project-ref=pzepodsppqtvptzmwxzs` (the Mahi project); it cannot reach any other
   Supabase project.

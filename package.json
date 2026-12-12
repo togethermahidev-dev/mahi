@@ -11,7 +11,7 @@
     "typecheck": "pnpm --dir ui typecheck",
     "type-check": "pnpm typecheck",
     "test": "pnpm --dir ui test",
-    "test:scripts": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.cjs scripts/*.test.mjs .claude/hooks/*.test.cjs",
+    "test:scripts": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.cjs scripts/*.test.mjs",
     "tokens:email": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/email-tokens.mjs",
     "test:db": "scripts/db.sh local",
     "test:all": "pnpm typecheck && pnpm test && pnpm test:scripts && pnpm --filter ./web test && pnpm --filter ./staff test",

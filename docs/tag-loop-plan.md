@@ -93,7 +93,7 @@ Found on 2026-09-17. Each is fixed in the phase shown.
 | Chat loads every message at once; optimistic messages are matched to server rows by "latest temp from same sender", which mismatches on fast double-sends. | `ui/src/hooks/useConversation.ts` | P6 |
 | `useConversation` imports the Supabase client and the API layer directly, breaking the layering contract. | `ui/src/hooks/useConversation.ts:2-3` | P6 |
 | Repo migrations `0001–0006` were reconstructed from types and don't match the 31 live migrations. | `supabase/migrations/` | P0 |
-| No guard hook enforcing "never write to production". | `.claude/` (no `hooks/`) | P0 |
+| No guard hook enforcing "never write to production". | local settings (no hooks) | P0 |
 
 ---
 
@@ -134,8 +134,8 @@ unless marked *edit*.
 **Goal:** safe working on the live database, a schema that matches production, and the
 day-boundary bug fixed.
 
-1. **Guard hook** — `.claude/hooks/guard.cjs` + `.claude/hooks/guard.config.cjs`, wired as a
-   `PreToolUse` hook in `.claude/settings.json` (*edit*). Config: `prodMarkers:
+1. **Guard hook** — the local guard hook + its config, wired as a
+   `PreToolUse` hook in the local settings (*edit*). Config: `prodMarkers:
    ['pzepodsppqtvptzmwxzs', '--profile production', '--channel production']`, `prodMcpServers:
    ['supabase']`. Per decision #13, production schema changes are allowed, but only as
    `supabase db push` of a committed migration file, and only after that session's backup exists
@@ -144,7 +144,7 @@ day-boundary bug fixed.
    not named `<14-digit timestamp>_<snake_case>.sql` or not newest-last, edits to a migration that
    is already in the live history, `git add -A/./-u`, `git commit -a`, and AI attribution in commit
    messages. It asks first for `git push` and `eas build`. Unit-test the hook
-   (`.claude/hooks/guard.test.cjs`). Flip-test: attempt a blocked call → hook refuses (red) →
+   (the guard tests). Flip-test: attempt a blocked call → hook refuses (red) →
    read-only call passes (green).
 2. **Working on production safely** (decision #13: free plan, no preview branches, no automatic
    backups). One helper, `scripts/db.sh`, needs no Docker; it reads the password from `~/.pgpass`:
@@ -791,7 +791,7 @@ tested with `supabase test db --linked`. Regenerate `ui/src/types/database.ts` a
 | `useConversation` (*edit*) | P6 | subscription | `conversationStore` |
 | `useMessages` (*edit*) | P6 | subscription | `messagesStore` |
 | `useInviteLink` | P7 | Linking listener | `api/invites`, `signUpStore` |
-| Claude `guard` hook | P0 | PreToolUse | blocks production writes |
+| `guard` hook | P0 | PreToolUse | blocks production writes |
 
 Every new store's `reset()` is added to the `App.tsx` sign-out branch in the same commit.
-After code changes, rebuild the graph (see `CLAUDE.md`).
+After code changes, rebuild the code map.

@@ -14,7 +14,7 @@ module.exports = {
   testEnvironment: 'node',
   // Only pure .ts tests — never .tsx (which would pull in RN rendering).
   testMatch: ['**/__tests__/**/*.test.ts', '**/*.test.ts'],
-  // Jest's root is ui/, so agents' worktree copies (repo-root .claude/worktrees) are never
+  // Jest's root is ui/, so working copies kept at the repo root are never
   // scanned from here, and a worktree's own ui/ runs its tests normally.
   testPathIgnorePatterns: ['/node_modules/'],
   // Mirror the tsconfig `@/*` -> `./src/*` path alias so type-only imports

@@ -42,8 +42,6 @@ GoogleService-Info*.plist
 *.apk
 *.aab
 
-CLAUDE.md
-CLAUDE.local.md
 .mcp.json
 
 # Sentry CLI config

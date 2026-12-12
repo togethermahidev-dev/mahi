@@ -689,7 +689,7 @@ App launch
 ## Config
 
 App config lives in `ui/app.config.js` (with `ui/eas.json` beside it; EAS commands run from `ui/`). Version numbers, build numbers, OTA numbers and the update gate
-are handled only through the `/version-control` skill (`.claude/skills/version-control/SKILL.md`).
+are handled only through the `/version-control` skill ((local release skill)).
 
 | Field | Value |
 |---|---|
