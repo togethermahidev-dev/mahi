@@ -74,10 +74,13 @@ function MaterialToast({
   compose: { ui: Compose; modifiers: ComposeModifiers };
 }): React.JSX.Element {
   const message = useToastStore((s) => s.message);
+  const id = useToastStore((s) => s.id);
   const durationMs = useToastStore((s) => s.durationMs);
   const action = useToastStore((s) => s.action);
   const hide = useToastStore((s) => s.hide);
   const place = useToastPlace();
+  // A snackbar host that isn't ready yet: our own toast shows this one instead, never dropped.
+  const [oursInstead, setOursInstead] = useState(false);
   // Two hosts take turns. Material has no way to close a snackbar early, so the one showing is
   // closed by drawing its host afresh (a new key), while the newest shows at once on the other,
   // which has been ready all along.
@@ -91,6 +94,7 @@ function MaterialToast({
     if (message == null) {
       if (t.showing) clear(t.active);
       t.showing = false;
+      setOursInstead(false);
       return;
     }
     let stale = false;
@@ -102,9 +106,12 @@ function MaterialToast({
     t.showing = true;
     const host = hosts.current[slot];
     if (!host) {
-      hide();
+      // Ours shows it and closes it at its own time (it reads the same toast).
+      t.showing = false;
+      setOursInstead(true);
       return;
     }
+    setOursInstead(false);
     // Shown until we close it, at our own times (src/lib/nativeSheets.ts).
     host
       .showSnackbar({
@@ -142,43 +149,47 @@ function MaterialToast({
       stale = true;
       if (timer) clearTimeout(timer);
     };
-  }, [message, durationMs, action, hide]);
+  }, [message, durationMs, action, hide, id]);
 
   // Material's own host (not Apple's: it keeps no safe areas of its own). It stays where the
   // keyboard leaves it, as ours does.
   const { Host: MaterialHost, Box, SnackbarHost, Snackbar } = compose.ui;
   const { padding } = compose.modifiers;
   return (
-    <MaterialHost
-      matchContents={{ vertical: true }}
-      ignoreSafeAreaKeyboardInsets
-      pointerEvents={action ? 'auto' : 'none'}
-      seedColor={COLORS.accent}
-      style={[styles.material, place]}
-    >
-      <Box>
-        {keys.map((key, slot) => (
-          <SnackbarHost
-            key={`${slot}-${key}`}
-            ref={(host) => {
-              hosts.current[slot] = host;
-            }}
-            modifiers={[padding(SPACE.s24, 0, SPACE.s24, 0)]}
-          >
-            <Snackbar
-              containerColor={COLORS.offBlack}
-              contentColor={COLORS.offWhite}
-              actionContentColor={COLORS.accent}
-            />
-          </SnackbarHost>
-        ))}
-      </Box>
-    </MaterialHost>
+    <>
+      {oursInstead ? <OurToast /> : null}
+      <MaterialHost
+        matchContents={{ vertical: true }}
+        ignoreSafeAreaKeyboardInsets
+        pointerEvents={action ? 'auto' : 'none'}
+        seedColor={COLORS.accent}
+        style={[styles.material, place]}
+      >
+        <Box>
+          {keys.map((key, slot) => (
+            <SnackbarHost
+              key={`${slot}-${key}`}
+              ref={(host) => {
+                hosts.current[slot] = host;
+              }}
+              modifiers={[padding(SPACE.s24, 0, SPACE.s24, 0)]}
+            >
+              <Snackbar
+                containerColor={COLORS.offBlack}
+                contentColor={COLORS.offWhite}
+                actionContentColor={COLORS.accent}
+              />
+            </SnackbarHost>
+          ))}
+        </Box>
+      </MaterialHost>
+    </>
   );
 }
 
 function OurToast(): React.JSX.Element | null {
   const message = useToastStore((s) => s.message);
+  const id = useToastStore((s) => s.id);
   const durationMs = useToastStore((s) => s.durationMs);
   const action = useToastStore((s) => s.action);
   const room = useToastStore((s) => s.room);
@@ -190,8 +201,9 @@ function OurToast(): React.JSX.Element | null {
 
   // Slides in from the edge it sits on.
   const from = room.top ? -OFFSET.o12 : OFFSET.o12;
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(from)).current;
+  // Made once and kept (state, not a ref, so nothing reads a ref while drawing).
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(from));
 
   useEffect(() => {
     if (message == null) return;
@@ -243,7 +255,7 @@ function OurToast(): React.JSX.Element | null {
     };
     // `from` follows `room.top`, which is read when the toast appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [message, durationMs, action, hide, opacity, translateY]);
+  }, [message, durationMs, action, hide, id, opacity, translateY]);
 
   if (message == null) return null;
 

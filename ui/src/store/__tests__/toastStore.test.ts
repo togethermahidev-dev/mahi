@@ -1,6 +1,8 @@
 /**
  * The app-wide toast: how long it stays, its one optional button, and where it sits.
  */
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { useToastStore } from '@/store/toastStore';
 import { WAIT } from '@/constants/tokens';
 
@@ -50,5 +52,32 @@ describe('where it sits', () => {
     expect(state().room.camera).toBe(160);
     state().reset();
     expect(state().room.camera).toBe(0);
+  });
+});
+
+describe('the same toast again', () => {
+  // Nothing else changes for a repeat with no button, so the hosts follow `id` to start its time
+  // again; otherwise the repeat could vanish a moment later, on the first one's time.
+  it('is a new toast: its id moves on, so both hosts start its time again', () => {
+    state().show('Couldn’t post. Try again.');
+    const first = state().id;
+    state().show('Couldn’t post. Try again.');
+    expect(state().id).toBe(first + 1);
+  });
+
+  const host = readFileSync(join(__dirname, '../../components/ToastHost.tsx'), 'utf8');
+  it('both hosts start again on a new id', () => {
+    const deps = host.match(/\}, \[message, durationMs, action, hide[^\]]*\]/g) ?? [];
+    expect(deps).toHaveLength(2);
+    for (const d of deps) expect(d).toMatch(/\bid\b/);
+  });
+
+  it('a snackbar host that isn’t ready never drops the toast: ours shows it instead', () => {
+    const material = host.slice(
+      host.indexOf('function MaterialToast'),
+      host.indexOf('function OurToast')
+    );
+    expect(material).not.toMatch(/if \(!host\) \{\s*hide\(\);/);
+    expect(material).toMatch(/<OurToast \/>/);
   });
 });

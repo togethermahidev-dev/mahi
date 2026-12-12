@@ -25,6 +25,8 @@ export interface ToastRoom {
 
 interface ToastState {
   message: string | null;
+  /** Moves on with every show, so the same words shown again are a new toast with its own time. */
+  id: number;
   /** Duration the current toast should stay visible, in ms. Read by ToastHost. */
   durationMs: number;
   action: ToastAction | null;
@@ -44,6 +46,7 @@ const NO_ROOM: ToastRoom = { tabBar: 0, camera: 0, top: false };
 
 export const useToastStore = create<ToastState>((set) => ({
   message: null,
+  id: 0,
   durationMs: toastDuration('', false),
   action: null,
   room: NO_ROOM,
@@ -52,7 +55,7 @@ export const useToastStore = create<ToastState>((set) => ({
     const action = typeof options === 'object' ? (options.action ?? null) : null;
     const byLength = toastDuration(message, !!action);
     const durationMs = typeof options === 'number' ? Math.max(byLength, options) : byLength;
-    set({ message, durationMs, action });
+    set((s) => ({ message, durationMs, action, id: s.id + 1 }));
   },
   hide: () => set({ message: null, action: null }),
   setRoom: (room) => set((s) => ({ room: { ...s.room, ...room } })),
