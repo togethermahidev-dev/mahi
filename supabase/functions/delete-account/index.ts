@@ -2,24 +2,31 @@
 // Apple requires in-app deletion).
 //
 // No body. The caller is whoever the Authorization token belongs to (checked with the auth
-// server, not just decoded). Steps:
+// server, not just decoded). Steps, in this order (runDeletion in _shared/accountDeletion.ts):
 //   0. refuse (403, code "banned") a banned or suspended person, before anything is removed, so a
 //      ban can't be escaped by deleting (deletionRefusal → can_delete_account; fails closed)
-//   1. remove their files: posts/{id}/* (post photos) and avatars/{id}/* (profile photo)
-//   2. if they signed in with Apple and the app kept Apple's refresh token (apple-token), revoke
-//      it at https://appleid.apple.com/auth/revoke (App Store guideline 5.1.1(v)). A failed or
-//      impossible revoke is logged and reported back as `apple`, and never stops the deletion
-//   3. delete their auth user with the admin API; ON DELETE CASCADE then removes the profile,
+//   1. read Apple's kept refresh token (apple-token), which goes with the account
+//   2. delete their auth user with the admin API; ON DELETE CASCADE then removes the profile,
 //      posts, likes, comments, tags, follows, chats and messages, notifications, push
 //      tokens, points and invites (supabase/tests/account_delete_test.sql). Reports by or about
-//      the person stay for staff (links cleared, the username kept in the report)
-// If step 1 fails nothing else happens, so the app can simply try again.
+//      the person stay for staff (links cleared, the username kept in the report). If a ban
+//      landed after step 0, the database's trigger refuses this; the check is asked again and the
+//      answer is the same 403 "banned". A refused or failed delete has removed nothing, so the
+//      app can simply try again
+//   3. only then remove their files: posts/{id}/* and avatars/{id}/* (tried 3 times; files left
+//      over are logged for staff as "[delete-account] STAFF: ...")
+//   4. revoke Apple's access at https://appleid.apple.com/auth/revoke (App Store guideline
+//      5.1.1(v)). A failed or impossible revoke is logged and reported back as `apple`
+//   5. delete the person and their past events in PostHog (eraseAnalytics). A missing key or a
+//      failure is logged for staff and reported back as `analytics`
 // Deploy WITH JWT verification (the default). Secrets: the built-in SUPABASE_URL /
-// SUPABASE_SERVICE_ROLE_KEY; for step 2 APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY,
-// APPLE_CLIENT_ID (optional) — when missing, a kept token can't be revoked (`apple: "not_configured"`).
+// SUPABASE_SERVICE_ROLE_KEY; for step 4 APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY,
+// APPLE_CLIENT_ID (optional) — when missing, a kept token can't be revoked (`apple: "not_configured"`);
+// for step 5 POSTHOG_PERSONAL_API_KEY (a personal API key with person write access for project
+// 130791) — when missing, `analytics: "not_configured"`.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { admin, bearerToken, json } from "../_shared/otp.ts";
-import { deletionRefusal } from "../_shared/accountDeletion.ts";
+import { deletionRefusal, eraseAnalytics, POSTHOG_KEY_ENV, runDeletion } from "../_shared/accountDeletion.ts";
 import { APPLE_REVOKE_URL, appleConfig, clientSecret, postToApple, revokeForm, revokePlan } from "../_shared/apple.ts";
 
 const BUCKETS = ["posts", "avatars"];
@@ -37,23 +44,22 @@ Deno.serve(async (req: Request) => {
     const userId = auth?.user?.id;
     if (authError || !userId) return json({ error: "Log in again, then try again." }, 401);
 
-    const refusal = await deletionRefusal(db, userId);
-    if (refusal) return refusal;
-
-    for (const bucket of BUCKETS) {
-      if (!(await removeFolder(db, bucket, userId))) {
-        return json({ error: "Couldn't delete your photos. Please try again." }, 500);
-      }
-    }
-
-    const apple = await revokeApple(db, userId);
-
-    const { error } = await db.auth.admin.deleteUser(userId);
-    if (error) {
-      console.error("[delete-account] deleteUser failed:", error);
-      return json({ error: "Couldn't delete your account. Please try again." }, 500);
-    }
-    return json({ deleted: true, apple });
+    return await runDeletion({
+      refusal: () => deletionRefusal(db, userId),
+      readAppleToken: () => readAppleToken(db, userId),
+      deleteUser: async () => {
+        const { error } = await db.auth.admin.deleteUser(userId);
+        if (error) console.error("[delete-account] deleteUser failed:", error);
+        return !error;
+      },
+      removeFiles: async () => {
+        let ok = true;
+        for (const bucket of BUCKETS) ok = (await removeFolder(db, bucket, userId)) && ok;
+        return ok;
+      },
+      revokeApple: (refreshToken) => revokeApple(refreshToken),
+      eraseAnalytics: () => eraseAnalytics(userId, Deno.env.get(POSTHOG_KEY_ENV)),
+    });
   } catch (err) {
     console.error("[delete-account] error:", err);
     return json({ error: "Something went wrong. Please try again." }, 500);
@@ -61,28 +67,28 @@ Deno.serve(async (req: Request) => {
 });
 
 // Removes every file directly in {bucket}/{userId}/ (the app never makes deeper folders).
-// Lists from the start each round because removed files drop out of the listing.
+// Lists from the start each round because removed files drop out of the listing. Failures are
+// logged with the bucket so staff can find what's left.
 async function removeFolder(db: SupabaseClient, bucket: string, userId: string): Promise<boolean> {
   for (;;) {
     const { data: files, error } = await db.storage.from(bucket).list(userId, { limit: PAGE });
     if (error) {
-      console.error(`[delete-account] list ${bucket} failed:`, error);
+      console.error(`[delete-account] STAFF: list ${bucket}/${userId} failed:`, error);
       return false;
     }
     const paths = (files ?? []).filter((f) => f.id).map((f) => `${userId}/${f.name}`);
     if (paths.length === 0) return true;
     const { error: removeError } = await db.storage.from(bucket).remove(paths);
     if (removeError) {
-      console.error(`[delete-account] remove ${bucket} failed:`, removeError);
+      console.error(`[delete-account] STAFF: remove from ${bucket}/${userId} failed:`, removeError);
       return false;
     }
   }
 }
 
-// Revokes the kept Apple refresh token, if any. Never throws: the deletion goes ahead whatever
-// happens, and the result ("revoked" | "skip" | "not_configured" | "failed") goes back to the app,
-// which reports anything but revoked/skip. The row itself goes with the account (cascade).
-async function revokeApple(db: SupabaseClient, userId: string): Promise<string> {
+// Reads the kept Apple refresh token before the account (and so the row) goes. "failed" when
+// it can't be read: the deletion still goes ahead and the app reports it.
+async function readAppleToken(db: SupabaseClient, userId: string): Promise<string | null | "failed"> {
   try {
     const { data, error } = await db.from("apple_tokens").select("refresh_token").eq("user_id", userId)
       .maybeSingle();
@@ -90,8 +96,18 @@ async function revokeApple(db: SupabaseClient, userId: string): Promise<string> 
       console.error("[delete-account] apple_tokens read failed:", error.message);
       return "failed";
     }
+    return (data?.refresh_token as string | undefined) ?? null;
+  } catch (err) {
+    console.error("[delete-account] apple_tokens read error:", err instanceof Error ? err.message : err);
+    return "failed";
+  }
+}
+
+// Revokes the kept Apple refresh token, if any. Never throws: the result ("revoked" | "skip" |
+// "not_configured" | "failed") goes back to the app, which reports anything but revoked/skip.
+async function revokeApple(refreshToken: string | null): Promise<string> {
+  try {
     const cfg = appleConfig((k) => Deno.env.get(k));
-    const refreshToken = (data?.refresh_token as string | undefined) ?? null;
     const plan = revokePlan({ refreshToken, configured: cfg !== null });
     if (plan === "not_configured") console.error("[delete-account] Apple secrets missing; token not revoked");
     if (plan !== "revoke" || !cfg || !refreshToken) return plan;

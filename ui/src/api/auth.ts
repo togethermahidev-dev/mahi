@@ -86,10 +86,11 @@ export async function resetPassword(email: string, code: string, password: strin
 }
 
 /**
- * Delete the signed-in account for good (photos, then Apple's access is revoked for an Apple
- * account, then the account; every row cascades), then sign out on this phone only — the server
- * session is already gone. App.tsx's onAuthStateChange resets every store and shows the welcome
- * screen. A failed Apple revoke never stops the deletion; it is reported as a warning.
+ * Delete the signed-in account for good (the account first, every row cascading; then its photos,
+ * Apple's access for an Apple account, and its analytics), then sign out on this phone only — the
+ * server session is already gone. App.tsx's onAuthStateChange resets every store and shows the
+ * welcome screen. A failed Apple revoke or analytics erase never stops the deletion; each is
+ * reported as a warning.
  *
  * `why` (the reason sheet): left with the account first (`set_account_deletion_reason`), so the
  * server keeps it, with nothing that says who, as the account goes. A reason that can't be left
@@ -125,6 +126,16 @@ export async function deleteAccount(why?: DeletionAnswer): Promise<{ error: Erro
     reportError(new Error(`Apple revoke on account deletion: ${apple}`), {
       flow: 'account',
       action: 'appleRevoke',
+      level: 'warning',
+    });
+  }
+  // The server couldn't erase the person's analytics (no key set, or PostHog refused): its log
+  // has the details for staff; this makes it visible beside the other account warnings.
+  const analytics = reply?.analytics;
+  if (analytics === 'failed' || analytics === 'not_configured') {
+    reportError(new Error(`Analytics erase on account deletion: ${analytics}`), {
+      flow: 'account',
+      action: 'analyticsErase',
       level: 'warning',
     });
   }

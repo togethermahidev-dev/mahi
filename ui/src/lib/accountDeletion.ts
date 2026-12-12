@@ -60,7 +60,8 @@ export const DELETE_ACCOUNT_COPY = {
   next: 'Continue',
   confirmTitle: 'This deletes, for good:',
   alsoGoes: 'Your likes, comments, invites and notifications go too. It can’t be undone.',
-  kept: 'We keep only your reason for leaving, with nothing that says who you are.',
+  kept:
+    'We keep your reason for leaving, with nothing that says who you are, and any report made by or about you, for safety. Your activity in our analytics is erased, and crash reports, which hold no name or email, are deleted within 90 days.',
   typeLabel: 'Type delete to confirm',
   confirm: 'Delete account',
   busy: 'Deleting your account…',

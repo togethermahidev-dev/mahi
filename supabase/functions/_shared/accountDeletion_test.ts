@@ -1,7 +1,14 @@
 // deno test supabase/functions/_shared/accountDeletion_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
-import { BANNED_MESSAGE, deletionRefusal } from "./accountDeletion.ts";
+import {
+  BANNED_MESSAGE,
+  deletionRefusal,
+  type DeletionSteps,
+  eraseAnalytics,
+  POSTHOG_PROJECT_ID,
+  runDeletion,
+} from "./accountDeletion.ts";
 
 function fakeDb(result: { data: unknown; error: unknown }) {
   const calls: unknown[][] = [];
@@ -34,4 +41,122 @@ Deno.test("deleting an account: refused when the check can't be made (fails clos
     assert(res instanceof Response);
     assertEquals(res.status, 500);
   }
+});
+
+// The steps of delete-account, in the order they ran. A ban can land at any moment, so nothing
+// that can't be undone (photos, Apple's access, analytics) may happen before the account is gone.
+function fakeSteps(opts: {
+  refusals?: (Response | null)[];
+  deleteOk?: boolean;
+  removeOk?: boolean[];
+  appleToken?: string | null | "failed";
+}) {
+  const order: string[] = [];
+  const refusals = [...(opts.refusals ?? [null])];
+  const removeOk = [...(opts.removeOk ?? [true])];
+  const steps: DeletionSteps = {
+    refusal: () => {
+      order.push("refusal");
+      return Promise.resolve(refusals.shift() ?? null);
+    },
+    readAppleToken: () => {
+      order.push("readAppleToken");
+      return Promise.resolve(opts.appleToken === undefined ? null : opts.appleToken);
+    },
+    deleteUser: () => {
+      order.push("deleteUser");
+      return Promise.resolve(opts.deleteOk ?? true);
+    },
+    removeFiles: () => {
+      order.push("removeFiles");
+      const ok = removeOk.shift();
+      return ok === undefined ? Promise.reject(new Error("storage down")) : Promise.resolve(ok);
+    },
+    revokeApple: (token) => {
+      order.push(`revokeApple:${token}`);
+      return Promise.resolve(token ? "revoked" : "skip");
+    },
+    eraseAnalytics: () => {
+      order.push("eraseAnalytics");
+      return Promise.resolve("erased" as const);
+    },
+  };
+  return { steps, order };
+}
+
+const banned = () => new Response(JSON.stringify({ error: BANNED_MESSAGE, code: "banned" }), { status: 403 });
+
+Deno.test("deleting an account: the account goes first, then photos, Apple and analytics", async () => {
+  const { steps, order } = fakeSteps({ appleToken: "rt" });
+  const res = await runDeletion(steps);
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { deleted: true, apple: "revoked", analytics: "erased" });
+  assertEquals(order, ["refusal", "readAppleToken", "deleteUser", "removeFiles", "revokeApple:rt", "eraseAnalytics"]);
+});
+
+Deno.test("deleting an account: banned before the start, nothing is touched", async () => {
+  const { steps, order } = fakeSteps({ refusals: [banned()] });
+  const res = await runDeletion(steps);
+  assertEquals(res.status, 403);
+  assertEquals(order, ["refusal"]);
+});
+
+Deno.test("deleting an account: a ban landing after the check stops it with every photo still there (403 banned)", async () => {
+  // The database's backstop refuses the delete; asking again shows why.
+  const { steps, order } = fakeSteps({ refusals: [null, banned()], deleteOk: false, appleToken: "rt" });
+  const res = await runDeletion(steps);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json()).code, "banned");
+  assertEquals(order, ["refusal", "readAppleToken", "deleteUser", "refusal"]);
+});
+
+Deno.test("deleting an account: a failed delete without a ban changes nothing, so the app can try again", async () => {
+  const { steps, order } = fakeSteps({ refusals: [null, null], deleteOk: false });
+  const res = await runDeletion(steps);
+  assertEquals(res.status, 500);
+  assertEquals(order, ["refusal", "readAppleToken", "deleteUser", "refusal"]);
+});
+
+Deno.test("deleting an account: photos that won't go are tried again, and the account stays deleted", async () => {
+  const { steps, order } = fakeSteps({ removeOk: [false, false] }); // then the third throws
+  const res = await runDeletion(steps);
+  assertEquals(res.status, 200);
+  assertEquals((await res.json()).deleted, true);
+  assertEquals(order.filter((s) => s === "removeFiles").length, 3);
+});
+
+Deno.test("deleting an account: Apple's token can't be read, the account still goes and it says failed", async () => {
+  const { steps, order } = fakeSteps({ appleToken: "failed" });
+  const res = await runDeletion(steps);
+  assertEquals((await res.json()).apple, "failed");
+  assert(!order.some((s) => s.startsWith("revokeApple")));
+});
+
+function fakeFetch(status: number, body: unknown, calls: unknown[][] = []) {
+  const f = (url: string | URL | Request, init?: RequestInit) => {
+    calls.push([String(url), init]);
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  };
+  return f as typeof fetch;
+}
+
+Deno.test("analytics: the person and their events are deleted in the EU project", async () => {
+  const calls: unknown[][] = [];
+  const result = await eraseAnalytics("u1", "phx_key", fakeFetch(202, { persons_found: 1, deletion_errors: [] }, calls));
+  assertEquals(result, "erased");
+  const [url, init] = calls[0] as [string, RequestInit];
+  assertEquals(url, `https://eu.posthog.com/api/projects/${POSTHOG_PROJECT_ID}/persons/bulk_delete/`);
+  assertEquals(POSTHOG_PROJECT_ID, "130791");
+  assertEquals(init.method, "POST");
+  assertEquals((init.headers as Record<string, string>).Authorization, "Bearer phx_key");
+  assertEquals(JSON.parse(init.body as string), { distinct_ids: ["u1"], delete_events: true, delete_recordings: true });
+});
+
+Deno.test("analytics: no key, a refusal, listed errors or no connection never pass as erased", async () => {
+  assertEquals(await eraseAnalytics("u1", undefined, fakeFetch(202, {})), "not_configured");
+  assertEquals(await eraseAnalytics("u1", "", fakeFetch(202, {})), "not_configured");
+  assertEquals(await eraseAnalytics("u1", "k", fakeFetch(403, { detail: "no" })), "failed");
+  assertEquals(await eraseAnalytics("u1", "k", fakeFetch(202, { deletion_errors: [{ id: "u1" }] })), "failed");
+  const offline = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+  assertEquals(await eraseAnalytics("u1", "k", offline), "failed");
 });

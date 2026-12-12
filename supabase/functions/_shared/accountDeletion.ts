@@ -19,3 +19,103 @@ export async function deletionRefusal(db: SupabaseClient, userId: string): Promi
   }
   return data ? null : json({ error: BANNED_MESSAGE, code: "banned" }, 403);
 }
+
+// ---- The order of a deletion (review 2026-12-12) ----
+// A ban can land between the check above and the delete. So nothing that can't be undone happens
+// before the account itself is gone: the auth user is deleted first (the database's before-delete
+// trigger refuses it for a banned profile, and the auth server then answers only "database
+// error", so the check is asked again to tell a ban apart); only after that are the photos
+// removed, Apple's access revoked and the analytics erased. A refused delete has touched nothing,
+// so the app can simply try again, and an account is never left half deleted.
+
+export type AnalyticsErase = "erased" | "not_configured" | "failed";
+
+export interface DeletionSteps {
+  /** deletionRefusal for this person: a reply to send instead, or null. */
+  refusal(): Promise<Response | null>;
+  /** Apple's kept refresh token (it goes with the account, so it's read first), or "failed". */
+  readAppleToken(): Promise<string | null | "failed">;
+  /** Deletes the auth user (every row cascades). False when it was refused or failed. */
+  deleteUser(): Promise<boolean>;
+  /** Removes every file the person uploaded. False when some couldn't be removed. */
+  removeFiles(): Promise<boolean>;
+  /** Revokes Apple's access with the token read before ("revoked" | "skip" | ...). */
+  revokeApple(token: string | null): Promise<string>;
+  /** Deletes the person and their past events from analytics. */
+  eraseAnalytics(): Promise<AnalyticsErase>;
+}
+
+const FILE_TRIES = 3;
+
+export async function runDeletion(steps: DeletionSteps): Promise<Response> {
+  const refusal = await steps.refusal();
+  if (refusal) return refusal;
+
+  const appleToken = await steps.readAppleToken();
+
+  if (!(await steps.deleteUser())) {
+    const now = await steps.refusal();
+    if (now) return now;
+    return json({ error: "Couldn't delete your account. Please try again." }, 500);
+  }
+
+  // The account is gone; from here every step is tried and logged, and none undoes the deletion.
+  let filesGone = false;
+  for (let i = 0; i < FILE_TRIES && !filesGone; i++) {
+    filesGone = await steps.removeFiles().catch((err) => {
+      console.error("[delete-account] remove files error:", err instanceof Error ? err.message : err);
+      return false;
+    });
+  }
+  if (!filesGone) {
+    console.error("[delete-account] STAFF: account deleted but some files are left; remove them by hand");
+  }
+
+  const apple = appleToken === "failed" ? "failed" : await steps.revokeApple(appleToken);
+  const analytics = await steps.eraseAnalytics();
+  return json({ deleted: true, apple, analytics });
+}
+
+// ---- Erasing analytics (S-034: the delete screen promises nothing else is kept) ----
+// PostHog's person delete (https://posthog.com/docs/privacy/data-deletion): bulk_delete by the
+// account id (the app's only distinct id, see ui/src/lib/analytics.ts), with the person's past
+// events and recordings. Events are cleared by PostHog in the background, usually within days.
+// Needs a personal API key with person write access in the secret POSTHOG_PERSONAL_API_KEY. A
+// missing key or a failure never stops the deletion: it's written to this function's log
+// ("[delete-account] STAFF: analytics not erased ...", with the account id so staff can erase it
+// by hand in PostHog) and answered as `analytics` to the app.
+export const POSTHOG_API_HOST = "https://eu.posthog.com";
+export const POSTHOG_PROJECT_ID = "130791";
+export const POSTHOG_KEY_ENV = "POSTHOG_PERSONAL_API_KEY";
+
+export async function eraseAnalytics(
+  userId: string,
+  key: string | undefined,
+  fetchFn: typeof fetch = fetch,
+): Promise<AnalyticsErase> {
+  const staffLog = (why: string) =>
+    console.error(`[delete-account] STAFF: analytics not erased for deleted account ${userId}: ${why}`);
+  if (!key) {
+    staffLog(`${POSTHOG_KEY_ENV} is not set`);
+    return "not_configured";
+  }
+  try {
+    const res = await fetchFn(`${POSTHOG_API_HOST}/api/projects/${POSTHOG_PROJECT_ID}/persons/bulk_delete/`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ distinct_ids: [userId], delete_events: true, delete_recordings: true }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = await res.json().catch(() => null) as { deletion_errors?: unknown } | null;
+    const errors = body?.deletion_errors;
+    const hasErrors = Array.isArray(errors)
+      ? errors.length > 0
+      : !!errors && typeof errors === "object" && Object.keys(errors).length > 0;
+    if (res.ok && !hasErrors) return "erased";
+    staffLog(`PostHog answered ${res.status} ${JSON.stringify(errors ?? body ?? "").slice(0, 300)}`);
+    return "failed";
+  } catch (err) {
+    staffLog(err instanceof Error ? err.message : String(err));
+    return "failed";
+  }
+}

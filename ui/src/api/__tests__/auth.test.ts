@@ -102,6 +102,23 @@ describe('deleteAccount and Apple', () => {
 
 // Owner, 2026-10-13: a reason on the way out. It waits with the account on the server and is
 // kept, with nothing that says who, once the account is gone.
+describe('deleteAccount and analytics', () => {
+  it.each(['erased', undefined])('analytics %s: deleted, nothing reported', async (analytics) => {
+    fetchMock.mockResolvedValue(reply(200, { deleted: true, apple: 'skip', analytics }));
+    expect(await deleteAccount()).toEqual({ error: null });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it.each(['failed', 'not_configured'])('analytics %s: still deleted, reported', async (analytics) => {
+    fetchMock.mockResolvedValue(reply(200, { deleted: true, apple: 'skip', analytics }));
+    expect(await deleteAccount()).toEqual({ error: null });
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ flow: 'account', action: 'analyticsErase', level: 'warning' })
+    );
+  });
+});
+
 describe('deleteAccount with a reason', () => {
   it('leaves the reason with the account first, then deletes', async () => {
     fetchMock.mockResolvedValue(reply(200, { deleted: true }));

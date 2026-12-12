@@ -119,6 +119,17 @@ describe('step 2: tick what goes, then type the word', () => {
     expect(DELETE_ACCOUNT_COPY.kept).toMatch(/nothing that says who you are/);
   });
 
+  it('says everything that is kept, and nothing more (delete-account, docs/security.md)', () => {
+    const kept = DELETE_ACCOUNT_COPY.kept;
+    // Reports by or about the person stay for staff (20261212100000_reports_survive_deletion).
+    expect(kept).toMatch(/report made by or about you/);
+    // delete-account erases the person and their past events in analytics.
+    expect(kept).toMatch(/analytics is erased/);
+    // Crash reports carry the account id only, and expire.
+    expect(kept).toMatch(/crash reports.*no name or email.*deleted within 90 days/i);
+    expect(kept).not.toMatch(/only your reason/);
+  });
+
   it('needs every line ticked', () => {
     expect(canDeleteAccount(all, DELETE_WORD)).toBe(true);
     for (let i = 0; i < all.length; i++) {
