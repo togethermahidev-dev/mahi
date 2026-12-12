@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   TextInput as RNTextInput,
   Keyboard,
+  Linking,
   Platform,
   type TextInputInstance,
 } from 'react-native';
@@ -35,10 +36,13 @@ import {
 } from '@/lib/password';
 import {
   authErrorText,
+  dateOfBirthIso,
+  dateOfBirthProblem,
   displayNameProblem,
   usernameProblem,
   WEAK_PASSWORD_MESSAGE,
 } from '@/lib/account';
+import { sitePageUrl } from '@/lib/mahiLinks';
 import { reportAuthError } from '@/lib/authReport';
 import { Sentry, reportError } from '@/lib/sentry';
 import { posthog } from '@/lib/posthog';
@@ -369,22 +373,27 @@ export default function CreateAccountSheet({
     }
   };
 
-  // Step 3 → 4: validate personal details (all fields required)
+  // Step 3 → 4: names and date of birth are required (13 or older; complete-signup checks it
+  // again); the contact number is optional.
   const handleStep3Next = () => {
     if (!firstName.trim() || !lastName.trim()) {
       setError('First and last name are required.');
       return;
     }
-    if (!dobDD || !dobMM || !dobYYYY || dobYYYY.length < 4) {
-      setError('Enter a valid date of birth.');
-      return;
-    }
-    if (!contactNumber.trim()) {
-      setError('Contact number is required.');
+    const dobProblem = dateOfBirthProblem({ dd: dobDD, mm: dobMM, yyyy: dobYYYY });
+    if (dobProblem) {
+      setError(dobProblem);
       return;
     }
     setError('');
     setStep(4);
+  };
+
+  // The Terms and Privacy policy open on the website (Linking: the phone's browser).
+  const openSitePage = (page: 'terms' | 'privacy') => {
+    Linking.openURL(sitePageUrl(page)).catch((e) =>
+      reportError(e, { flow: 'signup', action: `open_${page}`, level: 'warning' })
+    );
   };
 
   // Step 4: create account
@@ -415,6 +424,7 @@ export default function CreateAccountSheet({
     setError('');
     setLoading(true);
     try {
+      const dob = dateOfBirthIso({ dd: dobDD, mm: dobMM, yyyy: dobYYYY });
       let userId: string;
       if (socialUserId) {
         // Signed in with Apple or Google already: only the profile is left to save.
@@ -423,7 +433,7 @@ export default function CreateAccountSheet({
         // 1. Create the confirmed auth user server-side. complete-signup only
         //    does so for a code verify-otp accepted in the last 30 minutes; an
         //    expired one surfaces here as the thrown error message.
-        await completeSignup(email.trim().toLowerCase(), password, enteredCode);
+        await completeSignup(email.trim().toLowerCase(), password, enteredCode, dob);
 
         // 2. Sign in to obtain a session
         const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
@@ -440,8 +450,8 @@ export default function CreateAccountSheet({
       // waits for the profile) goes ahead as soon as it's saved.
       if (shownInvite.current) useInviteStore.getState().confirm(shownInvite.current);
 
-      // 3. Insert profile row (auth.uid() is now set via RLS)
-      const dob = `${dobYYYY}-${dobMM.padStart(2, '0')}-${dobDD.padStart(2, '0')}`;
+      // 3. Insert profile row (auth.uid() is now set via RLS). The date of birth and number are
+      //    moved into profile_private by the database; the number may be empty.
       const { error: profileError } = await supabase.from('profiles').insert({
         id: userId,
         username: username.trim().toLowerCase(),
@@ -852,7 +862,9 @@ export default function CreateAccountSheet({
                 </Pressable>
               )}
 
-              <Text style={[styles.label, { color: muted }]}>Contact number</Text>
+              <Text style={[styles.label, { color: muted }]}>
+                Contact number <Text style={[styles.optionalTag, { color: muted }]}>(optional)</Text>
+              </Text>
               <TextInput
                 style={[
                   styles.input,
@@ -869,10 +881,11 @@ export default function CreateAccountSheet({
                 textContentType="telephoneNumber"
                 autoComplete="tel"
               />
-              {/* Why these two are asked (#24 keeps both required). Nothing in the app shows them. */}
+              {/* Why these are asked. The date of birth is required (13 or older, store review for
+              1.0.0); the number is optional. Nothing in the app shows them. */}
               <Text style={[styles.whyNote, { color: muted }]}>
-                We use your date of birth and number to keep Mahi safe for everyone, and never show
-                them on your profile.
+                We use your date of birth, and your number if you add one, to keep Mahi safe for
+                everyone, and never show them on your profile.
               </Text>
             </View>
           )}
@@ -982,6 +995,29 @@ export default function CreateAccountSheet({
               </View>
             </View>
           )}
+
+          {/* The agreement, on the first step of every way in (email, Apple, Google). */}
+          {step === firstStep ? (
+            <Text style={[styles.termsNote, { color: muted }]}>
+              By continuing you agree to the{' '}
+              <Text
+                style={[styles.termsLink, { color: text }]}
+                onPress={() => openSitePage('terms')}
+                accessibilityRole="link"
+              >
+                Terms
+              </Text>{' '}
+              and{' '}
+              <Text
+                style={[styles.termsLink, { color: text }]}
+                onPress={() => openSitePage('privacy')}
+                accessibilityRole="link"
+              >
+                Privacy policy
+              </Text>
+              .
+            </Text>
+          ) : null}
 
           {/* Inline error */}
           {error !== '' && <Text style={[styles.errorText, { color: red }]}>{error}</Text>}
@@ -1109,6 +1145,8 @@ const styles = StyleSheet.create({
   errorText: { ...TYPOGRAPHY.caption, marginTop: SPACE.s4 },
   passwordHint: { ...TYPOGRAPHY.caption, marginTop: -SPACE.s4 },
   whyNote: { ...TYPOGRAPHY.caption, marginTop: SPACE.s8 },
+  termsNote: { ...TYPOGRAPHY.caption, marginTop: SPACE.s8 },
+  termsLink: { ...TYPOGRAPHY.captionStrong },
 
   atSign: { ...FIELD_TEXT, paddingRight: SPACE.s2 },
   optionalTag: { ...TYPOGRAPHY.caption },

@@ -101,6 +101,8 @@ export function authErrorText(
   if (/two of: a capital letter/i.test(m)) return WEAK_PASSWORD_MESSAGE;
   if (/valid email/i.test(m)) return 'Enter a valid email.';
   if (/enter the \d+-digit code/i.test(m)) return `Enter the ${CODE_LENGTH}-digit code.`;
+  if (/13 or older/i.test(m)) return UNDER_AGE_MESSAGE;
+  if (/valid date of birth/i.test(m)) return DOB_MESSAGE;
   return FALLBACK[step];
 }
 
@@ -113,6 +115,8 @@ const PERSON_ANSWERS = [
   /two of: a capital letter/i,
   /valid email/i,
   /enter the \d+-digit code/i,
+  /13 or older/i,
+  /valid date of birth/i,
 ];
 
 /**
@@ -140,4 +144,32 @@ export function displayNameProblem(input: string): string | null {
   return /(^|[^\p{L}\p{N}])mahi($|[^\p{L}\p{N}])/iu.test(input.trim())
     ? 'That name is kept for Mahi itself.'
     : null;
+}
+
+/** Mahi is for people 13 and over; complete-signup keeps the same rule (signupAgeProblem). */
+export const MIN_AGE = 13;
+export const UNDER_AGE_MESSAGE = 'You need to be 13 or older to use Mahi.';
+const DOB_MESSAGE = 'Enter a valid date of birth.';
+
+type DateOfBirth = { dd: string; mm: string; yyyy: string };
+
+/** The date of birth as the server reads it: YYYY-MM-DD. */
+export function dateOfBirthIso({ dd, mm, yyyy }: DateOfBirth): string {
+  return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+}
+
+/**
+ * What's wrong with a date of birth at sign-up, or null: missing, not a real day or in the future
+ * asks for a real date; under 13 (on the phone's own calendar) is refused.
+ */
+export function dateOfBirthProblem(dob: DateOfBirth, today: Date = new Date()): string | null {
+  const [d, m, y] = [Number(dob.dd), Number(dob.mm), Number(dob.yyyy)];
+  if (!dob.dd || !dob.mm || dob.yyyy.length !== 4 || !d || !m || !y) return DOB_MESSAGE;
+  const born = new Date(y, m - 1, d);
+  if (born.getFullYear() !== y || born.getMonth() !== m - 1 || born.getDate() !== d) {
+    return DOB_MESSAGE;
+  }
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (born > day) return DOB_MESSAGE;
+  return new Date(y + MIN_AGE, m - 1, d) > day ? UNDER_AGE_MESSAGE : null;
 }

@@ -17,7 +17,7 @@ jest.mock('@/lib/env', () => ({ env: { supabaseUrl: 'https://x.test', supabaseAn
 jest.mock('@/lib/sentry', () => ({ reportError: (...a: unknown[]) => reportError(...a) }));
 jest.mock('@/api/push', () => ({ unregisterPushToken: jest.fn() }));
 
-import { deleteAccount, saveAppleToken } from '@/api/auth';
+import { completeSignup, deleteAccount, saveAppleToken } from '@/api/auth';
 
 const fetchMock = jest.fn();
 beforeAll(() => {
@@ -266,5 +266,30 @@ describe('deleteAccount confirms it’s you first', () => {
     expect(result.reauthRequired).toBe(true);
     expect(result.error?.message).toMatch(/confirm it’s you/);
     expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('completeSignup', () => {
+  it('sends the date of birth and that the terms were agreed', async () => {
+    fetchMock.mockResolvedValue(reply(200, { ok: true }));
+    await completeSignup('me@x.test', 'Secret1!', '123456', '2001-02-03');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://x.test/functions/v1/complete-signup');
+    expect(JSON.parse(init.body)).toEqual({
+      email: 'me@x.test',
+      password: 'Secret1!',
+      code: '123456',
+      date_of_birth: '2001-02-03',
+      terms_accepted: true,
+    });
+  });
+
+  it("an under-13 refusal is thrown with the server's words", async () => {
+    fetchMock.mockResolvedValue(
+      reply(400, { code: 'under_13', error: 'You need to be 13 or older to use Mahi.' })
+    );
+    await expect(completeSignup('me@x.test', 'Secret1!', '123456', '2020-01-01')).rejects.toThrow(
+      'You need to be 13 or older to use Mahi.'
+    );
   });
 });

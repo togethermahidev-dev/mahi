@@ -236,8 +236,43 @@ async function countTry(
 }
 
 // What complete-signup asks the admin API for: a confirmed email user carrying SIGNUP_VIA.
-export function signupUserAttributes(email: string, password: string) {
-  return { email, password, email_confirm: true, app_metadata: { signup_via: SIGNUP_VIA } };
+// `termsAcceptedAt`: when the person continued past "By continuing you agree to the Terms and
+// Privacy Policy" (the app sends terms_accepted: true). Kept in app_metadata, which only the server
+// can write, so no table change is needed.
+export function signupUserAttributes(email: string, password: string, termsAcceptedAt?: Date) {
+  const app_metadata: { signup_via: string; terms_accepted_at?: string } = { signup_via: SIGNUP_VIA };
+  if (termsAcceptedAt) app_metadata.terms_accepted_at = termsAcceptedAt.toISOString();
+  return { email, password, email_confirm: true, app_metadata };
+}
+
+export const MIN_SIGNUP_AGE = 13;
+export const UNDER_AGE = "You need to be 13 or older to use Mahi.";
+export const INVALID_DATE_OF_BIRTH = "Enter a valid date of birth.";
+
+// complete-signup: Mahi is for people 13 and over (store review, build 1.0.0). `dob` is the
+// date of birth the app sends, "YYYY-MM-DD". A date that isn't real, is after today or more than
+// 120 years ago is refused; so is anyone whose 13th birthday (UTC) is after today. No date at all
+// is let through: installed builds 10 to 14 don't send one and would otherwise be unable to sign
+// up; the app from 1.0.0 always sends it. Once those builds are gone, refuse a missing date too.
+// The date itself is not kept here: the app writes it with the profile and the database moves it
+// into profile_private (20261006130000_private_details).
+export function signupAgeProblem(
+  dob: unknown,
+  now: Date,
+): null | { code: "under_13" | "invalid_date_of_birth"; error: string } {
+  if (dob === undefined || dob === null) return null;
+  const invalid = { code: "invalid_date_of_birth" as const, error: INVALID_DATE_OF_BIRTH };
+  const m = typeof dob === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob) : null;
+  if (!m) return invalid;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const born = new Date(Date.UTC(y, mo - 1, d));
+  if (born.getUTCFullYear() !== y || born.getUTCMonth() !== mo - 1 || born.getUTCDate() !== d) {
+    return invalid;
+  }
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  if (born.getTime() > today || y < now.getUTCFullYear() - 120) return invalid;
+  if (Date.UTC(y + MIN_SIGNUP_AGE, mo - 1, d) > today) return { code: "under_13", error: UNDER_AGE };
+  return null;
 }
 
 // reset-password: signs the account out everywhere (revoke_user_sessions, migration

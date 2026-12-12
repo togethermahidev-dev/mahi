@@ -229,20 +229,34 @@ export async function saveAppleToken(code: string | null | undefined): Promise<v
 /**
  * Complete signup: verify the OTP and create a confirmed auth user.
  *
- * Body: { email, password, code }
+ * Body: { email, password, code, date_of_birth, terms_accepted }
  * - email: user's email
  * - password: user's password (8+ chars)
  * - code: OTP sent to the email
+ * - date_of_birth: YYYY-MM-DD; the server refuses anyone under 13 and doesn't keep it (the
+ *   profile insert saves it, privately)
+ * - terms_accepted: the person continued past the Terms line at step 1
  *
  * The Edge Function verifies the code server-side before creating the auth
  * user with email_confirm: true, then deletes the OTP record. This makes OTP
  * verification mandatory and server-authoritative.
  */
-export async function completeSignup(email: string, password: string, code: string) {
+export async function completeSignup(
+  email: string,
+  password: string,
+  code: string,
+  dateOfBirth: string
+) {
   const response = await fetch(`${SUPABASE_URL}/functions/v1/complete-signup`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, code }),
+    body: JSON.stringify({
+      email,
+      password,
+      code,
+      date_of_birth: dateOfBirth,
+      terms_accepted: true,
+    }),
   });
 
   if (!response.ok) {

@@ -10,6 +10,9 @@ import {
   usernameProblem,
   displayNameProblem,
   USERNAME_RULE,
+  dateOfBirthProblem,
+  dateOfBirthIso,
+  UNDER_AGE_MESSAGE,
 } from '../account';
 
 describe('resetFormError (new password step)', () => {
@@ -210,5 +213,45 @@ describe('a reset that logged every phone out but could not change the password'
   it('reads the flag from the server function’s answer, and only a real true counts', () => {
     expect(functionFailure({ error: 'x', signedOut: true }).signedOut).toBe(true);
     expect(functionFailure({ error: 'x', signedOut: 'true' }).signedOut).toBe(false);
+  });
+});
+
+describe('dateOfBirthProblem (sign-up: 13 or older)', () => {
+  const today = new Date(2026, 11, 12); // 12 December 2026, on the phone's own calendar
+  const dob = (dd: string, mm: string, yyyy: string) => ({ dd, mm, yyyy });
+
+  it('lets in someone 13 today or older', () => {
+    expect(dateOfBirthProblem(dob('12', '12', '2013'), today)).toBeNull();
+    expect(dateOfBirthProblem(dob('01', '01', '1990'), today)).toBeNull();
+  });
+
+  it('refuses someone a day short of 13, in plain words', () => {
+    expect(UNDER_AGE_MESSAGE).toBe('You need to be 13 or older to use Mahi.');
+    expect(dateOfBirthProblem(dob('13', '12', '2013'), today)).toBe(UNDER_AGE_MESSAGE);
+    expect(dateOfBirthProblem(dob('01', '06', '2020'), today)).toBe(UNDER_AGE_MESSAGE);
+  });
+
+  it('asks for a real date when it is missing, not a real day or in the future', () => {
+    const ask = 'Enter a valid date of birth.';
+    expect(dateOfBirthProblem(dob('', '', ''), today)).toBe(ask);
+    expect(dateOfBirthProblem(dob('01', '01', '201'), today)).toBe(ask);
+    expect(dateOfBirthProblem(dob('30', '02', '2001'), today)).toBe(ask);
+    expect(dateOfBirthProblem(dob('01', '01', '2027'), today)).toBe(ask);
+  });
+
+  it('writes the date the way the server reads it', () => {
+    expect(dateOfBirthIso(dob('3', '2', '2001'))).toBe('2001-02-03');
+  });
+});
+
+describe('authErrorText: the age answers from complete-signup', () => {
+  it('keeps the under-13 words and asks for a real date', () => {
+    expect(authErrorText('You need to be 13 or older to use Mahi.', 'create')).toBe(
+      UNDER_AGE_MESSAGE
+    );
+    expect(authErrorText('Enter a valid date of birth.', 'create')).toBe(
+      'Enter a valid date of birth.'
+    );
+    expect(isPersonAuthAnswer('You need to be 13 or older to use Mahi.')).toBe(true);
   });
 });

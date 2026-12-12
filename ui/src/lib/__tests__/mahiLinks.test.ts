@@ -1,4 +1,10 @@
-import { openMahiLink, parseMahiLink, profileShareMessage, profileShareUrl } from '@/lib/mahiLinks';
+import {
+  openMahiLink,
+  parseMahiLink,
+  profileShareMessage,
+  profileShareUrl,
+  sitePageUrl,
+} from '@/lib/mahiLinks';
 import { postShareUrl } from '@/lib/postShareLink';
 
 const POST = '6f1c2d3e-0000-4000-8000-000000000001';
@@ -194,5 +200,13 @@ describe('openMahiLink', () => {
     });
     await openMahiLink({ kind: 'post', postId: POST }, d);
     expect(seen).toEqual(['say Couldn’t open that link. Try again.']);
+  });
+});
+
+describe('sitePageUrl (Terms, Privacy policy and Contact us open the website)', () => {
+  it('points at the pages on the site the app already links to', () => {
+    expect(sitePageUrl('terms')).toBe('https://togethermahi.com/terms');
+    expect(sitePageUrl('privacy')).toBe('https://togethermahi.com/privacy');
+    expect(sitePageUrl('support')).toBe('https://togethermahi.com/support');
   });
 });

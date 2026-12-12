@@ -53,6 +53,11 @@ export function profileShareUrl(username: string): string {
   return `${SITE}/u/${encodeURIComponent(username)}`;
 }
 
+/** The website's own pages Settings and sign-up open: Terms, Privacy policy, Contact us. */
+export function sitePageUrl(page: 'terms' | 'privacy' | 'support'): string {
+  return `${SITE}/${page}`;
+}
+
 /** What Share profile sends: whose profile, then the link. */
 export function profileShareMessage(username: string): string {
   return `Follow @${username} on Mahi:\n${profileShareUrl(username)}`;

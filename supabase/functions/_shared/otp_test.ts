@@ -15,6 +15,7 @@ import {
   setPasswordAndSignOut,
   serverKey,
   sha256,
+  signupAgeProblem,
   signupUserAttributes,
   TOO_MANY_TRIES,
   TRIES_PER_DAY,
@@ -118,6 +119,43 @@ Deno.test("complete-signup creates a confirmed user with the marker the sign-up 
     email_confirm: true,
     app_metadata: { signup_via: "complete-signup" },
   });
+});
+
+Deno.test("complete-signup stamps when the terms were agreed, next to the marker", () => {
+  assertEquals(signupUserAttributes("a@b.co", "Secret1!", now), {
+    email: "a@b.co",
+    password: "Secret1!",
+    email_confirm: true,
+    app_metadata: { signup_via: "complete-signup", terms_accepted_at: "2026-09-23T12:00:00.000Z" },
+  });
+});
+
+Deno.test("sign-up age: 13 or older today is let in", () => {
+  // now is 2026-09-23
+  assertEquals(signupAgeProblem("2013-09-23", now), null);
+  assertEquals(signupAgeProblem("1990-01-01", now), null);
+});
+
+Deno.test("sign-up age: a day short of 13 is refused with its own code", () => {
+  assertEquals(signupAgeProblem("2013-09-24", now), {
+    code: "under_13",
+    error: "You need to be 13 or older to use Mahi.",
+  });
+  assertEquals(signupAgeProblem("2020-01-01", now)?.code, "under_13");
+});
+
+Deno.test("sign-up age: a date that isn't real, is in the future or isn't a date is refused", () => {
+  for (const bad of ["2001-02-30", "2001-13-01", "2027-01-01", "01/02/2001", "", 20010101, {}, "1850-01-01"]) {
+    assertEquals(signupAgeProblem(bad, now), {
+      code: "invalid_date_of_birth",
+      error: "Enter a valid date of birth.",
+    }, String(bad));
+  }
+});
+
+Deno.test("sign-up age: no date at all is let through for apps already on phones (the app now always sends one)", () => {
+  assertEquals(signupAgeProblem(undefined, now), null);
+  assertEquals(signupAgeProblem(null, now), null);
 });
 
 Deno.test("checked code: only one inside the five tries is looked up", async () => {
