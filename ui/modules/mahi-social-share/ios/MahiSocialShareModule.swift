@@ -56,7 +56,10 @@ public class MahiSocialShareModule: Module {
       ]
       UIPasteboard.general.setItems(
         [item],
-        options: [.expirationDate: Date().addingTimeInterval(Self.clipboardLife)]
+        options: [
+          .localOnly: true,
+          .expirationDate: Date().addingTimeInterval(Self.clipboardLife),
+        ]
       )
       UIApplication.shared.open(target, options: [:]) { opened in
         promise.resolve(opened)
