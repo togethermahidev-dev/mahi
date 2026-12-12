@@ -1,5 +1,5 @@
-import { holdMenuKind, snackbarDuration, toastKind } from '../nativeSheets';
-import { NATIVE_SHEETS, WAIT } from '@/constants/tokens';
+import { holdMenuKind, toastKind, toastStays } from '../nativeSheets';
+import { WAIT } from '@/constants/tokens';
 
 // Android draws Material 3's own toast and menus where the build has the phone's own controls;
 // the iPhone keeps what it has. A build without them keeps our own, unchanged (OTA updates reach
@@ -20,25 +20,20 @@ describe('which toast shows', () => {
   });
 });
 
+// Material's own times (4 s or 10 s) would stretch a 5 s toast to 10 s. The snackbar is shown
+// until we close it, at our own times, as ours (src/lib/toast.ts: long enough to read).
 describe('how long the snackbar stays', () => {
-  it('a short one where ours would stay the least', () => {
-    expect(snackbarDuration(WAIT.toastMin)).toBe('short');
-    expect(NATIVE_SHEETS.snackbarShortMs).toBe(WAIT.toastMin);
+  it('as long as ours: by its length', () => {
+    expect(toastStays(WAIT.toastMin, false, false)).toBe(WAIT.toastMin);
+    expect(toastStays(6000, false, true)).toBe(6000);
   });
 
-  it('a long one for anything longer, a toast with a button included', () => {
-    expect(snackbarDuration(WAIT.toastMin + 1)).toBe('long');
-    expect(snackbarDuration(WAIT.toastAction)).toBe('long');
-    expect(snackbarDuration(WAIT.toastMax)).toBe('long');
+  it('one with a button stays its own time without a screen reader', () => {
+    expect(toastStays(WAIT.toastAction, true, false)).toBe(WAIT.toastAction);
   });
 
-  // Long enough to read, as ours: Material's times are fixed, so it takes the next one up.
-  it('never goes sooner than ours would', () => {
-    for (const ms of [WAIT.toastMin, 5000, 6000, WAIT.toastAction, WAIT.toastMax]) {
-      const kind = snackbarDuration(ms);
-      const stays = kind === 'short' ? NATIVE_SHEETS.snackbarShortMs : NATIVE_SHEETS.snackbarLongMs;
-      expect(stays).toBeGreaterThanOrEqual(ms);
-    }
+  it('one with a button stays the most with a screen reader on, so it can be found by touch', () => {
+    expect(toastStays(WAIT.toastAction, true, true)).toBe(WAIT.toastMax);
   });
 });
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -19,7 +19,7 @@ import {
   type Compose,
   type ComposeModifiers,
 } from '@/lib/expoUiModule';
-import { snackbarDuration, toastKind } from '@/lib/nativeSheets';
+import { toastKind, toastStays } from '@/lib/nativeSheets';
 import { loadScreens } from '@/lib/screensModule';
 import { toastLines } from '@/lib/toast';
 import { TYPOGRAPHY } from '@/constants/typography';
@@ -47,9 +47,8 @@ import {
  * still seen. Build 10: as before, under any open sheet.
  *
  * Android with the phone's own controls: Material 3's snackbar, in the same place, with the same
- * one button (src/lib/nativeSheets.ts). Material times it (never sooner than ours, longer with a
- * screen reader) and has TalkBack read it. A new toast waits for the one showing to go, as
- * Material does. Older Android builds: ours, as before, under any open sheet.
+ * one button and the same times (src/lib/nativeSheets.ts); TalkBack reads it. A new toast takes
+ * over at once, as ours does. Older Android builds: ours, as before, under any open sheet.
  */
 export function ToastHost(): React.JSX.Element | null {
   const compose = toastKind(Platform.OS, hasNativeControls()) === 'material' ? loadCompose() : null;
@@ -77,32 +76,77 @@ function MaterialToast({
   const message = useToastStore((s) => s.message);
   const durationMs = useToastStore((s) => s.durationMs);
   const action = useToastStore((s) => s.action);
+  const hide = useToastStore((s) => s.hide);
   const place = useToastPlace();
-  const hostRef = useRef<SnackbarHostRef>(null);
+  // Two hosts take turns. Material has no way to close a snackbar early, so the one showing is
+  // closed by drawing its host afresh (a new key), while the newest shows at once on the other,
+  // which has been ready all along.
+  const hosts = useRef<(SnackbarHostRef | null)[]>([null, null]);
+  const turn = useRef({ active: 0, showing: false });
+  const [keys, setKeys] = useState([0, 0]);
+  const clear = (slot: number) => setKeys((k) => k.map((n, i) => (i === slot ? n + 1 : n)));
 
   useEffect(() => {
-    if (message == null) return;
-    const host = hostRef.current;
-    const done = () => {
-      // A newer toast may be up by now: only this one's own end clears the store.
-      if (useToastStore.getState().message === message) useToastStore.getState().hide();
-    };
-    if (!host) return done();
+    const t = turn.current;
+    if (message == null) {
+      if (t.showing) clear(t.active);
+      t.showing = false;
+      return;
+    }
+    let stale = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const old = t.active;
+    const slot = 1 - old;
+    if (t.showing) clear(old);
+    t.active = slot;
+    t.showing = true;
+    const host = hosts.current[slot];
+    if (!host) {
+      hide();
+      return;
+    }
+    // Shown until we close it, at our own times (src/lib/nativeSheets.ts).
     host
       .showSnackbar({
         message,
         ...(action ? { actionLabel: action.label } : {}),
-        duration: snackbarDuration(durationMs),
+        duration: 'indefinite',
       })
-      .then((result) => {
-        if (result === 'actionPerformed') action?.onPress();
-        done();
-      }, done);
-  }, [message, durationMs, action]);
+      .then(
+        (result) => {
+          if (result !== 'actionPerformed') return;
+          action?.onPress();
+          if (!stale) hide();
+        },
+        () => {
+          if (!stale) hide();
+        }
+      );
+    const startTimer = (ms: number) => {
+      timer = setTimeout(() => {
+        if (!stale) hide();
+      }, ms);
+    };
+    if (action) {
+      AccessibilityInfo.isScreenReaderEnabled()
+        .then((on) => {
+          if (!stale) startTimer(toastStays(durationMs, true, on));
+        })
+        .catch(() => {
+          if (!stale) startTimer(durationMs);
+        });
+    } else {
+      startTimer(toastStays(durationMs, false, false));
+    }
+    return () => {
+      stale = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [message, durationMs, action, hide]);
 
   // Material's own host (not Apple's: it keeps no safe areas of its own). It stays where the
   // keyboard leaves it, as ours does.
-  const { Host: MaterialHost, SnackbarHost, Snackbar } = compose.ui;
+  const { Host: MaterialHost, Box, SnackbarHost, Snackbar } = compose.ui;
   const { padding } = compose.modifiers;
   return (
     <MaterialHost
@@ -112,13 +156,23 @@ function MaterialToast({
       seedColor={COLORS.accent}
       style={[styles.material, place]}
     >
-      <SnackbarHost ref={hostRef} modifiers={[padding(SPACE.s24, 0, SPACE.s24, 0)]}>
-        <Snackbar
-          containerColor={COLORS.offBlack}
-          contentColor={COLORS.offWhite}
-          actionContentColor={COLORS.accent}
-        />
-      </SnackbarHost>
+      <Box>
+        {keys.map((key, slot) => (
+          <SnackbarHost
+            key={`${slot}-${key}`}
+            ref={(host) => {
+              hosts.current[slot] = host;
+            }}
+            modifiers={[padding(SPACE.s24, 0, SPACE.s24, 0)]}
+          >
+            <Snackbar
+              containerColor={COLORS.offBlack}
+              contentColor={COLORS.offWhite}
+              actionContentColor={COLORS.accent}
+            />
+          </SnackbarHost>
+        ))}
+      </Box>
     </MaterialHost>
   );
 }
