@@ -149,7 +149,7 @@ const config = {
     // One build number for every lane (eas.json appVersionSource "local"). Moved only by
     // `pnpm release:prepare`, never by hand or by EAS.
     buildNumber: '14',
-    // Invite and shared-post links open the app when it is installed.
+    // Invite, shared-post and profile links open the app when it is installed.
     // Needs apple-app-site-association served from that domain.
     associatedDomains: ['applinks:togethermahi.com', 'applinks:www.togethermahi.com'],
     infoPlist: {
@@ -190,8 +190,9 @@ const config = {
       'android.permission.WRITE_CONTACTS',
       'android.permission.SYSTEM_ALERT_WINDOW',
     ],
-    // The Android half of the same invite links. Needs assetlinks.json on the domain. The trailing
-    // slash keeps other pages (/privacy, /index…) in the browser.
+    // The Android half of the same invite, post and profile links. Needs
+    // web/public/.well-known/assetlinks.json on the domain, with this app's signing fingerprints.
+    // The trailing slash keeps other pages (/privacy, /index…) in the browser.
     intentFilters: [
       {
         action: 'VIEW',
@@ -201,6 +202,8 @@ const config = {
           { scheme: 'https', host: 'www.togethermahi.com', pathPrefix: '/i/' },
           { scheme: 'https', host: 'togethermahi.com', pathPrefix: '/p/' },
           { scheme: 'https', host: 'www.togethermahi.com', pathPrefix: '/p/' },
+          { scheme: 'https', host: 'togethermahi.com', pathPrefix: '/u/' },
+          { scheme: 'https', host: 'www.togethermahi.com', pathPrefix: '/u/' },
         ],
         category: ['BROWSABLE', 'DEFAULT'],
       },

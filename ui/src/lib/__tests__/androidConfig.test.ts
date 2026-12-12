@@ -21,9 +21,9 @@ describe('Android keeps the sign-in and links to Mahi (next native build)', () =
     ]);
   });
 
-  it('opens only invite (/i/…) and post (/p/…) links, not every page starting with i or p', () => {
+  it('opens only invite (/i/…), post (/p/…) and profile (/u/…) links, not every page starting with i, p or u', () => {
     const prefixes = config.android.intentFilters.flatMap((f) => f.data.map((d) => d.pathPrefix));
-    expect(prefixes.sort()).toEqual(['/i/', '/i/', '/p/', '/p/']);
+    expect(prefixes.sort()).toEqual(['/i/', '/i/', '/p/', '/p/', '/u/', '/u/']);
   });
 
   it('blocks permissions Mahi never uses, even if a package asks for them', () => {

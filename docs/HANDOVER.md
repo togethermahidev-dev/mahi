@@ -378,9 +378,12 @@ without the owner's go in the same session.
   accept, decline or block; edit for 15 minutes; unsend; the server checks blocks, bans and removed
   messages). Direct conversation writes from old apps are closed by
   `20261007111029_contract_messages` (live).
-- **Shared post links:** `togethermahi.com/p/<post>` opens the post in the app (universal link). The
-  web fallback (`web/app/p/[postId]/route.ts`, sends people without Mahi to the store) needs a web
-  deploy (owner); Android link association needs the next native build.
+- **Shared post links:** `togethermahi.com/p/<post>` opens the post in the app (universal link;
+  `ui/src/hooks/useMahiLinks.ts`, since 2026-12-12 — before that the app opened and did nothing). A
+  post the server won't show says "This post isn't available." Profile links `togethermahi.com/u/<username>`
+  open the profile the same way. The web fallbacks (`web/app/p/`, `web/app/u/`, send people without
+  Mahi to the store) need a web deploy (owner); Android needs the fingerprints in
+  `web/public/.well-known/assetlinks.json` (`pnpm --filter ./web check-assetlinks`) and the next native build.
 - **Not live yet:** push notifications (in-app notifications work); the automatic check waits for an
   OpenAI key; the website waits for a web deploy.
 

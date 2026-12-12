@@ -38,6 +38,7 @@ import { usePushRegistration } from '@/hooks/usePushRegistration';
 import { usePushRouting } from '@/hooks/usePushRouting';
 import { useSharedPhotos } from '@/hooks/useSharedPhotos';
 import { useAppActions } from '@/hooks/useAppActions';
+import { useMahiLinks } from '@/hooks/useMahiLinks';
 import { useCameraRequestStore, type CameraRequest } from '@/store/cameraRequestStore';
 import PostViewer from '@/components/PostViewer';
 import CoachMarkHost from '@/components/CoachMark';
@@ -332,6 +333,26 @@ export default function HorizontalNavigator({
       setNotifOpen(false);
       setProfileUserId(null);
       navigate(MESSAGES);
+    },
+  });
+  // Post and profile links (togethermahi.com/p/… and /u/…): only open, never write. A post the
+  // server won't show gets "This post isn't available." (src/lib/mahiLinks.ts).
+  useMahiLinks({
+    openPost: (ownerId, postId) => {
+      setNotifOpen(false);
+      setProfileUserId(null);
+      void openPostFromNotification(ownerId, postId, false);
+    },
+    openProfile: (uid) => {
+      setNotifOpen(false);
+      setViewer(null);
+      setProfileUserId(uid);
+    },
+    openOwnProfile: () => {
+      setNotifOpen(false);
+      setViewer(null);
+      setProfileUserId(null);
+      selectTab('profile');
     },
   });
   // Photos shared from Photos land on the Camera page as the shots.
