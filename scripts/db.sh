@@ -206,12 +206,20 @@ case "${1:-}" in
     awk -F: -v h="$HOST" -v p="$PORT" -v u="$DB_USER" '$1==h && $2==p && $4==u {f=1; exit} END {exit !f}' \
       "$pgpass" 2>/dev/null || { echo "No password for $DB_USER in ~/.pgpass" >&2; exit 1; }
     [ "$(ls -ln "$pgpass" | cut -c5-10)" = "------" ] || { echo "~/.pgpass must be private: chmod 600 ~/.pgpass" >&2; exit 1; }
-    # A real push needs a backup under 60 minutes old (scripts/db.sh backup), as the guard asks.
+    # A real push needs a whole backup under 60 minutes old (scripts/db.sh backup), as the guard
+    # asks: a schema dump and a data dump from the same run, both non-empty.
     dry=0
     for a in "$@"; do [ "$a" = --dry-run ] && dry=1; done
-    if [ $dry -eq 0 ] && [ -z "$(find supabase/backups -type f -mmin -60 2>/dev/null | head -1)" ]; then
-      echo "Take a backup first (scripts/db.sh backup); none in supabase/backups/ is under 60 minutes old." >&2
-      exit 1
+    if [ $dry -eq 0 ]; then
+      whole=""
+      for s in $(find supabase/backups -type f -name '*_schema.sql' -mmin -60 -size +0 2>/dev/null); do
+        d="${s%_schema.sql}_data.sql"
+        if [ -n "$(find "$d" -mmin -60 -size +0 2>/dev/null)" ]; then whole="$s"; break; fi
+      done
+      if [ -z "$whole" ]; then
+        echo "Take a backup first (scripts/db.sh backup): no schema and data dump pair in supabase/backups/ is under 60 minutes old and non-empty." >&2
+        exit 1
+      fi
     fi
     # Database tool 3+: --remote=<address> (its old name --db-url goes in version 4; 3 pushes to a
     # local database when no target is given).

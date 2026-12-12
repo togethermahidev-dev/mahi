@@ -159,7 +159,7 @@ test('backup files are private to the owner', () => {
 // push: a fake `supabase` first on PATH writes the arguments and environment it was started with.
 const PGPASS_LINE = 'aws-1-eu-west-2.pooler.supabase.com:5432:postgres:postgres.pzepodsppqtvptzmwxzs:s3cr%t:pw';
 
-function pushSetup({ pgpass = PGPASS_LINE, pgpassMode = 0o600, backupAgeMinutes = 5 } = {}) {
+function pushSetup({ pgpass = PGPASS_LINE, pgpassMode = 0o600, backupAgeMinutes = 5, backupParts = { schema: 'dump', data: 'dump' } } = {}) {
   const dir = tmpDir();
   fs.mkdirSync(path.join(dir, 'scripts'));
   const copy = path.join(dir, 'scripts', 'db.sh');
@@ -172,10 +172,12 @@ function pushSetup({ pgpass = PGPASS_LINE, pgpassMode = 0o600, backupAgeMinutes 
   if (backupAgeMinutes !== null) {
     const backups = path.join(dir, 'supabase', 'backups');
     fs.mkdirSync(backups, { recursive: true });
-    const f = path.join(backups, '20990101000000_data.sql');
-    fs.writeFileSync(f, 'dump');
     const t = new Date(Date.now() - backupAgeMinutes * 60000);
-    fs.utimesSync(f, t, t);
+    for (const [part, body] of Object.entries(backupParts)) {
+      const f = path.join(backups, `20990101000000_${part}.sql`);
+      fs.writeFileSync(f, body);
+      fs.utimesSync(f, t, t);
+    }
   }
   return { dir, copy };
 }
@@ -220,6 +222,15 @@ test('push is refused without a backup under 60 minutes old', () => {
   for (const backupAgeMinutes of [null, 61]) {
     const r = push([], { backupAgeMinutes });
     assert.strictEqual(r.status, 1, `backup age ${backupAgeMinutes}`);
+    assert.match(r.stderr, /backup/i);
+    assert.strictEqual(r.argv, null, 'supabase was started');
+  }
+});
+
+test('push is refused when the backup is missing its schema or data half, or one is empty', () => {
+  for (const backupParts of [{ schema: 'dump' }, { data: 'dump' }, { schema: 'dump', data: '' }, { schema: '', data: 'dump' }]) {
+    const r = push([], { backupParts });
+    assert.strictEqual(r.status, 1, JSON.stringify(backupParts));
     assert.match(r.stderr, /backup/i);
     assert.strictEqual(r.argv, null, 'supabase was started');
   }
