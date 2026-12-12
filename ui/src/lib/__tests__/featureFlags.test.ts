@@ -130,73 +130,53 @@ it('keeps exactly the remaining switches', () => {
   );
 });
 
-describe('default-off flags (video-posts)', () => {
-  it('lists video-posts in the registry', () => {
-    expect(FEATURE_FLAGS).toContain('video-posts');
+// Owner, 2026-12-12: "Stop switching things off — everything switched on." New features ship on.
+// Only what the owner keeps off or what needs something not live yet stays off until PostHog says true.
+const KEPT_OFF = [
+  'identity-verification', // Didit account not set up
+  'purchases', // RevenueCat account not set up
+  'auth-google-signin', // owner, 2026-12-12: keep off
+  'auth-apple-signin', // owner, 2026-12-12: keep off
+  'late-posts', // on after the owner's database push (server rules must be live first)
+  'quiet-posts', // on after the owner's database push (server rules must be live first)
+];
+
+describe('default-off flags', () => {
+  it('only the switches the owner keeps off or that wait on the server default off', () => {
+    expect([...DEFAULT_OFF_FLAGS].sort()).toEqual([...KEPT_OFF].sort());
   });
 
-  it('only the push, video, build-11 and held-back build-13 flags default off', () => {
-    expect(DEFAULT_OFF_FLAGS).toEqual([
+  it('every other switch reads as on while flags load', () => {
+    for (const key of FEATURE_FLAGS) {
+      expect(flagDefaultOn(key)).toBe(!KEPT_OFF.includes(key));
+    }
+  });
+
+  it('switched on 2026-12-12: no longer off by default', () => {
+    const on: FeatureFlag[] = [
       'push-core',
       'video-posts',
       'camera-tap-focus',
-      'identity-verification',
-      'purchases',
-      'auth-google-signin',
-      'auth-apple-signin',
       'live-activity',
       'control-post-workout',
       'siri-shortcuts',
       'spotlight',
       'native-short-sheets',
-      'late-posts',
-      'quiet-posts',
       'social-invites',
       'recent-searches',
       'push-actions',
-    ]);
+    ];
+    for (const key of on) expect(flagDefaultOn(key)).toBe(true);
   });
 
-  // Google sign-in is a placeholder button that does nothing yet: it must never show on the
-  // first screen while flags load, nor on a build with no PostHog key.
-  // Not released yet (2026-12-12): Snapchat and Instagram invite buttons never show by themselves.
-  it('keeps social-invites off until switched on', () => {
-    expect(flagDefaultOn('social-invites')).toBe(false);
-  });
-
-  it('keeps auth-google-signin off until switched on', () => {
-    expect(FEATURE_FLAGS).toContain('auth-google-signin');
-    expect(flagDefaultOn('auth-google-signin')).toBe(false);
-  });
-
-  // The full-screen notifications page must never flash up while flags load, or before push is
-  // set up on the server: off until PostHog says true.
-  it('lists push-core in the registry, off by default', () => {
-    expect(FEATURE_FLAGS).toContain('push-core');
-    expect(flagDefaultOn('push-core')).toBe(false);
-  });
-
-  // Tap to focus needs build 11's native focus; it must not switch on by itself while flags load.
-  it('lists camera-tap-focus in the registry, off by default', () => {
-    expect(FEATURE_FLAGS).toContain('camera-tap-focus');
-    expect(flagDefaultOn('camera-tap-focus' as FeatureFlag)).toBe(false);
-  });
-
-  // Owner: off for everyone, and the app never asks for the microphone while it is off.
-  // So it stays off until PostHog says true — while flags load and with no PostHog key.
-  it('stays off while flags load, with no PostHog key, and when false', () => {
+  it('a default-off switch stays off while flags load, with no PostHog key, and when false', () => {
     expect(resolveFlag(undefined, true, false)).toBe(false);
     expect(resolveFlag(true, false, false)).toBe(false);
     expect(resolveFlag(false, true, false)).toBe(false);
   });
 
-  it('is on only when PostHog says true', () => {
+  it('a default-off switch is on only when PostHog says true', () => {
     expect(resolveFlag(true, true, false)).toBe(true);
-  });
-
-  // Since 2026-10-15 every switch left is held back: each reads as off until PostHog says true.
-  it('flagDefaultOn reads every remaining switch as off by default', () => {
-    for (const key of FEATURE_FLAGS) expect(flagDefaultOn(key)).toBe(false);
   });
 });
 
@@ -219,23 +199,5 @@ describe('feed-rows', () => {
 describe('pinch-zoom', () => {
   it('is not a PostHog switch', () => {
     expect(FEATURE_FLAGS as readonly string[]).not.toContain('pinch-zoom');
-  });
-});
-
-// Owner, 2026-10-08: not released yet. Off until PostHog says true — while flags load and with no
-// PostHog key too — so none of them shows for a moment on cold start.
-describe('build 13 features held back', () => {
-  const HELD_BACK = [
-    'auth-apple-signin',
-    'live-activity',
-    'control-post-workout',
-    'siri-shortcuts',
-    'spotlight',
-  ];
-  it('each is in the registry and off by default', () => {
-    for (const key of HELD_BACK) {
-      expect(FEATURE_FLAGS as readonly string[]).toContain(key);
-      expect(flagDefaultOn(key as FeatureFlag)).toBe(false);
-    }
   });
 });
