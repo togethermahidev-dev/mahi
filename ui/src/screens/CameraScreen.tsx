@@ -70,7 +70,7 @@ import {
 import TaggedBubbleStack from '@/components/TaggedBubbleStack';
 import OpenTagsBanner from '@/components/OpenTagsBanner';
 import Avatar from '@/components/Avatar';
-import { CameraIcon, LockIcon } from '@/components/ScreenIcons';
+import { CameraIcon, LockIcon, NativeIcon } from '@/components/ScreenIcons';
 import {
   mahiPointsWords,
   pointCelebration,
@@ -379,7 +379,16 @@ function WaitingNotice({
 
 // ─── Flip Icon ────────────────────────────────────────────────────────────────
 
+/** Front / back camera: the phone's own icon where the build has it, else this drawing. */
 function FlipIcon({ color }: { color: string }) {
+  return (
+    <NativeIcon icon="flipCamera" size={SIZE.z24} color={color}>
+      <FlipDrawing color={color} />
+    </NativeIcon>
+  );
+}
+
+function FlipDrawing({ color }: { color: string }) {
   return (
     <Svg width={SIZE.z24} height={SIZE.z24} viewBox="0 0 24 24" fill="none">
       <Path

@@ -57,6 +57,7 @@ import { supabase } from '@/lib/supabase';
 import { reportError } from '@/lib/sentry';
 import { updateAvatarUrl } from '@/api/profile';
 import AvatarViewer from '@/components/AvatarViewer';
+import { NativeIcon } from '@/components/ScreenIcons';
 import type { MorphSource } from '@/lib/morph';
 import { TYPOGRAPHY } from '@/constants/typography';
 import {
@@ -373,18 +374,21 @@ export default function AvatarPicker({
             pressed && { opacity: ALPHA.a90 },
           ]}
         >
-          <Svg width={SIZE.z48} height={SIZE.z48} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M12 12C14.21 12 16 10.21 16 8C16 5.79 14.21 4 12 4C9.79 4 8 5.79 8 8C8 10.21 9.79 12 12 12Z"
-              fill={colors.bg}
-              opacity={ALPHA.a90}
-            />
-            <Path
-              d="M12 14C8.13 14 5 17.13 5 21H19C19 17.13 15.87 14 12 14Z"
-              fill={colors.bg}
-              opacity={ALPHA.a90}
-            />
-          </Svg>
+          {/* The empty photo: Apple's solid person on iPhone; the drawing elsewhere. */}
+          <NativeIcon icon="avatar" size={SIZE.z48} color={withAlpha(colors.bg, ALPHA.a90)}>
+            <Svg width={SIZE.z48} height={SIZE.z48} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M12 12C14.21 12 16 10.21 16 8C16 5.79 14.21 4 12 4C9.79 4 8 5.79 8 8C8 10.21 9.79 12 12 12Z"
+                fill={colors.bg}
+                opacity={ALPHA.a90}
+              />
+              <Path
+                d="M12 14C8.13 14 5 17.13 5 21H19C19 17.13 15.87 14 12 14Z"
+                fill={colors.bg}
+                opacity={ALPHA.a90}
+              />
+            </Svg>
+          </NativeIcon>
         </Pressable>
       )}
 

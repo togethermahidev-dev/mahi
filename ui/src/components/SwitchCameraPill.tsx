@@ -13,16 +13,10 @@ import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { PressScale } from '@/components/Motion';
+import { NativeIcon } from '@/components/ScreenIcons';
 import { switchPillOpacity } from '@/lib/feedPull';
 import { TYPOGRAPHY } from '@/constants/typography';
-import {
-  COLORS,
-  ICON_SIZE,
-  RADIUS,
-  SIZE,
-  SPACE,
-  STROKE,
-} from '@/constants/tokens';
+import { COLORS, ICON_SIZE, RADIUS, SIZE, SPACE, STROKE } from '@/constants/tokens';
 
 export default function SwitchCameraPill({
   shown,
@@ -51,17 +45,19 @@ export default function SwitchCameraPill({
         accessibilityLabel="Switch to camera"
         accessibilityHint="Brings the camera back"
       >
-        {/* The camera is above the feed: an arrow up. */}
-        <Svg width={ICON_SIZE.i14} height={ICON_SIZE.i14} viewBox="0 0 14 14">
-          <Path
-            d="M7 12.5V1.5M2 6.5L7 1.5L12 6.5"
-            stroke={COLORS.offBlack}
-            strokeWidth={STROKE.s2}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
+        {/* The camera is above the feed: an arrow up (the phone's own where the build has it). */}
+        <NativeIcon icon="arrowUp" size={ICON_SIZE.i14} color={COLORS.offBlack}>
+          <Svg width={ICON_SIZE.i14} height={ICON_SIZE.i14} viewBox="0 0 14 14">
+            <Path
+              d="M7 12.5V1.5M2 6.5L7 1.5L12 6.5"
+              stroke={COLORS.offBlack}
+              strokeWidth={STROKE.s2}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        </NativeIcon>
         <Text style={styles.label}>Switch to camera</Text>
       </PressScale>
     </Reanimated.View>

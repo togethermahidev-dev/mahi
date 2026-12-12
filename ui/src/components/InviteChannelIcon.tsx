@@ -4,13 +4,13 @@ import { STROKE } from '@/constants/tokens';
 import type { InviteChannel } from '@/lib/myInvites';
 import type { ShareTarget } from '@/lib/tagSlots';
 import { BRAND_MARK } from '@/lib/brandMarks';
-import { ProfileIcon } from '@/components/ScreenIcons';
+import { NativeIcon, ProfileIcon } from '@/components/ScreenIcons';
 
 /**
  * How an invite went out, or where a share button sends: WhatsApp, Messages, Snapchat and
  * Instagram are those apps' own logos (owner, 2026-10-10; drawings in src/lib/brandMarks.ts),
  * filled in `color`; the share sheet, a copied link, a contact and a plain link (older invites)
- * are Mahi's line drawings. `outline` draws a line round a logo (Snapchat's ghost). Hidden from
+ * are the phone's own icons where the build has them, else Mahi's line drawings. `outline` draws a line round a logo (Snapchat's ghost). Hidden from
  * VoiceOver: the words beside it say the same.
  */
 export default function InviteChannelIcon({
@@ -25,6 +25,35 @@ export default function InviteChannelIcon({
   outline?: string;
 }): React.JSX.Element {
   if (channel === 'contact') return <ProfileIcon size={size} color={color} />;
+  const brand =
+    channel === 'whatsapp' ||
+    channel === 'messages' ||
+    channel === 'snapchat' ||
+    channel === 'instagram';
+  const art = <ChannelDrawing channel={channel} size={size} color={color} outline={outline} />;
+  if (brand) return art;
+  return (
+    <NativeIcon
+      icon={channel === 'share' ? 'share' : channel === 'copy' ? 'copy' : 'link'}
+      size={size}
+      color={color}
+    >
+      {art}
+    </NativeIcon>
+  );
+}
+
+function ChannelDrawing({
+  channel,
+  size,
+  color,
+  outline,
+}: {
+  channel: Exclude<InviteChannel, 'joined' | 'contact'> | Exclude<ShareTarget, 'more' | 'contact'>;
+  size: number;
+  color: string;
+  outline?: string;
+}) {
   const line = {
     stroke: color,
     strokeWidth: STROKE.s1_8,

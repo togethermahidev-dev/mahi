@@ -1,19 +1,39 @@
 /**
  * The camera's flash button: each tap goes off → on → auto. On the selfie side "on" lights the
  * screen instead (see `flashMode` in src/lib/cameraCapture.ts). The camera is always dark, so the
- * icon is always white. Icon drawn in the app's 24-unit stroke style (as ScreenIcons).
+ * icon is always white. The phone's own bolt icons where the build has them; else drawn in the
+ * app's 24-unit stroke style (as ScreenIcons).
  */
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Path, Line } from 'react-native-svg';
 import { flashValueLabel, type FlashChoice } from '@/lib/cameraCapture';
+import { NativeIcon } from '@/components/ScreenIcons';
 import { COLORS, ALPHA, SIZE, STROKE } from '@/constants/tokens';
 
 const BOLT = 'M13 2L3 14h9l-1 8 10-12h-9l1-8z';
 /** A narrower bolt that leaves room for the small A of "auto". */
 const BOLT_NARROW = 'M11 2L3 13h7l-1 7 8-10h-7l1-8z';
 
+const FLASH_ICON = { off: 'flashOff', on: 'flashOn', auto: 'flashAuto' } as const;
+
 export function FlashIcon({
+  choice,
+  size,
+  color,
+}: {
+  choice: FlashChoice;
+  size: number;
+  color: string;
+}) {
+  return (
+    <NativeIcon icon={FLASH_ICON[choice]} size={size} color={color}>
+      <FlashDrawing choice={choice} size={size} color={color} />
+    </NativeIcon>
+  );
+}
+
+function FlashDrawing({
   choice,
   size,
   color,

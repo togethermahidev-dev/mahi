@@ -35,7 +35,7 @@ import { INVITE_A_FRIEND } from '@/lib/shareSheet';
 import ProfileMediaMap from '@/components/ProfileMediaMap';
 import PostViewer from '@/components/PostViewer';
 import SettingsPanel from '@/components/SettingsPanel';
-import { SearchIcon, SettingsIcon } from '@/components/ScreenIcons';
+import { NativeIcon, SearchIcon, SettingsIcon } from '@/components/ScreenIcons';
 import AvatarPicker from '@/components/AvatarPicker';
 import FollowListModal from '@/components/FollowListModal';
 import MyInvitesSheet from '@/components/MyInvitesSheet';
@@ -91,8 +91,19 @@ function explainPoints() {
   );
 }
 
-/** A person with a plus beside them: "Invite a friend". Drawn like the app's other icons. */
+/**
+ * A person with a plus beside them: "Invite a friend". The phone's own icon where the build has
+ * it, else drawn like the app's other icons.
+ */
 function InviteIcon({ size, color }: { size: number; color: string }) {
+  return (
+    <NativeIcon icon="invite" size={size} color={color}>
+      <InviteDrawing size={size} color={color} />
+    </NativeIcon>
+  );
+}
+
+function InviteDrawing({ size, color }: { size: number; color: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -112,6 +123,14 @@ function InviteIcon({ size, color }: { size: number; color: string }) {
  * a page that isn't there (owner, 2026-10-10: "the arrow doesn't do anything").
  */
 function InfoIcon({ size, color }: { size: number; color: string }) {
+  return (
+    <NativeIcon icon="info" size={size} color={color}>
+      <InfoDrawing size={size} color={color} />
+    </NativeIcon>
+  );
+}
+
+function InfoDrawing({ size, color }: { size: number; color: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={STROKE.s1_8} />
