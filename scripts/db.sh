@@ -6,7 +6,7 @@
 #   scripts/db.sh local [tests...]  replay all migrations on a local Postgres 17 and run tests
 #   scripts/db.sh try <files...>    run migrations + tests in one transaction, then roll it all back
 #   scripts/db.sh check <files...>  what try checks first, without connecting
-#   scripts/db.sh push [--dry-run]  push new migrations with the Supabase CLI
+#   scripts/db.sh push [--dry-run]  push new migrations with the Supabase CLI (needs a backup under 60 min)
 #
 # The password is read from ~/.pgpass (chmod 600), never from this repo. The line looks like:
 #   aws-1-eu-west-2.pooler.supabase.com:5432:postgres:postgres.pzepodsppqtvptzmwxzs:<password>
@@ -199,13 +199,23 @@ case "${1:-}" in
     ;;
   push)
     shift
-    pw=$(awk -F: -v h="$HOST" -v p="$PORT" -v u="$DB_USER" \
-      '$1==h && $2==p && $4==u {print substr($0, index($0,$5)); exit}' ~/.pgpass)
-    [ -n "$pw" ] || { echo "No password for $DB_USER in ~/.pgpass" >&2; exit 1; }
-    enc=$(PW="$pw" python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["PW"],safe=""))')
+    # The password never goes on the command line or into the environment (both show in the
+    # process list): the address below has no password, and the database tool reads ~/.pgpass
+    # itself, as psql and pg_dump do. That file must be private, or the tool ignores it.
+    pgpass="$HOME/.pgpass"
+    awk -F: -v h="$HOST" -v p="$PORT" -v u="$DB_USER" '$1==h && $2==p && $4==u {f=1; exit} END {exit !f}' \
+      "$pgpass" 2>/dev/null || { echo "No password for $DB_USER in ~/.pgpass" >&2; exit 1; }
+    [ "$(ls -ln "$pgpass" | cut -c5-10)" = "------" ] || { echo "~/.pgpass must be private: chmod 600 ~/.pgpass" >&2; exit 1; }
+    # A real push needs a backup under 60 minutes old (scripts/db.sh backup), as the guard asks.
+    dry=0
+    for a in "$@"; do [ "$a" = --dry-run ] && dry=1; done
+    if [ $dry -eq 0 ] && [ -z "$(find supabase/backups -type f -mmin -60 2>/dev/null | head -1)" ]; then
+      echo "Take a backup first (scripts/db.sh backup); none in supabase/backups/ is under 60 minutes old." >&2
+      exit 1
+    fi
     # Database tool 3+: --remote=<address> (its old name --db-url goes in version 4; 3 pushes to a
     # local database when no target is given).
-    supabase db push --remote="postgresql://$DB_USER:$enc@$HOST:$PORT/$DB" "$@"
+    supabase db push --remote="postgresql://$DB_USER@$HOST:$PORT/$DB" "$@"
     ;;
   *)
     sed -n 2,12p "$0"

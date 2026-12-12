@@ -155,3 +155,92 @@ test('backup files are private to the owner', () => {
     assert.strictEqual((fs.statSync(path.join(backups, f)).mode & 0o777).toString(8), '600', f);
   }
 });
+
+// push: a fake `supabase` first on PATH writes the arguments and environment it was started with.
+const PGPASS_LINE = 'aws-1-eu-west-2.pooler.supabase.com:5432:postgres:postgres.pzepodsppqtvptzmwxzs:s3cr%t:pw';
+
+function pushSetup({ pgpass = PGPASS_LINE, pgpassMode = 0o600, backupAgeMinutes = 5 } = {}) {
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'scripts'));
+  const copy = path.join(dir, 'scripts', 'db.sh');
+  fs.copyFileSync(DB_SH, copy);
+  fs.chmodSync(copy, 0o755);
+  if (pgpass !== null) {
+    fs.writeFileSync(path.join(dir, '.pgpass'), pgpass + '\n');
+    fs.chmodSync(path.join(dir, '.pgpass'), pgpassMode);
+  }
+  if (backupAgeMinutes !== null) {
+    const backups = path.join(dir, 'supabase', 'backups');
+    fs.mkdirSync(backups, { recursive: true });
+    const f = path.join(backups, '20990101000000_data.sql');
+    fs.writeFileSync(f, 'dump');
+    const t = new Date(Date.now() - backupAgeMinutes * 60000);
+    fs.utimesSync(f, t, t);
+  }
+  return { dir, copy };
+}
+
+function push(args, opts) {
+  const { dir, copy } = pushSetup(opts);
+  const bin = path.join(dir, 'fakebin');
+  fs.mkdirSync(bin);
+  const argvOut = path.join(dir, 'argv.txt');
+  const envOut = path.join(dir, 'env.txt');
+  fs.writeFileSync(
+    path.join(bin, 'supabase'),
+    `#!/bin/sh\nprintf '%s\\n' "$@" > "${argvOut}"\nenv > "${envOut}"\n`,
+    { mode: 0o755 }
+  );
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: dir };
+  delete env.PGPASSWORD;
+  const r = spawnSync(copy, ['push', ...args], { encoding: 'utf8', env });
+  const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
+  return { status: r.status, stderr: r.stderr, argv: read(argvOut), env: read(envOut) };
+}
+
+test('push keeps the password off the command line and out of the environment', () => {
+  const r = push([]);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.ok(r.argv, 'supabase was not started');
+  for (const secret of ['s3cr%t:pw', 's3cr', encodeURIComponent('s3cr%t:pw')]) {
+    assert.ok(!r.argv.includes(secret), `password in argv: ${r.argv}`);
+    assert.ok(!r.env.includes(secret), 'password in the environment');
+  }
+  // The database tool reads ~/.pgpass itself for an address without a password.
+  assert.match(r.argv, /^--remote=postgresql:\/\/postgres\.pzepodsppqtvptzmwxzs@aws-1-eu-west-2\.pooler\.supabase\.com:5432\/postgres$/m);
+});
+
+test('push passes its other arguments on', () => {
+  const r = push(['--include-all']);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.argv, /^--include-all$/m);
+});
+
+test('push is refused without a backup under 60 minutes old', () => {
+  for (const backupAgeMinutes of [null, 61]) {
+    const r = push([], { backupAgeMinutes });
+    assert.strictEqual(r.status, 1, `backup age ${backupAgeMinutes}`);
+    assert.match(r.stderr, /backup/i);
+    assert.strictEqual(r.argv, null, 'supabase was started');
+  }
+});
+
+test('a dry run needs no backup', () => {
+  const r = push(['--dry-run'], { backupAgeMinutes: null });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.argv, /^--dry-run$/m);
+});
+
+test('push is refused without the ~/.pgpass line, or when others can read the file', () => {
+  const missing = push([], { pgpass: null });
+  assert.strictEqual(missing.status, 1);
+  assert.match(missing.stderr, /pgpass/);
+  assert.strictEqual(missing.argv, null);
+  const other = push([], { pgpass: 'localhost:5432:postgres:postgres:x' });
+  assert.strictEqual(other.status, 1);
+  assert.strictEqual(other.argv, null);
+  const open = push([], { pgpassMode: 0o644 });
+  assert.strictEqual(open.status, 1);
+  assert.match(open.stderr, /chmod 600/);
+  assert.strictEqual(open.argv, null);
+});
