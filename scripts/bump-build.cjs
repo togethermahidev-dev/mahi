@@ -52,9 +52,15 @@ function bumpBuild(configText, otaText, target, sdk) {
   const android = readNumber(configText, ANDROID_RE, 'android.versionCode in ui/app.config.js');
   if (ios !== android)
     throw new Error(`iOS build ${ios} and Android build ${android} disagree. Fix ui/app.config.js first.`);
-  const build = target === undefined ? ios + 1 : Number(target);
-  if (!Number.isInteger(build) || build <= ios)
-    throw new Error(`The new build number must be higher than ${ios}.`);
+  // The first build of a new version (one RUNTIME_SDKS doesn't name) starts again at 1: the stores
+  // count build numbers per version. Within one version the number must always rise.
+  const version = VERSION_RE.exec(configText)?.[1];
+  const listedVersion = RUNTIME_SDKS_RE.exec(otaText)?.[1].split(':')[0];
+  const newVersion = Boolean(version && listedVersion && version !== listedVersion);
+  const floor = newVersion ? 0 : ios;
+  const build = target === undefined ? floor + 1 : Number(target);
+  if (!Number.isInteger(build) || build <= floor)
+    throw new Error(`The new build number must be higher than ${floor}.`);
   return {
     build,
     config: configText

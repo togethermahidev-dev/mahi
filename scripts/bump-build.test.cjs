@@ -65,3 +65,18 @@ test('the first build of a new version starts the list again', () => {
   const newVersion = withVersion.replace("'0.1.0'", "'1.0.0'");
   assert.match(bumpBuild(newVersion, otaText, undefined, 58).ota, /RUNTIME_SDKS = '1\.0\.0:58';/);
 });
+
+test('the first build of a new version starts again at build 1', () => {
+  const otaText = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 57;\nexport const RUNTIME_SDKS = '0.1.0:55,57';\n`;
+  const newVersion = withVersion.replace("'0.1.0'", "'1.0.0'");
+  const out = bumpBuild(newVersion, otaText, undefined, 58);
+  assert.strictEqual(out.build, 1);
+  assert.match(out.config, /buildNumber: '1'/);
+  assert.match(out.config, /versionCode: 1,?/);
+});
+
+test('within one version the build number still has to rise', () => {
+  const otaText = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 57;\nexport const RUNTIME_SDKS = '0.1.0:57';\n`;
+  assert.throws(() => bumpBuild(withVersion, otaText, 3, 57), /higher than 10/);
+  assert.strictEqual(bumpBuild(withVersion, otaText, undefined, 57).build, 11);
+});
