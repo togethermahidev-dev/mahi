@@ -9,21 +9,19 @@
 // function logs that the key is missing. Videos are not sent (the model reads text and images
 // only); a video post's caption is still checked.
 //
-// Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (built in), MODERATE_CONTENT_SECRET (the same
+// Secrets: SUPABASE_URL, SUPABASE_SECRET_KEYS or SUPABASE_SERVICE_ROLE_KEY (built in; see admin()), MODERATE_CONTENT_SECRET (the same
 // value as the Vault secret moderate_content_secret), OPENAI_API_KEY (optional; the switch).
 // Optional: OPENAI_MODERATION_MODEL (default omni-moderation-latest).
 // Deploy with --no-verify-jwt; the secret is the gate.
-import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { admin } from "../_shared/otp.ts";
 import { mergeScores, parseScores, reasonFor, scoresToDecision } from "../_shared/moderation.ts";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const SECRET = Deno.env.get("MODERATE_CONTENT_SECRET") || "";
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") || "";
 const MODEL = Deno.env.get("OPENAI_MODERATION_MODEL") || "omni-moderation-latest";
 const SIGNED_URL_SECONDS = 600;
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+const supabase = admin();
 
 type Scan = {
   id: number;

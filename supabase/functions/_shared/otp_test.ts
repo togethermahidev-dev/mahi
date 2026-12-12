@@ -12,6 +12,7 @@ import {
   MAX_ATTEMPTS,
   outOfTriesToday,
   setPasswordAndSignOut,
+  serverKey,
   sha256,
   signupUserAttributes,
   TOO_MANY_TRIES,
@@ -242,4 +243,22 @@ Deno.test("new password: a failed sign-out after the change is reported, never s
   const result = await setPasswordAndSignOut(db, "u1", "Secret1!");
   assertEquals(result.error as unknown, failure);
   assertEquals(result.passwordChanged, true);
+});
+
+Deno.test("server key: the new secret key first ('default', else the first one)", () => {
+  const env = (vars: Record<string, string>) => (k: string) => vars[k];
+  assertEquals(serverKey(env({
+    SUPABASE_SECRET_KEYS: JSON.stringify({ other: "sb_secret_o", default: "sb_secret_d" }),
+    SUPABASE_SERVICE_ROLE_KEY: "old",
+  })), "sb_secret_d");
+  assertEquals(serverKey(env({ SUPABASE_SECRET_KEYS: JSON.stringify({ mahi: "sb_secret_m" }) })), "sb_secret_m");
+});
+
+Deno.test("server key: falls back to the old service-role key when there is no usable new one", () => {
+  const env = (vars: Record<string, string>) => (k: string) => vars[k];
+  assertEquals(serverKey(env({ SUPABASE_SERVICE_ROLE_KEY: "old" })), "old");
+  assertEquals(serverKey(env({ SUPABASE_SECRET_KEYS: "not json", SUPABASE_SERVICE_ROLE_KEY: "old" })), "old");
+  assertEquals(serverKey(env({ SUPABASE_SECRET_KEYS: "{}", SUPABASE_SERVICE_ROLE_KEY: "old" })), "old");
+  assertEquals(serverKey(env({ SUPABASE_SECRET_KEYS: '{"default": 5}', SUPABASE_SERVICE_ROLE_KEY: "old" })), "old");
+  assertEquals(serverKey(env({})), "");
 });

@@ -17,8 +17,23 @@ export const INVALID_CODE = "Invalid or expired code";
 export const TRIES_PER_DAY = 15;
 export const TOO_MANY_TRIES = "Too many tries. Please try again tomorrow.";
 
+// The server's key: the new secret key when the runtime has one (SUPABASE_SECRET_KEYS, a JSON
+// dictionary keyed by key name; "default" first), else the old SUPABASE_SERVICE_ROLE_KEY, so the
+// functions keep working once the old keys are switched off.
+export function serverKey(get: (name: string) => string | undefined): string {
+  try {
+    const keys = JSON.parse(get("SUPABASE_SECRET_KEYS") ?? "");
+    if (keys && typeof keys === "object") {
+      const key = [keys.default, ...Object.values(keys)].find((v) => typeof v === "string" && v);
+      if (key) return key as string;
+    }
+  } catch { /* no usable new key: fall back */ }
+  return get("SUPABASE_SERVICE_ROLE_KEY") || "";
+}
+
+// The one server client every function uses (full rights; never sent to the app).
 export function admin(): SupabaseClient {
-  return createClient(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "");
+  return createClient(Deno.env.get("SUPABASE_URL") || "", serverKey((k) => Deno.env.get(k)));
 }
 
 export function json(body: unknown, status = 200): Response {

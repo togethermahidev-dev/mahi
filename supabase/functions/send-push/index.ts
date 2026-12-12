@@ -4,20 +4,18 @@
 //   {"mode":"send"}      claim due outbox rows, group them per user, send, record tickets
 //   {"mode":"receipts"}  check Expo receipts for recent tickets and drop dead device tokens
 //
-// Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (built in), SEND_PUSH_SECRET; optional
+// Secrets: SUPABASE_URL, SUPABASE_SECRET_KEYS or SUPABASE_SERVICE_ROLE_KEY (built in; see admin()), SEND_PUSH_SECRET; optional
 // EXPO_ACCESS_TOKEN (sent to Expo when set; see _shared/push.ts).
 // Deployed with verify_jwt: false like every function in this project; the secret is the gate.
-import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { admin } from "../_shared/otp.ts";
 import { expoHeaders } from "../_shared/push.ts";
 import { readJsonBody } from "../_shared/body.ts";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const SEND_PUSH_SECRET = Deno.env.get("SEND_PUSH_SECRET") || "";
 const EXPO_HEADERS = expoHeaders(Deno.env.get("EXPO_ACCESS_TOKEN"));
 const EXPO_PUSH = "https://exp.host/--/api/v2/push";
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+const supabase = admin();
 
 type OutboxRow = {
   id: number;
