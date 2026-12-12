@@ -33,12 +33,17 @@ yarn-error.*
 # local env files
 .env*.local
 .env
+.env.*
+!.env.example
+google-services*.json
+GoogleService-Info*.plist
+*.keystore
+*.ipa
+*.apk
+*.aab
 
 CLAUDE.md
 CLAUDE.local.md
-.claude/*
-!.claude/hooks/
-!.claude/settings.json
 .mcp.json
 
 # Sentry CLI config
