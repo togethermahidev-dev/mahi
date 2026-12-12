@@ -30,12 +30,12 @@ insert into public.profiles (id, username)
 select pg_temp.uid(c), 'ssc_test_' || c from unnest(array['a','m','s','x']) c;
 insert into public.staff_users (user_id, role) values
   (pg_temp.uid('m'), 'moderator'), (pg_temp.uid('s'), 'moderator'), (pg_temp.uid('x'), 'admin');
-insert into auth.mfa_factors (id, user_id, factor_type, status) values
-  (pg_temp.factor('a', 1), pg_temp.uid('a'), 'totp', 'verified'),
-  (pg_temp.factor('m', 1), pg_temp.uid('m'), 'totp', 'verified'),
-  (pg_temp.factor('s', 1), pg_temp.uid('s'), 'totp', 'verified'),
-  (pg_temp.factor('s', 2), pg_temp.uid('s'), 'totp', 'unverified'),
-  (pg_temp.factor('x', 1), pg_temp.uid('x'), 'totp', 'verified');
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+  (pg_temp.factor('a', 1), pg_temp.uid('a'), 'totp', 'verified', now(), now()),
+  (pg_temp.factor('m', 1), pg_temp.uid('m'), 'totp', 'verified', now(), now()),
+  (pg_temp.factor('s', 1), pg_temp.uid('s'), 'totp', 'verified', now(), now()),
+  (pg_temp.factor('s', 2), pg_temp.uid('s'), 'totp', 'unverified', now(), now()),
+  (pg_temp.factor('x', 1), pg_temp.uid('x'), 'totp', 'verified', now(), now());
 -- Each signed in with their app 1 (20261212101200_staff_session_factor); the sign-in takes the
 -- account's id.
 insert into auth.sessions (id, user_id, factor_id)
@@ -98,8 +98,8 @@ select is((select count(*)::int from public.moderation_actions
   'one audit row names the approval');
 
 -- 6. A second verified app, set up past the portal, takes the staff rights away again.
-insert into auth.mfa_factors (id, user_id, factor_type, status) values
-  (pg_temp.factor('s', 3), pg_temp.uid('s'), 'totp', 'verified');
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+  (pg_temp.factor('s', 3), pg_temp.uid('s'), 'totp', 'verified', now(), now());
 select pg_temp.claims('s');
 select throws_ok('select public.require_staff()', '42501', 'staff need an approved authenticator app',
   'a second, unapproved app: refused');

@@ -33,10 +33,10 @@ insert into auth.users (id, email, email_confirmed_at)
 select pg_temp.uid(c), 'ssf-' || c || '@example.invalid', now() from unnest(array['a','s','x']) c;
 insert into public.profiles (id, username)
 select pg_temp.uid(c), 'ssf_test_' || c from unnest(array['a','s','x']) c;
-insert into auth.mfa_factors (id, user_id, factor_type, status) values
-  (pg_temp.factor('a', 1), pg_temp.uid('a'), 'totp', 'verified'),
-  (pg_temp.factor('s', 1), pg_temp.uid('s'), 'totp', 'verified'),
-  (pg_temp.factor('x', 1), pg_temp.uid('x'), 'totp', 'verified');
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+  (pg_temp.factor('a', 1), pg_temp.uid('a'), 'totp', 'verified', now(), now()),
+  (pg_temp.factor('s', 1), pg_temp.uid('s'), 'totp', 'verified', now(), now()),
+  (pg_temp.factor('x', 1), pg_temp.uid('x'), 'totp', 'verified', now(), now());
 insert into public.staff_users (user_id, role, approved_factor_id) values
   (pg_temp.uid('s'), 'moderator', pg_temp.factor('s', 1)),
   (pg_temp.uid('x'), 'admin', pg_temp.factor('x', 1));
@@ -80,8 +80,8 @@ select throws_ok('select public.require_staff()', '42501', 'staff need an approv
   'someone else''s sign-in: refused');
 
 -- 5. Same person, sign-in 2 raised with a second app set up straight against the sign-in service.
-insert into auth.mfa_factors (id, user_id, factor_type, status) values
-  (pg_temp.factor('s', 2), pg_temp.uid('s'), 'totp', 'verified');
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+  (pg_temp.factor('s', 2), pg_temp.uid('s'), 'totp', 'verified', now(), now());
 insert into auth.sessions (id, user_id, factor_id) values
   (pg_temp.session('s', 2), pg_temp.uid('s'), pg_temp.factor('s', 2));
 select pg_temp.as_user('s', 2);

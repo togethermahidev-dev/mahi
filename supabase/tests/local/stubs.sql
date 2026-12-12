@@ -66,7 +66,10 @@ create table auth.mfa_factors (
   user_id uuid not null references auth.users (id) on delete cascade,
   factor_type text not null,
   status text not null,
-  created_at timestamptz not null default now()
+  -- Required with no automatic value, exactly as on the live database (a test that leaves them
+  -- out passed here but failed the live dry run on 2026-12-12).
+  created_at timestamptz not null,
+  updated_at timestamptz not null
 );
 
 -- storage
