@@ -57,24 +57,35 @@ describe('full-screen pop-ups', () => {
 });
 
 describe('swipes', () => {
-  // "It's hard to swipe off the camera": a swipe that decides for itself (manual activation) is
-  // held back by a guard the phone puts on its view. Every redraw of a screen re-sends the swipe's
-  // settings, which takes that guard off and puts a new one on; mid-touch, the swipe underneath
-  // then starts by itself and takes the touch from the page swipe. Built once (useMemo), its
-  // settings are only sent when something it depends on changes.
+  // "It's hard to swipe off the camera" (2026-10-12) and "we can't swipe between messages, camera
+  // and profile" (2026-12-12): a swipe that decides for itself (manual activation) is held back by
+  // a guard the phone puts on its view. Every redraw of a screen re-sends the swipe's settings,
+  // even when the gesture is built once, which takes that guard off and puts a new one on;
+  // mid-touch, the swipe underneath then started by itself and took the touch from the page swipe.
+  // selfDecidingPan adds a start distance no finger reaches, so only the swipe itself starts it.
+  it('that decide for themselves are made by selfDecidingPan', () => {
+    const offenders: string[] = [];
+    for (const { name, text } of files) {
+      text.split('\n').forEach((line, i) => {
+        if (/\.manualActivation\(/.test(line)) offenders.push(`${name}:${i + 1}`);
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
   it('that decide for themselves are built once, not on every redraw', () => {
     const offenders: string[] = [];
+    let found = 0;
     for (const { name, text } of files) {
       const lines = text.split('\n');
       lines.forEach((line, i) => {
-        if (!/\.manualActivation\(true\)/.test(line)) return;
-        // Where this swipe's chain starts, and the few lines that open it.
-        let start = i;
-        while (start > 0 && !/Gesture\.\w+\(\)/.test(lines[start]!)) start--;
-        const opening = lines.slice(Math.max(0, start - 6), start + 1).join('\n');
+        if (!/selfDecidingPan\(\)/.test(line)) return;
+        found++;
+        // The few lines that open this swipe's chain.
+        const opening = lines.slice(Math.max(0, i - 6), i + 1).join('\n');
         if (!/use(Memo|Callback)\(/.test(opening)) offenders.push(`${name}:${i + 1}`);
       });
     }
+    expect(found).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
 

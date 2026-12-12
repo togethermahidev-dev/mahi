@@ -481,6 +481,9 @@ export const SWIPE = {
   distance: 60,
   /** …or a flick this fast (px per ms) moves a page or closes an overlay. */
   velocity: 0.4,
+  /** A pan that decides for itself only starts when it says so: the phone's own start needs a
+   *  drag this long (px), further than any finger can travel (selfDecidingPan, 2026-12-12). */
+  holdUntilDecided: 100000,
 } as const;
 
 // ─── Android's emoji panel: it takes the keyboard's place under a composer ───

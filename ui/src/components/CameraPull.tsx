@@ -9,7 +9,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
-import { Gesture } from 'react-native-gesture-handler';
 import Reanimated, {
   interpolate,
   type SharedValue,
@@ -25,6 +24,7 @@ import Reanimated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 import { haptic } from '@/lib/haptics';
+import { selfDecidingPan } from '@/lib/selfDecidingPan';
 import { bellHandoff } from '@/lib/bellPill';
 import { CameraIcon } from '@/components/ScreenIcons';
 import { cameraDrag, drawerOffset, drawerShouldOpen, pullParallax } from '@/lib/cameraPull';
@@ -108,15 +108,14 @@ export function useCameraPull(
   const start: Detent = detent;
   const moved = detent !== 'closed';
 
-  // Built once per state, never on a plain redraw (owner, 2026-10-12: "it's hard to swipe off the
-  // camera"). The camera redraws often (its clocks tick), and each redraw re-sent this gesture's
-  // settings; mid-touch that took away the guard that holds a self-deciding swipe back, so this
-  // one started by itself and took the touch from the page swipe.
+  // Built once per state (owner, 2026-10-12: "it's hard to swipe off the camera"). The camera
+  // redraws often (its clocks tick) and each redraw still re-sends this gesture's settings, which
+  // swaps the guard that holds a self-deciding pan back; selfDecidingPan's start distance keeps
+  // the phone from starting it by itself mid-touch and taking the touch from the page swipe.
   const gesture = useMemo(
     () =>
-      Gesture.Pan()
+      selfDecidingPan()
         .enabled(enabled)
-        .manualActivation(true)
         .onTouchesDown((e, manager) => {
           'worklet';
           const t = e.changedTouches[0];

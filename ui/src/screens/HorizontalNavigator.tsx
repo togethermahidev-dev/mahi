@@ -9,6 +9,7 @@ import {
   type ViewInstance,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { selfDecidingPan } from '@/lib/selfDecidingPan';
 import Animated, {
   ReduceMotion,
   cancelAnimation,
@@ -370,13 +371,12 @@ export default function HorizontalNavigator({
 
   // Take clear sideways swipes (see swipeRules); up/down ones are left to the lists. Runs on the
   // UI thread.
-  // Built once, never on a plain redraw (owner, 2026-10-12: "it's hard to swipe off the camera").
-  // A redraw re-sends a gesture's settings, and mid-touch that takes away the guard that holds a
-  // self-deciding swipe back until it decides (RULES.md "Swipe pages").
+  // Built once (owner, 2026-10-12: "it's hard to swipe off the camera"). A redraw still re-sends
+  // a gesture's settings, swapping the guard that holds a self-deciding swipe back until it
+  // decides; selfDecidingPan keeps the phone from starting it by itself (RULES.md "Swipe pages").
   const swipe = useMemo(
     () =>
-      Gesture.Pan()
-        .manualActivation(true)
+      selfDecidingPan()
         .simultaneousWithExternalGesture(feedList, profileList, messagesList)
         .onTouchesDown((e, manager) => {
           'worklet';

@@ -154,10 +154,11 @@
 - One gesture on the camera decides both directions (`cameraDrag` in `ui/src/lib/cameraPull.ts`), so the
   swipe up is as reliable as the pull down. Never add a second vertical pan beside it: nested pans
   compete and the outer one loses (13.23–13.29).
-- A swipe that decides for itself (`manualActivation`: the page swipe, the camera's drag, the feed's
-  pull) is built once with `useMemo`, never on every redraw (decision #215). A redraw re-sends a
-  gesture's settings to the phone, and mid-touch that removes the guard holding the swipe back until
-  it decides: it then starts by itself and takes the touch from the others. A test reads the source
+- A swipe that decides for itself (the page swipe, the camera's drag, the feed's swipe up and pull)
+  is made by `selfDecidingPan()` and built once with `useMemo` (decisions #215, #252). A redraw
+  re-sends a gesture's settings to the phone even when it is built once, and mid-touch that swaps
+  the guard holding the swipe back until it decides; without `selfDecidingPan`'s unreachable start
+  distance it then starts by itself and takes the touch from the others. A test reads the source
   for this (`touchAndLayoutRules.test.ts`). Taps on the camera carry a travel limit (`maxDistance`),
   so a swipe is never read as a tap.
 - Tapping a tab, or a button that opens a page, grows the page in (`pageMorphFrame`, decision #146);

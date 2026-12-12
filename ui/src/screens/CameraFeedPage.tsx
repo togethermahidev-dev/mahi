@@ -14,7 +14,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { selfDecidingPan } from '@/lib/selfDecidingPan';
 import type { ListGesture } from '@/components/GestureScrollView';
 import Reanimated, {
   interpolate,
@@ -142,9 +143,8 @@ export default function CameraFeedPage({
       // Plain values for the worklets: where it starts, and which ways it may go.
       const start: Detent = detent;
       const open = start === 'open';
-      return Gesture.Pan()
+      return selfDecidingPan()
         .enabled(onCamera ? !open : open)
-        .manualActivation(true)
         .onTouchesDown((e, manager) => {
           'worklet';
           const t = e.changedTouches[0];
@@ -234,9 +234,8 @@ export default function CameraFeedPage({
   const pullDecided = useSharedValue(false);
   const feedPull = useMemo(
     () =>
-      Gesture.Pan()
+      selfDecidingPan()
         .enabled(pullOn)
-        .manualActivation(true)
         .simultaneousWithExternalGesture(feedList)
         .onTouchesDown((e, manager) => {
           'worklet';

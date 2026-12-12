@@ -5,7 +5,9 @@ import {
   rubberBand,
   backSwipeX,
   backSwipeCloses,
+  neverStartsByItself,
 } from '../swipeRules';
+import { SWIPE } from '@/constants/tokens';
 
 describe('swipe rules', () => {
   const screen = { width: 400, height: 800, insets: { top: 50, bottom: 34 } };
@@ -168,6 +170,23 @@ describe('swipe rules', () => {
     });
   });
 
+  // Owner, 2026-12-12: "we can't swipe between messages, camera and profile". The phone recorded
+  // the page swipe deciding to take the touch at 11–19pt and then never starting: another pan
+  // started by itself first. A pan that decides for itself (manual activation) is held back by a
+  // guard the gesture library swaps out whenever the screen redraws, so mid-touch the phone's own
+  // ~10pt pan start went through. Each such pan also gets a start distance no finger can reach.
+  describe('neverStartsByItself (a self-deciding pan is never started by the phone)', () => {
+    const tablet = { width: 1376, height: 1032 };
+    it('the hold distance is further than any drag across the largest screen', () => {
+      expect(neverStartsByItself(SWIPE.holdUntilDecided, tablet)).toBe(true);
+      expect(neverStartsByItself(SWIPE.holdUntilDecided, { width: 400, height: 800 })).toBe(true);
+    });
+    it('a distance a finger can travel is not enough', () => {
+      expect(neverStartsByItself(SWIPE.slop, tablet)).toBe(false);
+      expect(neverStartsByItself(1000, tablet)).toBe(false);
+    });
+  });
+
   // The navigator runs these on the UI thread inside gesture callbacks.
   it('every rule is marked to run on the UI thread', () => {
     for (const fn of [
@@ -177,6 +196,7 @@ describe('swipe rules', () => {
       horizontalRelease,
       backSwipeX,
       backSwipeCloses,
+      neverStartsByItself,
     ]) {
       expect(fn.toString()).toContain("'worklet'");
     }

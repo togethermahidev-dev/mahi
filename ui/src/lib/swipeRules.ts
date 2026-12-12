@@ -68,6 +68,19 @@ export function horizontalSwipe(t: Touch): SwipeDecision {
   return 'wait';
 }
 
+/**
+ * Whether a pan with this start distance can never be started by the phone on this screen: the
+ * distance is longer than a drag corner to corner. A pan that decides for itself must never be
+ * started by the phone (selfDecidingPan).
+ */
+export function neverStartsByItself(
+  minDistance: number,
+  screen: { width: number; height: number }
+): boolean {
+  'worklet';
+  return minDistance > Math.hypot(screen.width, screen.height);
+}
+
 /** The Feed list counts as at its top within its first 2px, or while pulled down past it. */
 export function atListTop(offsetY: number): boolean {
   'worklet';
