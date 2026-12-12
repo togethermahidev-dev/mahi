@@ -316,6 +316,11 @@ the late post either way once migration `20261111100000_late_posts_and_60_hour_t
 always shows "Posted 2 days late" to everyone. Switch it on only after that migration is live. A late post earns a
 point once `20261111110000_quiet_posts_and_late_points` is live.
 
+**Share your profile:** `profile-links` (**default off in code**, added 2026-12-12, not released yet, not yet
+created in PostHog). On: Settings → Friends shows "Share your profile" (the phone's share sheet) and "Copy profile
+link", both with `togethermahi.com/u/<username>`. Off: neither row shows. Profile links that arrive still open the
+profile either way. Switch it on only after the website with the /u/ page is deployed.
+
 **A quiet post after 3 days with no tag:** `quiet-posts` (**default off in code**, added 2026-11-11, not released yet,
 not yet created in PostHog). On: when you have posted before, have nothing to answer and your last post was 3 days
 ago, the camera opens for one post ("Nobody has tagged you for 3 days. Post one yourself."), and the locked feed says

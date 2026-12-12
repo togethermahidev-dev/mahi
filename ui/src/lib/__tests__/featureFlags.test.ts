@@ -105,7 +105,7 @@ it('the twenty switches made standard on 2026-10-15 are gone', () => {
 });
 
 // The switches still in the code (twelve on 2026-10-15, late-posts and quiet-posts added 2026-11-11,
-// social-invites, recent-searches and push-actions 2026-12-12).
+// social-invites, recent-searches, push-actions and profile-links 2026-12-12).
 it('keeps exactly the remaining switches', () => {
   expect([...FEATURE_FLAGS].sort()).toEqual(
     [
@@ -117,6 +117,7 @@ it('keeps exactly the remaining switches', () => {
       'late-posts',
       'live-activity',
       'native-short-sheets',
+      'profile-links',
       'purchases',
       'push-actions',
       'push-core',
@@ -165,6 +166,7 @@ describe('default-off flags', () => {
       'social-invites',
       'recent-searches',
       'push-actions',
+      'profile-links',
     ];
     for (const key of on) expect(flagDefaultOn(key)).toBe(true);
   });

@@ -15,6 +15,8 @@ import DeleteAccountSheet from '@/components/DeleteAccountSheet';
 import MyInvitesSheet from '@/components/MyInvitesSheet';
 import FindMatesSheet from '@/components/FindMatesSheet';
 import { hasNativeContacts } from '@/lib/contactsModule';
+import { canCopyLink } from '@/lib/copyLink';
+import { copyProfileLink, shareProfile } from '@/lib/shareProfile';
 import { NativeIcon } from '@/components/ScreenIcons';
 import { SETTINGS_MARKS, type SettingsMark } from '@/lib/settingsControls';
 import CountBadge from '@/components/CountBadge';
@@ -120,6 +122,10 @@ function Sheet({
   // "Find friends in your contacts" (build 13+, no switch).
   const contactsFinder = hasNativeContacts();
   const [findMatesOpen, setFindMatesOpen] = useState(false);
+  // Share your profile / Copy profile link (switch `profile-links`, off until the website's /u/
+  // page is live).
+  const profileLinks = useFeatureFlag('profile-links');
+  const username = useUserStore((s) => s.profile?.username) ?? null;
   // The page behind "Security and privacy": privacy controls, then account access.
   const [securityOpen, setSecurityOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -269,6 +275,22 @@ function Sheet({
                 onPress={() => setInvitesOpen(true)}
                 dark={dark}
               />
+              {profileLinks && username ? (
+                <Row
+                  title="Share your profile"
+                  detail="Send a link that opens your profile"
+                  onPress={() => void shareProfile(username)}
+                  dark={dark}
+                />
+              ) : null}
+              {profileLinks && username && canCopyLink() ? (
+                <Row
+                  title="Copy profile link"
+                  detail={`togethermahi.com/u/${username}`}
+                  onPress={() => copyProfileLink(username)}
+                  dark={dark}
+                />
+              ) : null}
             </Section>
 
             <Section title="Preferences" dark={dark}>

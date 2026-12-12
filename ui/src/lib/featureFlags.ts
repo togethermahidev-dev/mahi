@@ -49,6 +49,8 @@ export const FEATURE_FLAGS = [
   'recent-searches', // before you type, search shows the people you opened from search, newest first (on 2026-12-12; off: the usual "Find friends" line)
   // Native pieces for build 15 (2026-12-12)
   'push-actions', // (on 2026-12-12) buttons under a push: Open camera on a tag, Post a workout on a missed tag, View profile on a push about a person; each only opens a screen (off: the buttons are taken away)
+  // Links (2026-12-12)
+  'profile-links', // Settings → Share your profile and Copy profile link (on 2026-12-12; the links need the website's /u/ page, deployed before the 1.0.0 build)
 ] as const;
 
 /** A known PostHog feature flag key. */
