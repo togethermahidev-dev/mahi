@@ -46,6 +46,7 @@ import { env } from '@/lib/env';
 import { FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
 import { COLORS, ALPHA, BORDER_WIDTH, RADIUS, SIZE, SPACE } from '@/constants/tokens';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
+import { ChoiceChip } from '@/components/NativeChoice';
 
 const SUPABASE_URL = env.supabaseUrl;
 
@@ -942,25 +943,37 @@ export default function CreateAccountSheet({
                 {GOALS.map((g) => {
                   const selected = fitnessGoals.includes(g);
                   return (
-                    <Pressable
+                    <ChoiceChip
                       key={g}
-                      style={({ pressed }) => [
-                        styles.goalPill,
-                        selected
-                          ? { backgroundColor: text }
-                          : {
-                              backgroundColor: 'transparent',
-                              borderWidth: BORDER_WIDTH.w1_5,
-                              borderColor: text,
-                            },
-                        pressed && styles.pressed,
-                      ]}
-                      onPress={() => toggleGoal(g)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: selected }}
-                    >
-                      <Text style={[styles.goalText, { color: selected ? bg : text }]}>{g}</Text>
-                    </Pressable>
+                      label={g}
+                      selected={selected}
+                      onChange={() => toggleGoal(g)}
+                      dark={dark}
+                      fg={text}
+                      bg={bg}
+                      fallback={
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.goalPill,
+                            selected
+                              ? { backgroundColor: text }
+                              : {
+                                  backgroundColor: 'transparent',
+                                  borderWidth: BORDER_WIDTH.w1_5,
+                                  borderColor: text,
+                                },
+                            pressed && styles.pressed,
+                          ]}
+                          onPress={() => toggleGoal(g)}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: selected }}
+                        >
+                          <Text style={[styles.goalText, { color: selected ? bg : text }]}>
+                            {g}
+                          </Text>
+                        </Pressable>
+                      }
+                    />
                   );
                 })}
               </View>
