@@ -24,7 +24,8 @@ import { useOpenTags } from '@/hooks/useOpenTags';
 import { loadScreens } from '@/lib/screensModule';
 import { useFeedStore } from '@/store';
 import { loadExpoSymbols } from '@/lib/symbolModule';
-import { COLORS, ICON_SIZE, SIZE } from '@/constants/tokens';
+import { nextTabIcons } from '@/lib/tabIconWait';
+import { COLORS, ICON_SIZE, NATIVE_ICONS, SIZE } from '@/constants/tokens';
 
 /**
  * iPhone: the Camera tab is Mahi blue even when not selected, and larger when it is (owner,
@@ -211,18 +212,25 @@ function RoomProbe({ onRoom }: { onRoom: (room: number) => void }) {
  * native loader). null until ready. The bar takes images (or icons built into the app), so the
  * font's character is drawn once per tab; a build that can't draw it shows the titles alone.
  */
-function useAndroidIcons(): Record<TabKey, ImageSourcePropType | null> | null {
+type TabIcons = Record<TabKey, ImageSourcePropType | null>;
+
+/** Every tab without an icon: the bar shows the titles alone. */
+const TITLES_ONLY = Object.fromEntries(NATIVE_TABS.map((t) => [t.key, null])) as TabIcons;
+
+function useAndroidIcons(): TabIcons | null {
   // No font loader in this build: the bar shows the titles alone, straight away.
-  const [icons, setIcons] = useState<Record<TabKey, ImageSourcePropType | null> | null>(() =>
-    Platform.OS === 'android' && !loadExpoSymbols()
-      ? { camera: null, feed: null, messages: null, profile: null }
-      : null
+  const [icons, setIcons] = useState<TabIcons | null>(() =>
+    Platform.OS === 'android' && !loadExpoSymbols() ? TITLES_ONLY : null
   );
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const symbols = loadExpoSymbols();
     if (!symbols) return;
     let live = true;
+    // Drawing too slow, or never finishing: titles only, so the app is never stuck blank.
+    const wait = setTimeout(() => {
+      if (live) setIcons((now) => nextTabIcons(now, { kind: 'timeout', titlesOnly: TITLES_ONLY }));
+    }, NATIVE_ICONS.tabWaitMs);
     Promise.all(
       NATIVE_TABS.map((t) =>
         symbols
@@ -231,17 +239,15 @@ function useAndroidIcons(): Record<TabKey, ImageSourcePropType | null> | null {
       )
     ).then((sources) => {
       if (!live) return;
-      const next = { camera: null, feed: null, messages: null, profile: null } as Record<
-        TabKey,
-        ImageSourcePropType | null
-      >;
+      const next: TabIcons = { ...TITLES_ONLY };
       NATIVE_TABS.forEach((t, i) => {
         next[t.key] = sources[i];
       });
-      setIcons(next);
+      setIcons((now) => nextTabIcons(now, { kind: 'ready', icons: next }));
     });
     return () => {
       live = false;
+      clearTimeout(wait);
     };
   }, []);
   return icons;

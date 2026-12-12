@@ -929,3 +929,8 @@ export function materialGlyphStyle(fontFamily: string, size: number) {
     includeFontPadding: false,
   } as const;
 }
+
+/** Android's tab bar: the longest it waits (ms) for its icons before showing titles only. */
+export const NATIVE_ICONS = {
+  tabWaitMs: 1500,
+} as const;
