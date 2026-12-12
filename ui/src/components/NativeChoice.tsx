@@ -6,14 +6,15 @@
  * - `ChoiceMark`: the mark in a radio or checkbox row. The row stays ours (its press, its
  *   VoiceOver / TalkBack role, label and state); the mark only shows the state, so it takes no
  *   touches and is hidden from screen readers.
- * - `ChoiceChip`: a chip you switch on and off (fitness goals). The phone's own control does it all.
+ * - `ChoiceChip`: a chip you switch on and off (fitness goals), on Android. The phone's own control
+ *   does it all; an iPhone keeps our pill (a chosen goal is a solid black or white fill).
  * - `CameraSegments`, `CameraChip`: Photo / Video, the lens and location over the camera (Android;
  *   on an iPhone the glass pills stay).
  * Apple's hosts ignore the safe areas (they sit among our views); Material's hosts (`MaterialHost`)
  * have no safe areas but move for the keyboard unless told not to, so each one is told not to.
  */
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type Insets } from 'react-native';
 import { hasNativeControls, loadCompose, loadSwiftUI } from '@/lib/expoUiModule';
 import { choiceDraw, segmentSpoken, type ChoiceDraw, type ChoicePlace } from '@/lib/nativeChoices';
 import { TYPOGRAPHY } from '@/constants/typography';
@@ -122,8 +123,8 @@ export function ChoiceMark({
 }
 
 /**
- * A chip you switch on and off. iPhone: Apple's toggle drawn as a button. Android: Material's
- * filter chip. On, it fills with `fg` and its words turn `bg`, like ours.
+ * A chip you switch on and off. Android: Material's filter chip; on, it fills with `fg` and its
+ * words turn `bg`, like ours. An iPhone keeps our pill: Apple's toggle button only tints pale.
  */
 export function ChoiceChip({
   label,
@@ -142,31 +143,11 @@ export function ChoiceChip({
   bg: string;
   fallback: React.ReactNode;
 }): React.JSX.Element {
+  // An iPhone keeps our pill (src/lib/nativeChoices.ts): a chosen goal is a solid fill.
   const draw = choiceDrawHere('chip');
   const scheme = dark ? 'dark' : 'light';
   const type = TYPOGRAPHY.filterLabel;
-  if (draw === 'apple') {
-    const swift = loadSwiftUI();
-    if (swift) {
-      const { Host, Toggle } = swift.ui;
-      const { buttonStyle, font, tint, toggleStyle } = swift.modifiers;
-      return (
-        <Host matchContents colorScheme={scheme} ignoreSafeArea="all">
-          <Toggle
-            isOn={selected}
-            label={label}
-            onIsOnChange={onChange}
-            modifiers={[
-              toggleStyle('button'),
-              buttonStyle('bordered'),
-              tint(fg),
-              font({ family: type.fontFamily, size: type.fontSize }),
-            ]}
-          />
-        </Host>
-      );
-    }
-  } else if (draw === 'material') {
+  if (draw === 'material') {
     const compose = loadCompose();
     if (compose) {
       const { Host: MaterialHost, FilterChip, Text } = compose.ui;
@@ -236,7 +217,7 @@ export function CameraSegments<K extends string>({
   const type = TYPOGRAPHY.captionMedium;
   const c = CAMERA_COLORS;
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={groupLabel}>
+    <View accessible={false} accessibilityRole="radiogroup" accessibilityLabel={groupLabel}>
       <MaterialHost matchContents colorScheme="dark" ignoreSafeAreaKeyboardInsets>
         <SingleChoiceSegmentedButtonRow modifiers={[height(NATIVE_CHOICE.cameraHeight)]}>
           {segments.map((s) => (
@@ -279,6 +260,7 @@ export function CameraChip({
   selected,
   onChange,
   disabled,
+  hitSlop,
   fallback,
 }: {
   label: string;
@@ -287,50 +269,64 @@ export function CameraChip({
   selected: boolean;
   onChange: () => void;
   disabled: boolean;
+  /** The extra touch room our pill had. */
+  hitSlop?: Insets;
   fallback: React.ReactNode;
 }): React.JSX.Element {
   const compose = choiceDrawHere('camera') === 'material' ? loadCompose() : null;
   if (!compose) return <>{fallback}</>;
   const { Host: MaterialHost, FilterChip, Text } = compose.ui;
-  const { fillMaxWidth, height, semantics } = compose.modifiers;
+  const { fillMaxWidth, height } = compose.modifiers;
   const type = TYPOGRAPHY.chipLabel;
   const c = CAMERA_COLORS;
+  // The press, its extra touch room and what screen readers hear are ours, as on our pill; the
+  // phone's chip only draws (no touches of its own, so a tap never toggles twice).
   return (
-    <MaterialHost
-      matchContents={{ vertical: true }}
-      colorScheme="dark"
-      ignoreSafeAreaKeyboardInsets
-      style={styles.grow}
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={spoken}
+      accessibilityState={{ checked: selected, disabled }}
+      hitSlop={hitSlop}
+      disabled={disabled}
+      onPress={onChange}
+      style={({ pressed }) => [styles.grow, pressed && styles.pressed]}
     >
-      <FilterChip
-        selected={selected}
-        onClick={onChange}
-        enabled={!disabled}
-        colors={{
-          containerColor: c.wash,
-          labelColor: c.words,
-          selectedContainerColor: c.chosen,
-          selectedLabelColor: c.chosenWords,
-        }}
-        border={{ color: selected ? c.chosen : c.edge }}
-        modifiers={[
-          fillMaxWidth(),
-          height(NATIVE_CHOICE.cameraHeight),
-          semantics({ contentDescription: spoken }),
-        ]}
+      <View
+        pointerEvents="none"
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
       >
-        <FilterChip.Label>
-          <Text
-            style={{ ...composeText(type), textAlign: 'center' }}
-            maxLines={1}
-            overflow="ellipsis"
-            modifiers={[fillMaxWidth()]}
+        <MaterialHost
+          matchContents={{ vertical: true }}
+          colorScheme="dark"
+          ignoreSafeAreaKeyboardInsets
+        >
+          <FilterChip
+            selected={selected}
+            colors={{
+              containerColor: c.wash,
+              labelColor: c.words,
+              selectedContainerColor: c.chosen,
+              selectedLabelColor: c.chosenWords,
+            }}
+            border={{ color: selected ? c.chosen : c.edge }}
+            modifiers={[fillMaxWidth(), height(NATIVE_CHOICE.cameraHeight)]}
           >
-            {label}
-          </Text>
-        </FilterChip.Label>
-      </FilterChip>
-    </MaterialHost>
+            <FilterChip.Label>
+              <Text
+                style={{ ...composeText(type), textAlign: 'center' }}
+                maxLines={1}
+                overflow="ellipsis"
+                modifiers={[fillMaxWidth()]}
+              >
+                {label}
+              </Text>
+            </FilterChip.Label>
+          </FilterChip>
+        </MaterialHost>
+      </View>
+    </Pressable>
   );
 }
 
@@ -343,5 +339,8 @@ const styles = StyleSheet.create({
   },
   grow: {
     flex: 1,
+  },
+  pressed: {
+    opacity: ALPHA.a80,
   },
 });

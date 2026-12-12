@@ -1126,6 +1126,7 @@ function DualPhotoPreview({
                 selected={locationEnabled}
                 onChange={onToggleLocation}
                 disabled={isUploading}
+                hitSlop={SLOP_PILL}
                 fallback={
                   <PressScale
                     accessibilityRole="switch"

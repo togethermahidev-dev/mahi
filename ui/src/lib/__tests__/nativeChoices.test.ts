@@ -15,9 +15,14 @@ describe('who draws a choice', () => {
     }
   });
 
-  it("is Apple's on an iPhone for list rows and chips", () => {
+  it("is Apple's on an iPhone for list rows", () => {
     expect(choiceDraw({ place: 'list', platform: 'ios', hasNative: true })).toBe('apple');
-    expect(choiceDraw({ place: 'chip', platform: 'ios', hasNative: true })).toBe('apple');
+  });
+
+  // Black and white: a chosen goal is a solid black or white fill with reversed words. Apple's
+  // toggle button only tints itself pale, so the iPhone keeps our pill.
+  it('keeps our own goal chips on an iPhone', () => {
+    expect(choiceDraw({ place: 'chip', platform: 'ios', hasNative: true })).toBe('ours');
   });
 
   it("is Material's on Android for list rows, chips and the camera's pills", () => {
@@ -105,10 +110,21 @@ describe("the camera's segments on the phone's own control", () => {
   const component = readFileSync(join(src, 'components/NativeChoice.tsx'), 'utf8');
   const camera = readFileSync(join(src, 'screens/CameraScreen.tsx'), 'utf8');
 
-  it('sit in a radio group named for screen readers', () => {
-    expect(component).toMatch(
-      /<View[^>]*accessibilityRole="radiogroup"[^>]*accessibilityLabel=\{groupLabel\}/
-    );
+  // Named, but not a stop of its own: TalkBack still moves straight to the buttons inside.
+  it('sit in a radio group named for screen readers that takes no focus itself', () => {
+    const group = component.match(/<View[^>]*accessibilityRole="radiogroup"[^>]*>/)?.[0] ?? '';
+    expect(group).toMatch(/accessibilityLabel=\{groupLabel\}/);
+    expect(group).toMatch(/accessible=\{false\}/);
+  });
+
+  // Our pill reached a little further up and down (SLOP_PILL); the phone's chip does too, and
+  // keeps the pill's switch role, name and state for screen readers.
+  it("give the location chip the old pill's extra touch room and its switch role", () => {
+    expect(camera).toMatch(/<CameraChip[^>]*hitSlop=\{SLOP_PILL\}/);
+    const press = component.match(/<Pressable[^>]*accessibilityRole="switch"[^>]*>/)?.[0] ?? '';
+    expect(press).toMatch(/hitSlop=\{hitSlop\}/);
+    expect(press).toMatch(/accessibilityLabel=\{spoken\}/);
+    expect(press).toMatch(/checked: selected/);
   });
 
   it('pass each segment through segmentSpoken, so its hint is read', () => {

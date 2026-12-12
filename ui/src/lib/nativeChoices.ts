@@ -5,8 +5,10 @@
  * - 'material': Material 3 on an Android build that has them.
  * - 'ours': the app-drawn control, unchanged. Every build without the native module (OTA updates
  *   reach those too), the web, the camera's glass pills on an iPhone (they keep their Liquid Glass
- *   look over the live picture), and the points bar on both phones (it fills each time the profile
- *   opens; Material's bar can't animate its fill from here, so it would jump).
+ *   look over the live picture), the goal chips on an iPhone (a chosen goal is a solid black or
+ *   white fill; Apple's toggle button only tints itself pale), and the points bar on both phones
+ *   (it fills each time the profile opens; Material's bar can't animate its fill from here, so it
+ *   would jump).
  * Places: 'list' = radio and checkbox rows (Delete account, Public / Private); 'chip' = the fitness
  * goal chips; 'camera' = Photo / Video, lens and location over the camera; 'progress' = the points
  * bar. Pure, so it runs under the node-only tests; the views are src/components/NativeChoice.tsx.
@@ -25,7 +27,7 @@ export function choiceDraw({
 }): ChoiceDraw {
   if (!hasNative || place === 'progress') return 'ours';
   if (platform === 'android') return 'material';
-  if (platform === 'ios') return place === 'camera' ? 'ours' : 'apple';
+  if (platform === 'ios') return place === 'list' ? 'apple' : 'ours';
   return 'ours';
 }
 
