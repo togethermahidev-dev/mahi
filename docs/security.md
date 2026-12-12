@@ -224,7 +224,14 @@ unchecked one was checked in the code; fixes below are on branch sdk-58 with tes
 | Builds uploaded untracked local files (S-105); ignore list missed env, key and package files (S-091) | Medium | Builds only from commits; ignore list widened | Built (6bdc8da) |
 | CI actions pinned by tag (S-076) | Low | Pinned to commit hashes; a step refuses unpinned ones | Built |
 | One version's builds on SDK 55 and 57, so updates crossed native SDKs (new lesson S-117) | High | Release check refuses updates while a version spans SDKs; version 1.0.0 for the next build (owner) | Built (89aac4b, 3923433) |
-| App lessons S-033, S-034, S-040, S-046, S-073, S-079, S-083, S-084, S-112, S-114 | — | Being checked and fixed | In progress |
+| Uploaded photos and videos could carry where they were taken: the profile photo kept it when already small, and nothing on the server strips it (S-040) | Medium | Profile photo always saved again (9ed3ffb); server strips location from every upload to posts and avatars | App fixed; server part in progress |
+| The delete screen promised "we keep only your reason" while analytics kept past activity (S-034) | Medium | Analytics person deleted with the account; wording made exactly true | In progress |
+| The guard didn't stop printing key files, `git show` of key files, or folder-wide searches reaching .env files (S-073) | Medium | Three rules added to the standard guard kit, with examples; copied here | Fixed 2026-12-12 (local guard) |
+| Every session sent performance data to crash reporting, so the monthly quota could run out (S-079) | Low | A tenth of sessions in the store app, all on test lanes (7d02b07); spike protection and a key rate limit are console settings | App fixed; console settings are the owner's |
+| Live updates' public access setting and the crash key's rate limit live in consoles, not code (S-083, S-084) | Low | Owner checks: database Realtime settings keep public access off; crash reporting key gets a rate limit | Owner to check |
+| Push script accepted any recent file as a backup, so a schema-only dump let a push through (review) | Medium | Needs a schema and data dump pair from one run, both non-empty, under an hour old (81e355d) | Fixed |
+| The pinned-actions check refused local actions and quoted names (review) | Low | Accepts local, quoted and digest-pinned images; hashes checked against the releases (e651fe4) | Fixed |
+| Lessons S-033, S-046, S-112, S-114 | — | Checked: fine (one person per notice; own-account deletion after a typed confirm; backfills use non-null data; push reads the live migration list) | Checked |
 
 ### 2026-12-12: Expo SDK 58 and package updates (branch sdk-58, not built)
 
