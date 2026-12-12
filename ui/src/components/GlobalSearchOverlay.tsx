@@ -12,13 +12,21 @@ import {
   useWindowDimensions,
   Keyboard,
   PanResponder,
+  Alert,
   type TextInputInstance,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SearchIcon } from '@/components/ScreenIcons';
-import { searchProfiles, type ProfileSearchResult } from '@/api';
+import {
+  addRecentSearch,
+  clearRecentSearches,
+  getRecentSearches,
+  removeRecentSearch,
+  searchProfiles,
+  type ProfileSearchResult,
+} from '@/api';
 import { useInviteAMate } from '@/components/ShareSheet';
 import PointsBadge from '@/components/PointsBadge';
 import Avatar from '@/components/Avatar';
@@ -42,19 +50,24 @@ import {
   WAIT,
   withAlpha,
 } from '@/constants/tokens';
-import { FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
+import { FIELD_TEXT, GLYPH, TYPOGRAPHY } from '@/constants/typography';
 import { useCoverRail } from '@/hooks/useChrome';
 import { themeColors } from '@/hooks/useAppTheme';
 import { INVITE_BUTTON } from '@/lib/tagSlots';
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { emptySearchView, withoutPerson, type RecentStatus } from '@/lib/recentSearches';
 
 function UserRow({
   item,
   dark,
   onPress,
+  onRemove,
 }: {
   item: ProfileSearchResult;
   dark: boolean;
   onPress: () => void;
+  /** A recent search: the cross takes them off the list. */
+  onRemove?: () => void;
 }) {
   const text = dark ? COLORS.offWhite : COLORS.offBlack;
   const { muted, border } = themeColors(dark);
@@ -90,6 +103,17 @@ function UserRow({
       {/* No "0 points" next to anyone: a 0 shows nothing, as on posts. */}
       {item.streak_current ? (
         <PointsBadge points={item.streak_current} style={{ color: muted }} />
+      ) : null}
+      {onRemove ? (
+        <Pressable
+          style={({ pressed }) => [styles.removeBtn, pressed && styles.pressed]}
+          onPress={onRemove}
+          hitSlop={OFFSET.o8}
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${displayName} from recent searches`}
+        >
+          <Text style={[styles.removeText, { color: muted }]}>×</Text>
+        </Pressable>
       ) : null}
     </Pressable>
   );
@@ -137,6 +161,102 @@ export default function GlobalSearchOverlay({
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const currentUserId = useAuthStore((s) => s.user?.id);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Recent searches (switch recent-searches): read fresh from the server each time search opens,
+  // a loading state first; the phone keeps no copy.
+  const recentOn = useFeatureFlag('recent-searches');
+  const [recent, setRecent] = useState<ProfileSearchResult[]>([]);
+  const [recentStatus, setRecentStatus] = useState<RecentStatus>('loading');
+  /** Only the newest read may set the list. */
+  const recentReadRef = useRef(0);
+  /** The save for the profile just opened from search, so the list read after it includes them. */
+  const recentSaveRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const loadRecent = useCallback(async () => {
+    const read = ++recentReadRef.current;
+    setRecent([]);
+    setRecentStatus('loading');
+    await recentSaveRef.current;
+    const { data, error } = await getRecentSearches();
+    if (read !== recentReadRef.current) return;
+    if (error || !data) {
+      console.log('[GlobalSearch] recent searches error |', error?.message);
+      reportError(error ?? new Error('get_recent_searches returned nothing'), {
+        flow: 'search',
+        action: 'getRecentSearches',
+        level: 'warning',
+      });
+      setRecentStatus('failed');
+      return;
+    }
+    setRecent(data.filter((u) => !useBlockStore.getState().isBlocked(u.id)));
+    setRecentStatus('ready');
+  }, []);
+
+  useEffect(() => {
+    if (visible && recentOn) void loadRecent();
+    if (!visible) {
+      recentReadRef.current += 1;
+      setRecent([]);
+      setRecentStatus('loading');
+    }
+  }, [visible, recentOn, loadRecent]);
+
+  const openFromSearch = useCallback(
+    (userId: string) => {
+      Sentry.addBreadcrumb({
+        category: 'search',
+        message: `Profile tapped: ${userId}`,
+        level: 'info',
+      });
+      Keyboard.dismiss();
+      if (recentOn) {
+        recentSaveRef.current = addRecentSearch(userId).then(({ error }) => {
+          if (error) {
+            reportError(error, { flow: 'search', action: 'addRecentSearch', level: 'warning' });
+          }
+        });
+      }
+      setProfileUserId(userId);
+    },
+    [recentOn]
+  );
+
+  const removeRecent = useCallback(
+    (userId: string) => {
+      setRecent((list) => withoutPerson(list, userId));
+      void removeRecentSearch(userId).then(({ error }) => {
+        if (!error) return;
+        reportError(error, { flow: 'search', action: 'removeRecentSearch', level: 'warning' });
+        void loadRecent();
+      });
+    },
+    [loadRecent]
+  );
+
+  const confirmClearRecent = useCallback(() => {
+    Alert.alert('Clear recent searches?', 'You can’t undo this.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear all',
+        style: 'destructive',
+        onPress: () => {
+          setRecent([]);
+          void clearRecentSearches().then(({ error }) => {
+            if (!error) return;
+            reportError(error, { flow: 'search', action: 'clearRecentSearches', level: 'warning' });
+            void loadRecent();
+          });
+        },
+      },
+    ]);
+  }, [loadRecent]);
+
+  const emptyView = emptySearchView({
+    enabled: recentOn,
+    status: recentStatus,
+    count: recent.length,
+  });
 
   // Swipe-up anywhere on the overlay dismisses it (and blocks the gesture
   // from leaking through to the pages behind it).
@@ -365,6 +485,45 @@ export default function GlobalSearchOverlay({
                 )}
               </Pressable>
             </View>
+          ) : !searched && emptyView === 'loading' ? (
+            <View style={styles.centered}>
+              <ActivityIndicator color={muted} accessibilityLabel="Loading recent searches" />
+            </View>
+          ) : !searched && emptyView === 'recent' ? (
+            <FlatList
+              data={recent}
+              keyExtractor={(item) => item.id}
+              ListHeaderComponent={
+                <View style={styles.recentHeader}>
+                  <Text style={[styles.recentTitle, { color: text }]} accessibilityRole="header">
+                    Recent
+                  </Text>
+                  <Pressable
+                    style={({ pressed }) => pressed && styles.pressed}
+                    onPress={confirmClearRecent}
+                    hitSlop={OFFSET.o8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear all recent searches"
+                  >
+                    <Text style={[styles.clearText, { color: text }]}>Clear all</Text>
+                  </Pressable>
+                </View>
+              }
+              renderItem={({ item }) => (
+                <UserRow
+                  item={item}
+                  dark={dark}
+                  onPress={() => openFromSearch(item.id)}
+                  onRemove={() => removeRecent(item.id)}
+                />
+              )}
+              automaticallyAdjustKeyboardInsets
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.list}
+              style={{ maxHeight: windowHeight * LAYOUT.searchResultsHeight }}
+            />
           ) : !searched ? (
             <View style={styles.centered}>
               <Text style={[styles.hintText, { color: muted }]}>
@@ -387,13 +546,7 @@ export default function GlobalSearchOverlay({
                       else onClose();
                       return;
                     }
-                    Sentry.addBreadcrumb({
-                      category: 'search',
-                      message: `Profile tapped: ${item.id}`,
-                      level: 'info',
-                    });
-                    Keyboard.dismiss();
-                    setProfileUserId(item.id);
+                    openFromSearch(item.id);
                   }}
                 />
               )}
@@ -414,7 +567,11 @@ export default function GlobalSearchOverlay({
         <UserProfileScreen
           key={profileUserId}
           userId={profileUserId}
-          onBack={() => setProfileUserId(null)}
+          onBack={() => {
+            setProfileUserId(null);
+            // Back from a profile: the list is read again, so they show at the top.
+            if (recentOn) void loadRecent();
+          }}
           dark={dark}
         />
       ) : null}
@@ -522,5 +679,27 @@ const styles = StyleSheet.create({
   },
   handle: {
     ...TYPOGRAPHY.caption,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: SPACE.s8,
+  },
+  recentTitle: {
+    ...TYPOGRAPHY.sectionHeader,
+  },
+  clearText: {
+    ...TYPOGRAPHY.label,
+  },
+  removeBtn: {
+    minWidth: SIZE.z44,
+    minHeight: SIZE.z44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -SPACE.s12,
+  },
+  removeText: {
+    ...GLYPH.icon,
   },
 });

@@ -11,3 +11,4 @@ export * from './tags';
 export * from './tagSlots';
 export * from './invites';
 export * from './appStatus';
+export * from './recentSearches';

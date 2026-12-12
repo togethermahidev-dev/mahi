@@ -105,7 +105,7 @@ it('the twenty switches made standard on 2026-10-15 are gone', () => {
 });
 
 // The switches still in the code (twelve on 2026-10-15, late-posts and quiet-posts added 2026-11-11,
-// social-invites 2026-12-12).
+// social-invites and recent-searches 2026-12-12).
 it('keeps exactly the remaining switches', () => {
   expect([...FEATURE_FLAGS].sort()).toEqual(
     [
@@ -120,6 +120,7 @@ it('keeps exactly the remaining switches', () => {
       'purchases',
       'push-core',
       'quiet-posts',
+      'recent-searches',
       'siri-shortcuts',
       'social-invites',
       'spotlight',
@@ -150,6 +151,7 @@ describe('default-off flags (video-posts)', () => {
       'late-posts',
       'quiet-posts',
       'social-invites',
+      'recent-searches',
     ]);
   });
 

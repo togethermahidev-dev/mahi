@@ -53,7 +53,7 @@ if (!videoOn) return null;
 - **Default-off flags** (`DEFAULT_OFF_FLAGS` in `featureFlags.ts`: `push-core`, `video-posts`,
   `camera-tap-focus`, `identity-verification`, `purchases`, `auth-google-signin`, `auth-apple-signin`,
   `live-activity`, `control-post-workout`, `siri-shortcuts`, `spotlight`, `native-short-sheets`,
-  `late-posts` and `quiet-posts` — since 2026-10-15 that is every switch left): off
+  `late-posts`, `quiet-posts` and `recent-searches` — since 2026-10-15 that is every switch left): off
   while flags load, off with no PostHog key, off when missing from PostHog — on only when PostHog returns
   `true`. Use this for a feature that must never show, even for a moment on cold start (video posts would
   otherwise be able to ask for the microphone before flags load; the full-screen notifications page would
@@ -61,7 +61,7 @@ if (!videoOn) return null;
 
 ## The flags
 
-12 keys, every one read by code. (Suggested follows have no flag: they are always on. Nor do the 12.12 additions — message requests, caption edits, shared post links and the crew strip are standard for everyone. Nor do the twelve switches removed on 2026-10-07 — see [Removed from code 2026-10-07](#removed-from-code-2026-10-07) — nor `feed-rows` and the twenty switches made standard on 2026-10-15 — see [Removed from code 2026-10-15](#removed-from-code-2026-10-15).)
+15 keys, every one read by code. (Suggested follows have no flag: they are always on. Nor do the 12.12 additions — message requests, caption edits, shared post links and the crew strip are standard for everyone. Nor do the twelve switches removed on 2026-10-07 — see [Removed from code 2026-10-07](#removed-from-code-2026-10-07) — nor `feed-rows` and the twenty switches made standard on 2026-10-15 — see [Removed from code 2026-10-15](#removed-from-code-2026-10-15).)
 
 **Tag loop** (keys map to [tag-loop-plan.md](./tag-loop-plan.md) phases; they hide UI only — server rules
 are switched in the `app_config` table):
@@ -321,6 +321,15 @@ not yet created in PostHog). On: when you have posted before, have nothing to an
 ago, the camera opens for one post ("Nobody has tagged you for 3 days. Post one yourself."), and the locked feed says
 "Post". It tags 3 and earns a point. Off: the camera keeps "Waiting for your next tag". The server allows the post
 either way once migration `20261111110000_quiet_posts_and_late_points` is live. Switch it on only after that.
+
+**Recent searches:** `recent-searches` (**default off in code**, added 2026-12-12, not released yet, not yet
+created in PostHog). On: before you type, search shows the people you opened from search, newest first, with
+their current names and photos; tap one to open their profile, the × takes one off, "Clear all" asks first
+(the phone's own alert) and empties the list. The list is kept on the server and read fresh each time search
+opens (a loading state, then the list); the phone keeps no copy. Anyone blocked either way and banned accounts
+are left out; private accounts stay in, as search shows them. Off: the usual "Find friends" line. Needs
+migration `20261212100800_recent_searches` live first. `ui/src/components/GlobalSearchOverlay.tsx`,
+`ui/src/api/recentSearches.ts`, `ui/src/lib/recentSearches.ts`.
 
 **The phone's own short sheet:** `native-short-sheets` (**default off in code**, added 2026-10-10; owner, on
 Invite a friend: "The sheet have like a weird overlay does it use the native sheet?"). On, on an iPhone build
