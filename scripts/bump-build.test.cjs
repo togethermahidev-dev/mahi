@@ -45,3 +45,23 @@ test('an OTA leaves the recorded SDK alone', () => {
   const withSdk = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 57;\n`;
   assert.match(bumpOta(withSdk).ota, /NATIVE_SDK = 57;/);
 });
+
+// Every build of one version shares a runtime: the SDKs its builds were made on are kept, so the
+// release check can refuse an update that would reach phones on two different SDKs.
+const withVersion = `  version: '0.1.0',\n${config}`;
+
+test('a new build on another SDK adds it to the SDKs of this version', () => {
+  const otaText = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 57;\nexport const RUNTIME_SDKS = '0.1.0:57';\n`;
+  assert.match(bumpBuild(withVersion, otaText, undefined, 58).ota, /RUNTIME_SDKS = '0\.1\.0:57,58';/);
+});
+
+test('a new build on the same SDK keeps the list as it is', () => {
+  const otaText = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 58;\nexport const RUNTIME_SDKS = '0.1.0:58';\n`;
+  assert.match(bumpBuild(withVersion, otaText, undefined, 58).ota, /RUNTIME_SDKS = '0\.1\.0:58';/);
+});
+
+test('the first build of a new version starts the list again', () => {
+  const otaText = `export const OTA_NUMBER = 9;\nexport const NATIVE_SDK = 57;\nexport const RUNTIME_SDKS = '0.1.0:57';\n`;
+  const newVersion = withVersion.replace("'0.1.0'", "'1.0.0'");
+  assert.match(bumpBuild(newVersion, otaText, undefined, 58).ota, /RUNTIME_SDKS = '1\.0\.0:58';/);
+});

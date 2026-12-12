@@ -204,3 +204,35 @@ test('a native build is refused while any Expo package is behind its SDK', () =>
 test('a missing record of the build SDK is refused, not guessed', () => {
   assert.match(sdkProblems({ installedSdk: 58, nativeSdk: null, release: false, expoCheck: { ok: true } }).join(' '), /NATIVE_SDK/);
 });
+
+test('an update is refused while builds of this version were made on two SDKs', () => {
+  const found = sdkProblems({
+    installedSdk: 58, nativeSdk: 58, release: false, expoCheck: { ok: true },
+    version: '0.1.0', runtimeSdks: '0.1.0:57,58',
+  });
+  assert.strictEqual(found.length, 1);
+  assert.match(found[0], /0\.1\.0/);
+  assert.match(found[0], /57 and 58/);
+  assert.match(found[0], /version/);
+});
+
+test('an update is fine when every build of this version is on one SDK', () => {
+  assert.deepStrictEqual(
+    sdkProblems({ installedSdk: 58, nativeSdk: 58, release: false, expoCheck: { ok: true }, version: '0.1.0', runtimeSdks: '0.1.0:58' }),
+    []
+  );
+});
+
+test('a list kept for an older version does not block the new version', () => {
+  assert.deepStrictEqual(
+    sdkProblems({ installedSdk: 58, nativeSdk: 58, release: false, expoCheck: { ok: true }, version: '1.0.0', runtimeSdks: '0.1.0:57,58' }),
+    []
+  );
+});
+
+test('a native build is not refused by the two-SDK rule (it is the way out after a version change)', () => {
+  assert.deepStrictEqual(
+    sdkProblems({ installedSdk: 58, nativeSdk: 58, release: true, expoCheck: { ok: true }, version: '0.1.0', runtimeSdks: '0.1.0:57,58' }),
+    []
+  );
+});

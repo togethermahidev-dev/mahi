@@ -22,6 +22,20 @@ const IOS_RE = /buildNumber:\s*'(\d+)'/;
 const ANDROID_RE = /versionCode:\s*(\d+)/;
 const OTA_RE = /OTA_NUMBER\s*=\s*(\d+);/;
 const SDK_RE = /NATIVE_SDK\s*=\s*(\d+);/;
+const RUNTIME_SDKS_RE = /RUNTIME_SDKS\s*=\s*'([^']*)';/;
+const VERSION_RE = /version:\s*'([^']+)'/;
+
+/**
+ * The SDKs this version's builds were made on, as 'version:sdk,sdk'. Every build of one version
+ * shares a runtime, so an update reaches all of them; a new version starts the list again.
+ */
+function nextRuntimeSdks(current, version, sdk) {
+  const [listVersion, list = ''] = (current || '').split(':');
+  if (listVersion !== version) return `${version}:${sdk}`;
+  const sdks = list.split(',').filter(Boolean).map(Number);
+  if (!sdks.includes(sdk)) sdks.push(sdk);
+  return `${version}:${sdks.join(',')}`;
+}
 
 function readNumber(text, re, what) {
   const m = re.exec(text);
@@ -46,8 +60,17 @@ function bumpBuild(configText, otaText, target, sdk) {
     config: configText
       .replace(IOS_RE, `buildNumber: '${build}'`)
       .replace(ANDROID_RE, `versionCode: ${build}`),
-    ota: (sdk === undefined ? otaText : otaText.replace(SDK_RE, `NATIVE_SDK = ${sdk};`)).replace(OTA_RE, 'OTA_NUMBER = 0;'),
+    ota: recordSdk(configText, otaText, sdk).replace(OTA_RE, 'OTA_NUMBER = 0;'),
   };
+}
+
+function recordSdk(configText, otaText, sdk) {
+  if (sdk === undefined) return otaText;
+  let out = otaText.replace(SDK_RE, `NATIVE_SDK = ${sdk};`);
+  const version = VERSION_RE.exec(configText)?.[1];
+  const listed = RUNTIME_SDKS_RE.exec(out);
+  if (version && listed) out = out.replace(RUNTIME_SDKS_RE, `RUNTIME_SDKS = '${nextRuntimeSdks(listed[1], version, sdk)}';`);
+  return out;
 }
 
 /** An OTA update: counter + 1. */

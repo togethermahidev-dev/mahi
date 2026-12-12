@@ -229,3 +229,11 @@ export const OTA_NUMBER = 1;
  * one version shares a runtime, so it would reach phones whose native side doesn't match.
  */
 export const NATIVE_SDK = 57;
+
+/**
+ * The Expo SDKs this version's native builds were made on ('version:sdk,sdk'), kept by
+ * pnpm release:prepare. Every build of one version shares a runtime, so an update reaches all of
+ * them: with two or more SDKs listed, release-check refuses every update until the version changes.
+ * 0.1.0: build 10 was made on SDK 55, builds 12–14 on SDK 57.
+ */
+export const RUNTIME_SDKS = '0.1.0:55,57';

@@ -121,8 +121,10 @@ function numberProblems(n, { release = false } = {}) {
  * would crash them (its JavaScript expects native code they don't have). `nativeSdk` is the SDK the
  * newest native build was made with (NATIVE_SDK in ui/src/constants/ota.ts, set by release:prepare).
  * A native build also needs every Expo package on the version its SDK expects (expo install --check).
+ * `runtimeSdks` ('version:sdk,sdk', RUNTIME_SDKS in ota.ts, kept by release:prepare) lists the SDKs this
+ * version's builds were made on: two or more means no update can be safe for all of them.
  */
-function sdkProblems({ installedSdk, nativeSdk, release = false, expoCheck = { ok: true } }) {
+function sdkProblems({ installedSdk, nativeSdk, release = false, expoCheck = { ok: true }, version, runtimeSdks }) {
   const out = [];
   if (!Number.isInteger(nativeSdk)) {
     out.push('ui/src/constants/ota.ts has no NATIVE_SDK (the Expo SDK of the newest native build). Add it; never guess.');
@@ -132,6 +134,14 @@ function sdkProblems({ installedSdk, nativeSdk, release = false, expoCheck = { o
     out.push(
       `This code is on Expo SDK ${installedSdk} but the newest native build was made on SDK ${nativeSdk}. ` +
         `An update from it would crash those phones. Make the native build first (pnpm release:prepare, then the build).`
+    );
+  const [listVersion, list = ''] = (runtimeSdks || '').split(':');
+  const sdks = [...new Set(list.split(',').filter(Boolean).map(Number))];
+  if (!release && version && listVersion === version && sdks.length > 1)
+    out.push(
+      `Builds of version ${version} were made on Expo SDK ${sdks.slice(0, -1).join(', ')} and ${sdks[sdks.length - 1]}, and they share one runtime: ` +
+        `an update would reach phones on every one of them and crash those on the other SDK. ` +
+        `No update for this version. The owner changes the version, then a new build, before the next update.`
     );
   if (release && !expoCheck.ok)
     out.push(
@@ -219,7 +229,8 @@ function main() {
     const r = require('child_process').spawnSync('npx', ['expo', 'install', '--check'], { cwd: APP, encoding: 'utf8' });
     expoCheck = { ok: r.status === 0, output: `${r.stdout || ''}${r.stderr || ''}`.split('\n').filter((l) => / - expected version/.test(l)).join('\n') };
   }
-  found.push(...sdkProblems({ installedSdk, nativeSdk: sdkMatch ? Number(sdkMatch[1]) : null, release, expoCheck }));
+  const runtimeSdks = /RUNTIME_SDKS\s*=\s*'([^']*)';/.exec(otaText)?.[1];
+  found.push(...sdkProblems({ installedSdk, nativeSdk: sdkMatch ? Number(sdkMatch[1]) : null, release, expoCheck, version: config.version, runtimeSdks }));
   console.log(`Expo SDK ........... code ${installedSdk} · newest build ${sdkMatch ? sdkMatch[1] : '?'}`);
 
   const highest = gates.reduce((a, b) => (compare(b.version, a) > 0 ? b.version : a), '0.0.0');
