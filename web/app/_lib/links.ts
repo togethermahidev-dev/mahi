@@ -18,7 +18,7 @@
 const APP_STORE_URL = 'https://apps.apple.com/gb/search?term=Mahi%20fitness';
 const PLAY_STORE_URL = 'https://play.google.com/store/search?q=Mahi%20fitness&c=apps';
 
-const SITE = 'https://togethermahi.com';
+export const SITE = 'https://togethermahi.com';
 
 /**
  * Mahi's App Store id (the number in its apps.apple.com link). Null until the app has a listing:
