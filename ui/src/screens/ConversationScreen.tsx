@@ -12,6 +12,8 @@ import {
   ActivityIndicator,
   Alert,
   useWindowDimensions,
+  type FlatListInstance,
+  type TextInputInstance,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -158,8 +160,8 @@ function Conversation({
     if (!draft) void useConversationStore.getState().refreshNewest(convo.id);
   };
 
-  const flatListRef = useRef<FlatList>(null);
-  const inputRef = useRef<TextInput>(null);
+  const flatListRef = useRef<FlatListInstance>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const emoji = useEmojiKeyboard(inputRef);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -485,7 +487,7 @@ function Conversation({
                   <View style={styles.olderWrap}>
                     <ActivityIndicator color={muted} size="small" />
                   </View>
-                ) : null
+                ) : undefined
               }
               renderItem={({ item }) => {
                 if (item.type === 'header') {
@@ -578,7 +580,7 @@ function Conversation({
                       Say hi to @{convo.other_profile.username}.
                     </Text>
                   </View>
-                ) : null
+                ) : undefined
               }
             />
           )}

@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import type { NativeGesture } from 'react-native-gesture-handler';
+import type { ListGesture } from '@/components/GestureScrollView';
 import GestureScrollView, { ListGestureContext } from '@/components/GestureScrollView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
@@ -173,7 +173,7 @@ function ConvoRow({
 
 interface MessagesScreenProps {
   /** The inbox list's scrolling as a gesture, so the sideways page swipe can run alongside it. */
-  listGesture?: NativeGesture;
+  listGesture?: ListGesture;
 }
 
 export default function MessagesScreen({

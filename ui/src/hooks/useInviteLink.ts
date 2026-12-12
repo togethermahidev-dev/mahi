@@ -24,7 +24,7 @@ export function useInviteLink(): void {
     };
 
     Linking.getInitialURL()
-      .then((url) => take(url, true))
+      .then((url) => take(url ?? null, true))
       .catch((err) => reportError(err, { flow: 'invites', action: 'readOpeningLink' }));
     const sub = Linking.addEventListener('url', ({ url }) => take(url, false));
     return () => sub.remove();

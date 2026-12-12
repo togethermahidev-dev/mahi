@@ -8,6 +8,7 @@ import {
   Pressable,
   ActivityIndicator,
   useWindowDimensions,
+  type ViewInstance,
 } from 'react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -170,7 +171,7 @@ export default function UserProfileScreen({
   } | null>(null);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [avatarSource, setAvatarSource] = useState<MorphSource | null>(null);
-  const avatarRef = useRef<View>(null);
+  const avatarRef = useRef<ViewInstance>(null);
   const [suggestedUserId, setSuggestedUserId] = useState<string | null>(null);
 
   // Swipe right to close. The pan only takes over once the finger has clearly moved right, so

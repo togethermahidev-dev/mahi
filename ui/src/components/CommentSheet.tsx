@@ -9,6 +9,7 @@ import {
   Modal,
   Platform,
   ActivityIndicator,
+  type TextInputInstance,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -240,7 +241,7 @@ function CommentThread({ postId, dark }: { postId: string; dark: boolean }) {
     setLoadFailed(false);
     fetchComments();
   };
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const emoji = useEmojiKeyboard(inputRef);
 
   // Comment likes: read fresh each time the comments open; the hearts show once they've

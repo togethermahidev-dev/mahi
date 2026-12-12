@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FREE_TEXT_PREDICTION } from '@/lib/emojiKeyboard';
@@ -99,7 +100,7 @@ function Sheet({ dark, busy, onClose, onDelete }: Omit<DeleteAccountSheetProps, 
 
   // Each step's field sits just above its button, at the end of the page: once the keyboard is
   // up, show the end, so the button is never left under it.
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', () =>
       scroll.current?.scrollToEnd({ animated: true })

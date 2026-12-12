@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewInstance,
+} from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
@@ -91,7 +99,7 @@ export default function CoachMarkHost({
   const blocked = useCoachStore((s) => s.blocks > 0);
   const current = useCoachStore((s) => s.current);
   const toast = useToastStore((s) => s.message !== null);
-  const rootRef = useRef<View>(null);
+  const rootRef = useRef<ViewInstance>(null);
   const [shown, setShown] = useState<{ tip: CoachTipId; anchor: Rect; container: Size } | null>(
     null
   );

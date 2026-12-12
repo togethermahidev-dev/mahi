@@ -45,6 +45,7 @@ import {
   Text,
   Pressable,
   View,
+  type ViewInstance,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
@@ -319,7 +320,7 @@ export default function AvatarPicker({
   // upload hook. Only opens when there is a real image to show.
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerSource, setViewerSource] = useState<MorphSource | null>(null);
-  const avatarRef = useRef<View>(null);
+  const avatarRef = useRef<ViewInstance>(null);
 
   // Show local optimistic preview while uploading, otherwise the persisted URL.
   const displayUri = localUri ?? avatarUrl;

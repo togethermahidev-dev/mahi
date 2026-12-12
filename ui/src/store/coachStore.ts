@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import type { View } from 'react-native';
+import type { View, ViewInstance } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { coachSeenKey, parseSeenTips, serializeSeenTips, type CoachTipId } from '@/lib/coachMarks';
@@ -15,7 +15,7 @@ import { coachSeenKey, parseSeenTips, serializeSeenTips, type CoachTipId } from 
  * - `current`: the tip on screen, so it stays until closed rather than swapping.
  */
 interface CoachState {
-  anchors: Partial<Record<CoachTipId, RefObject<View | null>>>;
+  anchors: Partial<Record<CoachTipId, RefObject<ViewInstance | null>>>;
   blocks: number;
   page: string;
   composing: boolean;
@@ -24,7 +24,7 @@ interface CoachState {
   current: CoachTipId | null;
   /** The thing a tip points at is on screen and the tip makes sense now. Call what it returns
    * when that stops. */
-  anchor: (tip: CoachTipId, ref: RefObject<View | null>) => () => void;
+  anchor: (tip: CoachTipId, ref: RefObject<ViewInstance | null>) => () => void;
   /** Something a tip must not show over opened. Call what it returns when it closes. */
   block: () => () => void;
   setPage: (page: string) => void;

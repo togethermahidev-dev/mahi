@@ -14,7 +14,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import type { ListGesture } from '@/components/GestureScrollView';
 import Reanimated, {
   interpolate,
   useAnimatedStyle,
@@ -60,7 +61,7 @@ export default function CameraFeedPage({
   /** The app header: dark on the camera; on the feed, as `feedHeaderLook` says. */
   header: (onCamera: boolean, feed?: { dark: boolean; bellTip: boolean }) => React.ReactNode;
   /** The feed list's scrolling as a gesture, so the sideways page swipe can run alongside it. */
-  feedList: NativeGesture;
+  feedList: ListGesture;
   /** Goes up each time Camera is tapped while this page shows: the camera comes back. */
   homeSignal: number;
   onFindFriends: () => void;

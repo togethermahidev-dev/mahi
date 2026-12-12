@@ -14,7 +14,7 @@
 // Deploy WITH JWT verification (the default). Secrets: the built-in SUPABASE_URL /
 // SUPABASE_SERVICE_ROLE_KEY; for step 2 APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY,
 // APPLE_CLIENT_ID (optional) — when missing, a kept token can't be revoked (`apple: "not_configured"`).
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { admin, bearerToken, json } from "../_shared/otp.ts";
 import { APPLE_REVOKE_URL, appleConfig, clientSecret, postToApple, revokeForm, revokePlan } from "../_shared/apple.ts";
 

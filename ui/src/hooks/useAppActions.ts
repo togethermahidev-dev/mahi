@@ -31,7 +31,7 @@ export function useAppActions(routes: AppActionRoutes): void {
       if (appActionToRun(url, isFlagOn) !== 'camera') run(url);
     };
     Linking.getInitialURL()
-      .then(opened)
+      .then((url) => opened(url ?? null))
       .catch(() => {});
     const linked = Linking.addEventListener('url', ({ url }) => opened(url));
 

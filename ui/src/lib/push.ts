@@ -23,6 +23,8 @@ Notifications.setNotificationHandler({
 });
 
 function isGranted(status: Notifications.NotificationPermissionsStatus): boolean {
+  // expo-notifications 58 builds its enums in a form the lint import rule can't read; they are exported (types check them).
+  // eslint-disable-next-line import/namespace
   return status.granted || status.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 }
 
@@ -62,6 +64,8 @@ export async function getPushToken(): Promise<string | null> {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Default',
+        // expo-notifications 58 builds its enums in a form the lint import rule can't read; they are exported (types check them).
+        // eslint-disable-next-line import/namespace
         importance: Notifications.AndroidImportance.MAX,
       });
     }

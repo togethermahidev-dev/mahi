@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputInstance,
+} from 'react-native';
 import KeyboardInset from '@/components/KeyboardInset';
 import ShortSheet from '@/components/ShortSheet';
 import { EmojiKeyboardButton, EmojiPanel, useEmojiKeyboard } from '@/components/EmojiKeyboard';
@@ -26,7 +34,7 @@ export default function EmojiKeyboardSheet({
 }): React.JSX.Element {
   const { bg, text, muted, border } = themeColors(dark);
   const [typed, setTyped] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const emoji = useEmojiKeyboard(inputRef);
   // iPhone, build 13+: open straight on the emoji keyboard (it focuses the field itself).
   const openOnEmoji = emoji.available && Platform.OS === 'ios';

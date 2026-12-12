@@ -9,7 +9,7 @@ import {
   type StyleProp,
   type TextStyle,
 } from 'react-native';
-import type { NativeGesture } from 'react-native-gesture-handler';
+import type { ListGesture } from '@/components/GestureScrollView';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
@@ -76,7 +76,7 @@ interface ProfileScreenProps {
   // Drives a focus re-sync of the posts grid to recover a raced/empty first load.
   isActive?: boolean;
   /** The page list's scrolling as a gesture, so the sideways page swipe can run alongside it. */
-  listGesture?: NativeGesture;
+  listGesture?: ListGesture;
   /** Open people search (the magnifier, top right; founder, 2026-10-05). */
   onSearch?: () => void;
   /** Go to the Camera page (the empty grid's "Open camera"); without it the grid only explains. */

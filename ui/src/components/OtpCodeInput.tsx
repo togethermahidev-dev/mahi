@@ -1,5 +1,5 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { currentBox, sanitiseOtp } from '@/lib/otpCode';
 import { TYPOGRAPHY } from '@/constants/typography';
 import { COLORS, ALPHA, BORDER_WIDTH, RADIUS, SIZE, SPACE } from '@/constants/tokens';
@@ -25,13 +25,13 @@ interface Props {
  * was, so the boxes take the tap themselves and the field is a little less faint. The selected
  * box has the accent border and, while empty, a text cursor.
  */
-const OtpCodeInput = forwardRef<TextInput, Props>(function OtpCodeInput(
+const OtpCodeInput = forwardRef<TextInputInstance, Props>(function OtpCodeInput(
   { value, onChange, onComplete, length, textColor, boxColor, autoFocus },
   ref
 ) {
   const [focused, setFocused] = useState(false);
-  const input = useRef<TextInput>(null);
-  useImperativeHandle(ref, () => input.current as TextInput, []);
+  const input = useRef<TextInputInstance>(null);
+  useImperativeHandle(ref, () => input.current as TextInputInstance, []);
 
   const handleChange = (raw: string) => {
     const code = sanitiseOtp(raw, length);

@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { NativeGesture } from 'react-native-gesture-handler';
+import type { ListGesture } from '@/components/GestureScrollView';
 import type { SharedValue } from 'react-native-reanimated';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { usePageSize, useTabBarRoom } from '@/hooks/useChrome';
@@ -154,7 +154,7 @@ interface FeedScreenProps {
   headerHide?: SharedValue<number>;
   onOverlayChange?: (active: boolean) => void;
   /** The list's scrolling as a gesture, so the sideways page swipe can run alongside it. */
-  listGesture?: NativeGesture;
+  listGesture?: ListGesture;
   /** The Feed is the screen showing (video posts play only then). */
   isActive?: boolean;
   /** Extra room at the top, under the header: the camera's small card sits there. */

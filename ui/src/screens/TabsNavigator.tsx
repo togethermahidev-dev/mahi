@@ -155,8 +155,8 @@ export default function TabsNavigator(): React.JSX.Element | null {
             }}
             android={{
               standardAppearance: TAB_TITLE_APPEARANCE.android,
-              ...(androidIcons?.[t.key]
-                ? { icon: { type: 'imageSource', imageSource: androidIcons[t.key] } }
+              ...(androidIcons?.[t.key] != null
+                ? { icon: { type: 'imageSource' as const, imageSource: androidIcons[t.key]! } }
                 : {}),
             }}
           >

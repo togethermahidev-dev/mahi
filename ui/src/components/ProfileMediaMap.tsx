@@ -8,10 +8,11 @@ import {
   Pressable,
   RefreshControl,
   useWindowDimensions,
+  type ViewInstance,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useTabBarRoom } from '@/hooks/useChrome';
-import type { NativeGesture } from 'react-native-gesture-handler';
+import type { ListGesture } from '@/components/GestureScrollView';
 import Svg, { Path } from 'react-native-svg';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { refreshTint } from '@/lib/themeColors';
@@ -114,7 +115,7 @@ function WorkoutCard({
   const liked = useSocialStore((s) => s.likedByMe[post.id] ?? post.liked_by_me);
   const { width: screenW, height: screenH } = useWindowDimensions();
   const items = withMenu ? gridMenuItems({ liked, canShare: shareTarget(post) != null }) : [];
-  const cellRef = useRef<View>(null);
+  const cellRef = useRef<ViewInstance>(null);
   const openFromCell = () => {
     if (!tile.uri) {
       onPress();
@@ -240,7 +241,7 @@ interface ProfileMediaMapProps {
   header: React.ReactElement;
   onPostPress?: (post: FeedPost, source?: MorphSource) => void;
   /** The list's scrolling as a gesture, so a page swipe around it can run alongside it. */
-  listGesture?: NativeGesture;
+  listGesture?: ListGesture;
   /** Someone else's @username, for their empty grid ("@sam hasn't posted yet."). */
   username?: string | null;
   /** Your own empty grid: a button to the camera, when the screen can open it. */

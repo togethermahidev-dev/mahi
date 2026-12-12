@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, type TextInput } from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  type TextInput,
+  type TextInputInstance,
+} from 'react-native';
 import { EmojiIcon, KeyboardIcon } from '@/components/ScreenIcons';
 import { ALPHA, ICON_SIZE, SIZE } from '@/constants/tokens';
 import {
@@ -50,7 +57,7 @@ export interface EmojiKeyboardControl {
 let lastKeyboardHeight: number | null = null;
 
 export function useEmojiKeyboard(
-  inputRef: React.RefObject<TextInput | null>
+  inputRef: React.RefObject<TextInputInstance | null>
 ): EmojiKeyboardControl {
   const native = loadEmojiKeyboard();
   const android = Platform.OS === 'android';

@@ -19,6 +19,8 @@ import {
   ActivityIndicator,
   Keyboard,
   useWindowDimensions,
+  type ViewInstance,
+  type TextInputInstance,
 } from 'react-native';
 import { GestureDetector, Gesture, GestureHandlerRootView } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -198,6 +200,7 @@ import { answeredStamp } from '@/lib/answerStamp';
 import { flightCard, pointMoment, pointsRoll, willFly } from '@/lib/pointMoments';
 import { appHeaderHeight, openTagsTop } from '@/lib/pip';
 import { feedCueLeft, feedCueShows } from '@/lib/feedCue';
+import { findUltraWideLens, lensIds } from '@/lib/cameraLenses';
 
 /**
  * The camera when there's no open tag to answer: says how Mahi works (reactive posting) and what
@@ -240,7 +243,7 @@ function PointsCounter({
 }: {
   count: number | null;
   /** Where the points tip points (one-time tip). */
-  anchorRef?: React.Ref<View>;
+  anchorRef?: React.Ref<ViewInstance>;
 }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -402,25 +405,6 @@ function FlipIcon({ color }: { color: string }) {
       />
     </Svg>
   );
-}
-
-// ─── Lens selection (0.5× ultra-wide) ─────────────────────────────────────────
-// expo-camera exposes `selectedLens` (string, iOS only) for picking a physical
-// lens, and `zoom` (0..1) on both platforms. There is NO true sub-1× zoom: zoom
-// only narrows the FoV, so 0.5× (ultra-wide) is achievable ONLY by selecting the
-// ultra-wide lens. On iOS that lens is reported by getAvailableLensesAsync /
-// onAvailableLensesChanged as 'builtInUltraWideCamera'. On Android the lens list
-// comes back empty, so the helper returns null and the caller hides the control —
-// gracefully defaulting to 1× rather than faking a wide shot via zoom.
-//
-// This ONE helper is the entire iOS↔Android divergence: callers only ever ask
-// "is there an ultra-wide lens, and what's its id?" — they never branch on OS.
-function findUltraWideLens(lenses: string[]): string | null {
-  // iOS device-type identifiers (see Apple AVCaptureDevice.DeviceType). Match
-  // case-insensitively on the substring so we tolerate both the bare type and
-  // any vendor-prefixed variants the native module may surface.
-  const match = lenses.find((l) => l.toLowerCase().includes('ultrawide'));
-  return match ?? null;
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -1272,7 +1256,7 @@ function CaptionSheet({ visible, initialValue, onClose, onOpenTagAt }: CaptionSh
   // "Need an idea?": what counts as a workout, over this sheet.
   const [ideasOpen, setIdeasOpen] = useState(false);
   const cursorRef = useRef(0);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const emoji = useEmojiKeyboard(inputRef);
 
   // Reseed when the sheet re-opens (ignore initialValue changes while open).
@@ -1429,7 +1413,7 @@ function TagSheet({ visible, tagged, maxTags, onCancel, onPick }: TagSheetProps)
   const [results, setResults] = useState<TaggableFriend[]>([]);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchRef = useRef<TextInput>(null);
+  const searchRef = useRef<TextInputInstance>(null);
 
   // Fresh each time it opens, with the keyboard up for the search.
   useEffect(() => {
@@ -1524,7 +1508,7 @@ function TagSheet({ visible, tagged, maxTags, onCancel, onPick }: TagSheetProps)
           keyboardShouldPersistTaps="handled"
           style={styles.tagResultsList}
           ListEmptyComponent={
-            loading ? null : (
+            loading ? undefined : (
               <Text style={styles.tagEmptyText}>
                 {query.trim()
                   ? 'No friends found.'
@@ -1661,7 +1645,7 @@ export default function CameraScreen({
     const id = setTimeout(() => setAnsweredTick(null), MOTION.celebrateMs);
     return () => clearTimeout(id);
   }, [answeredTick]);
-  const rootRef = useRef<View>(null);
+  const rootRef = useRef<ViewInstance>(null);
   // The first photo, shown in the small window on the live camera until the second is taken.
   const [guidePhotoUri, setGuidePhotoUri] = useState<string | null>(null);
   const [guideIsVideo, setGuideIsVideo] = useState(false);
@@ -2015,7 +1999,7 @@ export default function CameraScreen({
   // platform without the API never crashes the camera.
   const refreshAvailableLenses = async () => {
     try {
-      const lenses = (await cameraRef.current?.getAvailableLensesAsync?.()) ?? [];
+      const lenses = lensIds(await cameraRef.current?.getAvailableLensesAsync?.());
       setAvailableLenses(lenses);
       console.log('[CameraScreen] available lenses', lenses);
     } catch (err) {
@@ -2954,7 +2938,7 @@ export default function CameraScreen({
               // Build 11+ has native tap to focus; build 10 (reached by OTA) doesn't.
               setNativeFocus(cameraRef.current?.isFocusAtAvailable?.() ?? false);
             }}
-            onAvailableLensesChanged={(e) => setAvailableLenses(e.lenses)}
+            onAvailableLensesChanged={(e) => setAvailableLenses(lensIds(e.lenses))}
             // Landscape capture WITHOUT a global orientation unlock. The app stays
             // portrait-locked (app.config.js orientation:'portrait' — every other
             // screen + the hand-rolled navigators hardcode portrait dimensions, so

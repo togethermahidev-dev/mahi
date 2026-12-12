@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { BlurView } from 'expo-blur';
 import { haptic } from '@/lib/haptics';
@@ -19,12 +19,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useChromeFade } from '@/hooks/useChrome';
-import {
-  CameraIcon,
-  MessagesIcon,
-  ProfileIcon,
-  type IconProps,
-} from '@/components/ScreenIcons';
+import { CameraIcon, MessagesIcon, ProfileIcon, type IconProps } from '@/components/ScreenIcons';
 import {
   COLORS,
   ALPHA,
@@ -89,7 +84,7 @@ interface NavRailProps {
   /** The screen behind is dark (Camera), so icons go light whatever the theme. */
   onDark: boolean;
   /** Android blurs this view's content (expo-blur needs a BlurTargetView ref there). */
-  blurTarget?: React.RefObject<View | null>;
+  blurTarget?: React.RefObject<ViewInstance | null>;
   /**
    * The rail: one floating pill with an outline and shadow, a single selector that slides
    * and stretches between icons, and hold-and-drag to switch. The dock never morphs.
@@ -256,7 +251,7 @@ export default function NavRail({
   const railGesture = Gesture.Race(hold, drag);
 
   // Where the rail sits on screen, for the page swipe.
-  const wrapperRef = useRef<View | null>(null);
+  const wrapperRef = useRef<ViewInstance | null>(null);
   const measure = () => {
     if (!onRect) return;
     wrapperRef.current?.measureInWindow((x, y, width, height) => onRect({ x, y, width, height }));
@@ -323,7 +318,8 @@ export default function NavRail({
         style={[shape, styles.clip]}
         intensity={BLUR_INTENSITY.i60}
         tint={onDark ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
-        blurTarget={blurTarget}
+        // expo-blur still types its target with React Native's old class-based View; it is the same view.
+        blurTarget={blurTarget as React.ComponentProps<typeof BlurView>['blurTarget']}
         blurMethod="dimezisBlurViewSdk31Plus"
       >
         {content}

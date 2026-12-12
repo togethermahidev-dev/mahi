@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AppState, type View } from 'react-native';
+import { AppState, type View, type ViewInstance } from 'react-native';
 import { useCoachStore } from '@/store/coachStore';
 import { useToastStore } from '@/store/toastStore';
 import { useTagStore } from '@/store';
@@ -11,7 +11,7 @@ import type { CoachTipId } from '@/lib/coachMarks';
  * and the tip makes sense now) the tip may show, once the page is clear (CoachMarkHost).
  */
 export function useCoachAnchor(tip: CoachTipId, active: boolean) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewInstance>(null);
   useEffect(() => {
     if (!active) return;
     return useCoachStore.getState().anchor(tip, ref);

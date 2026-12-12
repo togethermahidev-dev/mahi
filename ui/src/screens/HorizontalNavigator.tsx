@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type ViewInstance,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -194,7 +195,7 @@ export default function HorizontalNavigator({
     useToastStore.getState().setRoom({ tabBar: tabBarRoom });
     return () => useToastStore.getState().setRoom({ tabBar: 0 });
   }, [tabBarRoom]);
-  const blurTargetRef = useRef<View | null>(null);
+  const blurTargetRef = useRef<ViewInstance | null>(null);
 
   // What the swipe reads on the UI thread.
   const indexSV = useSharedValue(INITIAL_PAGE);
@@ -565,7 +566,8 @@ export default function HorizontalNavigator({
   return (
     <GestureDetector gesture={swipe}>
       <View style={styles.root}>
-        <Strip ref={blurTargetRef} style={styles.root}>
+        {/* BlurTargetView and View type their refs differently; both are the same native view. */}
+        <Strip ref={blurTargetRef as never} style={styles.root}>
           <Animated.View style={[styles.strip, { width: width * PAGE_COUNT }, stripStyle]}>
             {/* Messages — the first page; its back button goes to Camera, the landing page. */}
             <DockRoom room={dockRoom}>

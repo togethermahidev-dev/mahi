@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import KeyboardInset from '@/components/KeyboardInset';
 import ShortSheet from '@/components/ShortSheet';
 import { EmojiKeyboardButton, EmojiPanel, useEmojiKeyboard } from '@/components/EmojiKeyboard';
@@ -24,7 +24,7 @@ export default function EditPostCaptionSheet({
   const { colors, dark } = useAppTheme();
   const [draft, setDraft] = useState(caption ?? '');
   const [saving, setSaving] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const emoji = useEmojiKeyboard(inputRef);
 
   const save = async () => {

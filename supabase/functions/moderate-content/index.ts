@@ -13,7 +13,7 @@
 // value as the Vault secret moderate_content_secret), OPENAI_API_KEY (optional; the switch).
 // Optional: OPENAI_MODERATION_MODEL (default omni-moderation-latest).
 // Deploy with --no-verify-jwt; the secret is the gate.
-import { createClient } from "npm:@supabase/supabase-js@2.117.2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { mergeScores, parseScores, reasonFor, scoresToDecision } from "../_shared/moderation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";

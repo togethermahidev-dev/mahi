@@ -8,7 +8,7 @@
  * Reduce Motion: the camera crossfades away instead of sliding.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import Reanimated, {
   interpolate,
@@ -358,7 +358,7 @@ export function PullHandle({
   openOffset: number;
   expanded: boolean;
   /** Where the one-time "Pull down to peek" tip points. */
-  anchorRef?: React.Ref<View>;
+  anchorRef?: React.Ref<ViewInstance>;
   onPress?: () => void;
   /** The feed coming up over the camera (0 = not at all): this circle hides once it moves. */
   feedProgress?: SharedValue<number>;
@@ -418,7 +418,8 @@ export function PullHandle({
 
   return (
     <Reanimated.View
-      ref={anchorRef}
+      // Reanimated 4.7 types an animated View's ref as never on React Native 0.88; it is the view.
+      ref={anchorRef as never}
       style={[styles.handleSpot, { top }, positionStyle]}
       collapsable={false}
     >

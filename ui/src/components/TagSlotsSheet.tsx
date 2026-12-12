@@ -839,7 +839,7 @@ export default function TagSlotsSheet({
                 contentContainerStyle={styles.peopleGrid}
                 columnWrapperStyle={styles.peopleRow}
                 ListEmptyComponent={
-                  searching ? null : (
+                  searching ? undefined : (
                     <Text style={[styles.empty, { color: colors.muted }]}>
                       {q ? 'No one found.' : 'No friends yet. Follow each other, or send a link.'}
                     </Text>
@@ -872,14 +872,14 @@ export default function TagSlotsSheet({
                 style={styles.list}
                 contentContainerStyle={styles.contactList}
                 ListHeaderComponent={
-                  q ? null : (
+                  q ? undefined : (
                     <Text style={[styles.cardEyebrow, { color: colors.muted }]}>
                       From your contacts
                     </Text>
                   )
                 }
                 ListEmptyComponent={
-                  searching ? null : (
+                  searching ? undefined : (
                     <Text style={[styles.empty, { color: colors.muted }]}>
                       {q ? 'No one found.' : 'No contacts to show.'}
                     </Text>

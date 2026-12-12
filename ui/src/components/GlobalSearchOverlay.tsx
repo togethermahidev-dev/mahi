@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
   Keyboard,
   PanResponder,
+  type TextInputInstance,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -110,7 +111,7 @@ export default function GlobalSearchOverlay({
 }: GlobalSearchOverlayProps): React.JSX.Element | null {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(-OFFSET.o24)).current;
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const insets = useSafeAreaInsets();
   // Reduce Motion: no slide, only the fade.
   const reduceMotion = useReducedMotion();

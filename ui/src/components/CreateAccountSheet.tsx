@@ -11,6 +11,7 @@ import {
   TextInput as RNTextInput,
   Keyboard,
   Platform,
+  type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -117,8 +118,8 @@ export default function CreateAccountSheet({
   const [otp, setOtp] = useState('');
   // Code verified in step 2 — complete-signup checks it again before creating the account.
   const [enteredCode, setEnteredCode] = useState('');
-  const passwordRef = useRef<RNTextInput>(null);
-  const otpRef = useRef<RNTextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const otpRef = useRef<TextInputInstance>(null);
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const focusBorder = (field: string) => ({

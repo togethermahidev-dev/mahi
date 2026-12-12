@@ -54,7 +54,7 @@ export function useSharedPhotos(openCamera: () => void): void {
         .catch((err) => reportError(err, { flow: 'camera', action: 'getShareIntent' }));
     };
     Linking.getInitialURL()
-      .then(take)
+      .then((url) => take(url ?? null))
       .catch(() => {});
     const opened = Linking.addEventListener('url', ({ url }) => take(url));
     return () => {

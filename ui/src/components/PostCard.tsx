@@ -15,6 +15,7 @@ import {
   Pressable,
   ActivityIndicator,
   useWindowDimensions,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
@@ -236,8 +237,8 @@ export default function PostCard({
   // sure it never does on all posts"; rules in src/lib/pip.ts). Its lowest spot comes from where
   // THIS post's name row starts; until that is known for this post, it isn't drawn.
   const postId = item.id;
-  const mediaRef = useRef<View>(null);
-  const nameRowRef = useRef<View>(null);
+  const mediaRef = useRef<ViewInstance>(null);
+  const nameRowRef = useRef<ViewInstance>(null);
   const [pipMeasure, setPipMeasure] = useState<PipMeasure | null>(null);
   const noteTextTop = useCallback((id: string, textTop: number) => {
     setPipMeasure((known) => (sameTextTop(known, id, textTop) ? known : { postId: id, textTop }));

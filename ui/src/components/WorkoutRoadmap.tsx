@@ -1,6 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { ALPHA, COLORS, RADIUS, SIZE, SPACE } from '@/constants/tokens';
 import { LETTERING, TYPOGRAPHY } from '@/constants/typography';
 import { useAppTheme } from '@/hooks/useAppTheme';
@@ -18,7 +26,7 @@ export default function WorkoutRoadmap({
   /** A step's circle was tapped: what that step does (owner, 2026-10-08). */
   onStep?: (action: StepAction) => void;
 }) {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const reduceMotion = useReducedMotion();
   // It sits on the page's own background (light or dark), so its words follow the theme.
   const { colors } = useAppTheme();

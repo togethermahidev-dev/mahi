@@ -44,7 +44,7 @@ export function usePushRouting(routes: PushRoutes): void {
       if (isCameraLink(url)) routesRef.current.openCamera();
     };
     Linking.getInitialURL()
-      .then(take)
+      .then((url) => take(url ?? null))
       .catch(() => {});
     const sub = Linking.addEventListener('url', ({ url }) => take(url));
     return () => sub.remove();

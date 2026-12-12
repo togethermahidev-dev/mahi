@@ -1,6 +1,6 @@
 // deno test supabase/functions/_shared/otp_test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
   attemptPatch,
   bearerToken,

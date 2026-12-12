@@ -1,8 +1,8 @@
 diff --git a/build/Camera.types.d.ts b/build/Camera.types.d.ts
-index 0ee50ec0d2705ef233c5ccbcfa098e92d91446bb..1242a62110e64b690d6dbfa87fd6dacd91b25591 100644
+index 0be9079..71bd86e 100644
 --- a/build/Camera.types.d.ts
 +++ b/build/Camera.types.d.ts
-@@ -459,6 +459,8 @@ export type CameraViewProps = ViewProps & {
+@@ -541,6 +541,8 @@ export type CameraViewProps = ViewProps & {
   * @hidden
   */
  export interface CameraViewRef {
@@ -12,10 +12,10 @@ index 0ee50ec0d2705ef233c5ccbcfa098e92d91446bb..1242a62110e64b690d6dbfa87fd6dacd
      readonly takePictureRef?: (options: CameraPictureOptions) => Promise<PictureRef>;
      readonly getAvailablePictureSizes: () => Promise<string[]>;
 diff --git a/build/CameraView.d.ts b/build/CameraView.d.ts
-index da858fa67131c22597375a2400877ac7d640f971..935a554628a8bdb0f4fab0aa57d21cbc3b62f6db 100644
+index 11144cc..0117aca 100644
 --- a/build/CameraView.d.ts
 +++ b/build/CameraView.d.ts
-@@ -48,6 +48,16 @@ export default class CameraView extends Component<CameraViewProps> {
+@@ -55,6 +55,16 @@ export default class CameraView extends Component<CameraViewProps> {
       * Pauses the camera preview. It is not recommended to use `takePictureAsync` when preview is paused.
       */
      pausePreview(): Promise<void>;
@@ -33,11 +33,11 @@ index da858fa67131c22597375a2400877ac7d640f971..935a554628a8bdb0f4fab0aa57d21cbc
          [prop: string]: unknown;
          type: Record<keyof import("./Camera.types").CameraType, import("./Camera.types").CameraNativeProps["facing"]>;
 diff --git a/build/CameraView.js b/build/CameraView.js
-index 78f81984d8831a895ed5259ec75597489afbdbc2..24be29e968c3eb8b8b1e84a0f12c1744b48cafaf 100644
+index f00bbe0..d480cef 100644
 --- a/build/CameraView.js
 +++ b/build/CameraView.js
-@@ -107,6 +107,24 @@ export default class CameraView extends Component {
-     async pausePreview() {
+@@ -105,6 +105,24 @@ export default class CameraView extends Component {
+    */ async pausePreview() {
          return this._cameraRef.current?.pausePreview();
      }
 +    /**
@@ -62,10 +62,10 @@ index 78f81984d8831a895ed5259ec75597489afbdbc2..24be29e968c3eb8b8b1e84a0f12c1744
      static ConversionTables = ConversionTables;
      static defaultProps = {
 diff --git a/ios/CameraViewModule.swift b/ios/CameraViewModule.swift
-index cccd73f006589bed21d54532752e0995886ad34f..38803983c85eeda393db0a1ffccdca910f9b0be3 100644
+index 51baba6..4c223ed 100644
 --- a/ios/CameraViewModule.swift
 +++ b/ios/CameraViewModule.swift
-@@ -250,6 +250,12 @@ public final class CameraViewModule: Module, ScannerResultHandler {
+@@ -252,6 +252,12 @@ public final class CameraViewModule: Module, ScannerResultHandler {
          view.pausePreview()
        }
  
@@ -79,10 +79,10 @@ index cccd73f006589bed21d54532752e0995886ad34f..38803983c85eeda393db0a1ffccdca91
          return PictureSize.allCases.map { $0.rawValue }
        }
 diff --git a/ios/Current/CameraSessionManager.swift b/ios/Current/CameraSessionManager.swift
-index 7a6568c3f0cdad49c1ab276da79660fdcd9a24dc..8fc87a67d5ef4cd440b440d6dd62e0e2ea0bcfba 100644
+index 9ac259a..1b110e5 100644
 --- a/ios/Current/CameraSessionManager.swift
 +++ b/ios/Current/CameraSessionManager.swift
-@@ -34,6 +34,8 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
+@@ -35,6 +35,8 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
    private var photoOutput: AVCapturePhotoOutput?
    private var videoFileOutput: AVCaptureMovieFileOutput?
    private var runtimeErrorTask: Task<Void, Never>?
@@ -91,7 +91,7 @@ index 7a6568c3f0cdad49c1ab276da79660fdcd9a24dc..8fc87a67d5ef4cd440b440d6dd62e0e2
  
    init(delegate: CameraSessionManagerDelegate) {
      self.delegate = delegate
-@@ -209,6 +211,83 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
+@@ -210,6 +212,83 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
      }
    }
  
@@ -192,8 +192,8 @@ index 7a6568c3f0cdad49c1ab276da79660fdcd9a24dc..8fc87a67d5ef4cd440b440d6dd62e0e2
    }
  
    var currentPhotoOutput: AVCapturePhotoOutput? { photoOutput }
-@@ -339,6 +421,9 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
-     if captureDeviceInput?.device.uniqueID == device.uniqueID {
+@@ -351,6 +433,9 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
+       updateZoom()
        return
      }
 +    // Mahi patch: a tap's focus belongs to the camera it was made on. The device keeps its
@@ -203,10 +203,10 @@ index 7a6568c3f0cdad49c1ab276da79660fdcd9a24dc..8fc87a67d5ef4cd440b440d6dd62e0e2
      session.beginConfiguration()
      defer {
 diff --git a/ios/Current/CameraView.swift b/ios/Current/CameraView.swift
-index 4692d00921801b1a12c9d64062c3fe37ae2af391..308cea0906577149aa1105fc11e049d7268dd822 100644
+index 4fcefea..7c36a92 100644
 --- a/ios/Current/CameraView.swift
 +++ b/ios/Current/CameraView.swift
-@@ -355,6 +355,24 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
+@@ -363,6 +363,24 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
      previewLayer.connection?.isEnabled = true
    }
  
@@ -232,10 +232,10 @@ index 4692d00921801b1a12c9d64062c3fe37ae2af391..308cea0906577149aa1105fc11e049d7
      previewLayer.connection?.isEnabled = false
    }
 diff --git a/src/Camera.types.ts b/src/Camera.types.ts
-index 7cf0a075b9c174a843bc141d54c01bfcc146b112..04112a4f2cdf9d4c822c4533c8b4e330005153a1 100644
+index 0345aec..737b649 100644
 --- a/src/Camera.types.ts
 +++ b/src/Camera.types.ts
-@@ -495,6 +495,8 @@ export type CameraViewProps = ViewProps & {
+@@ -578,6 +578,8 @@ export type CameraViewProps = ViewProps & {
   * @hidden
   */
  export interface CameraViewRef {
@@ -245,10 +245,10 @@ index 7cf0a075b9c174a843bc141d54c01bfcc146b112..04112a4f2cdf9d4c822c4533c8b4e330
    readonly takePictureRef?: (options: CameraPictureOptions) => Promise<PictureRef>;
    readonly getAvailablePictureSizes: () => Promise<string[]>;
 diff --git a/src/CameraView.tsx b/src/CameraView.tsx
-index b2cc359476729812a3f8a7e144e01d51b362bd0f..70e827cffb3347efd4d034714e7fadb157ae06b2 100644
+index a96c4aa..41da636 100644
 --- a/src/CameraView.tsx
 +++ b/src/CameraView.tsx
-@@ -153,6 +153,25 @@ export default class CameraView extends Component<CameraViewProps> {
+@@ -164,6 +164,25 @@ export default class CameraView extends Component<CameraViewProps> {
      return this._cameraRef.current?.pausePreview();
    }
  

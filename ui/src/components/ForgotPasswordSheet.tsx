@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { resetPassword, sendResetCode, signIn } from '@/api/auth';
@@ -59,7 +60,7 @@ export default function ForgotPasswordSheet({
   /** Good news (the password changed), shown in the muted style, not the red error one. */
   const [notice, setNotice] = useState('');
   const [resendReady, setResendReady] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   // The server allows one code a minute, so Resend unlocks a minute after each send.
   useEffect(() => {

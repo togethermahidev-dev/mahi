@@ -21,7 +21,7 @@ allowBuilds:
 # Optional peer of @react-native/community-cli-plugin. pnpm auto-installs the
 # newest release, which runs ahead of React Native; keep it on the RN version.
 overrides:
-  '@react-native/metro-config': 0.86.3
+  '@react-native/metro-config': 0.88.2
 
 # These plugins (bundled by eslint-config-expo) have not widened their eslint
 # peer range yet; ui/eslint.config.js runs them through @eslint/compat on ESLint 10.

@@ -22,14 +22,9 @@ const config = {
     'expo-updates',
     'expo-font',
     'expo-status-bar',
-    [
-      'expo-build-properties',
-      {
-        // Apps built with the iOS 27 SDK must use the UIKit scene life cycle or
-        // they fail to launch on iOS 27. Opt-in on SDK 57, default from SDK 58.
-        ios: { enableSceneSupport: true },
-      },
-    ],
+    // Expo SDK 58 uses the UIKit scene life cycle by default, which apps built with the iOS 27 SDK
+    // need to launch on iOS 27 (SDK 57 needed expo-build-properties' enableSceneSupport for it).
+    'expo-build-properties',
     '@react-native-community/datetimepicker',
     // The sign-in session's keychain (src/lib/sessionStorage.ts). On Android it keeps its data out
     // of Auto Backup; no Face ID text, as Mahi never asks for Face ID.
