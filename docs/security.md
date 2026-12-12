@@ -203,6 +203,29 @@ Each is a setting only the owner can change. Tick it here when done.
 
 ## Review log
 
+### 2026-12-12: check against every shared lesson (S-001 to S-117), branch sdk-58
+
+All 117 shared lessons compared with this log and the code: 55 already covered, 21 not applicable
+(no payments, payouts, rewards, imports, web views, CSV exports or bookings), 40 never checked. Each
+unchecked one was checked in the code; fixes below are on branch sdk-58 with tests, not live.
+
+| Finding | How bad | Fix | State |
+|---|---|---|---|
+| Deleting an account deleted the reports by and about the person; a banned person could delete to escape the ban (S-016) | High | Reports stay with the person unlinked and the username kept; a banned or suspended profile can't be deleted (trigger); delete-account asks `can_delete_account` first and answers 403 | Built (20261212100000 + delete-account), not live |
+| Password reset signed sessions out but kept push tokens (S-044); a failed sign-out still answered success (S-027) | Medium | Reset removes the push tokens; signs out before and after the change and never answers ok if either fails | Built (20261212100100 + reset-password), not live |
+| Post locations rounded only on the phone (S-012) | Medium | Server rounds to 3 decimals for every writer, old rows included | Built (20261212100200), not live |
+| Old profile columns for phone and birth date still writable (S-011) | Medium | Values moved to the private table and the columns kept empty by a rule (old builds still send them) | Built (20261212100300), not live |
+| A failed content-check queue was swallowed (S-019) | Medium | Failure saved for staff; if even that fails the post is refused | Built (20261212100400), not live |
+| No request body cap in server functions (S-028) | Medium | One shared reader, 16 KB (512 KB raw for the identity webhook), 413 before parsing | Built, not deployed |
+| Functions used only the old service key (S-071) | Low | Prefer the new secret key, fall back to the old | Built, not deployed |
+| Staff sign-out refused its own form; no HSTS (S-053) | Medium | Same-origin referrer, same-site check by Sec-Fetch-Site or Origin host, HSTS, tighter content policy | Built, staff site not hosted |
+| Staff undo actions ran from any state (S-111) | Medium | Refuse unless hidden/removed/banned | In progress |
+| Database password on the push command line (S-074) | Medium | Read from the private password file; push also refuses without a backup under an hour old | Built (`scripts/db.sh`) |
+| Builds uploaded untracked local files (S-105); ignore list missed env, key and package files (S-091) | Medium | Builds only from commits; ignore list widened | Built (6bdc8da) |
+| CI actions pinned by tag (S-076) | Low | Pinned to commit hashes; a step refuses unpinned ones | Built |
+| One version's builds on SDK 55 and 57, so updates crossed native SDKs (new lesson S-117) | High | Release check refuses updates while a version spans SDKs; version 1.0.0 for the next build (owner) | Built (89aac4b, 3923433) |
+| App lessons S-033, S-034, S-040, S-046, S-073, S-079, S-083, S-084, S-112, S-114 | — | Being checked and fixed | In progress |
+
 ### 2026-12-12: Expo SDK 58 and package updates (branch sdk-58, not built)
 
 Every app, website, staff and server package was updated; new releases younger than a day were
