@@ -39,6 +39,10 @@ create function pg_temp.misses(n int, p_prefix text) returns int language sql as
   select count(*)::int from generate_series(1, n) g
   where public.get_invite_preview(p_prefix || lpad(g::text, 3, '0')) is null
 $$;
+-- New functions are closed to signed-out callers (20261213200400_function_rights_default), so the
+-- helpers this test calls while signed out are opened to anon here (only inside this test).
+grant execute on function pg_temp.uid(text), pg_temp.as_user(text), pg_temp.signed_out_from(text),
+  pg_temp.misses(integer, text) to anon;
 
 -- o: banned, private. q: banned, public. s: a stranger. p: private, f follows p. t: staff.
 -- r is followed and liked by a and x. i sends invites; n and m are new and guess codes.

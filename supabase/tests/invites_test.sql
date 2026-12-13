@@ -51,6 +51,9 @@ $$;
 create function pg_temp.open_code() returns text language sql security definer as $$
   select code from pg_temp.invites() where claimed_at is null order by created_at, token limit 1;
 $$;
+-- New functions are closed to signed-out callers (20261213200400_function_rights_default), so the
+-- helpers this test calls while signed out are opened to anon here (only inside this test).
+grant execute on function pg_temp.token(), pg_temp.open_code() to anon;
 create function pg_temp.post(p_tags uuid[], p_invites int)
 returns jsonb language sql as $$
   select public.create_post('22222222-0000-0000-0000-0000000000a1',

@@ -32,6 +32,9 @@ create function pg_temp.convo(p_x uuid, p_y uuid) returns uuid language sql as $
   select id from public.conversations
   where participant_one = least(p_x, p_y) and participant_two = greatest(p_x, p_y)
 $$;
+-- New functions are closed to signed-out callers (20261213200400_function_rights_default), so the
+-- helpers this test calls while signed out are opened to anon here (only inside this test).
+grant execute on function pg_temp.uid(text), pg_temp.as_user(uuid), pg_temp.post(text) to anon;
 
 -- o owns a public post, p a private one. s is a stranger, b is banned. r sends requests to the
 -- 21 people m1..m21; f is r's friend. a, d and e are for the unsend and decline checks.

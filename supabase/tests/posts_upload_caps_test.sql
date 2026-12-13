@@ -76,8 +76,8 @@ select throws_ok(format($$insert into storage.objects (bucket_id, name) values (
   pg_temp.uid('d')::text || '/x.jpg'), '42501', null, 'still only into your own folder');
 reset role;
 set local role anon;
-select throws_ok(format($$insert into storage.objects (bucket_id, name) values ('posts', %L)$$,
-  pg_temp.uid('d')::text || '/y.jpg'), '42501', null, 'signed out cannot upload');
+select throws_ok($$insert into storage.objects (bucket_id, name)
+  values ('posts', '00000000-0000-0000-0000-0000000ca904/y.jpg')$$, '42501', null, 'signed out cannot upload');
 reset role;
 select pg_temp.as_user('d');
 select is(public.posts_uploads_left(), true, 'a fresh account has uploads left');
