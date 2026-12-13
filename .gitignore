@@ -55,6 +55,10 @@ GoogleService-Info*.plist
 /android
 /ui/ios
 /ui/android
+# made at each build from assets/icon.png by the App Clip plugin
+/ui/clip/MahiClip/Assets.xcassets/
+# made by test runs of the server functions
+deno.lock
 
 # MCP
 .mcp.json
