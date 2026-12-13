@@ -916,6 +916,8 @@ export const SETUP_CARD = {
   tiltFollow: 0.02,
   tiltSpring: { damping: 18, stiffness: 140, mass: 0.8 },
   perspective: 800,
+  /** Copy link reads "Copied" for this long after a copy. */
+  copiedMs: 2000,
   /** The card screen: the card grows in, then Share and Copy link, then Continue; it flies up. */
   cardDelayMs: 350,
   actionsDelayMs: 800,

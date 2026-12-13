@@ -121,7 +121,7 @@ export default function MahiCard({
   }));
 
   const name = firstName?.trim() || null;
-  const spoken = `Your Mahi card${name ? `, ${name}` : ''}${username ? `, @${username}` : ''}. Mates scan the code to join you on Mahi.`;
+  const spoken = `Your Mahi card${name ? `, ${name}` : ''}${username ? `, @${username}` : ''}. Friends scan the code to join you on Mahi.`;
 
   return (
     <Reanimated.View
@@ -265,6 +265,13 @@ export function MahiCardActions({
   onShared?: () => void;
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
+  // Copy link reads "Copied" for a moment: inside a sheet a toast can be drawn under it.
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), SETUP_CARD.copiedMs);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const share = async () => {
     if (!link || busy) return;
     haptic('selection');
@@ -276,7 +283,9 @@ export function MahiCardActions({
   const copy = async () => {
     if (!link) return;
     haptic('selection');
-    if (await sendMateLinkVia(link, 'copy')) onShared?.();
+    if (!(await sendMateLinkVia(link, 'copy'))) return;
+    setCopied(true);
+    onShared?.();
   };
   return (
     <View style={styles.actions}>
@@ -290,7 +299,7 @@ export function MahiCardActions({
       />
       {canCopyLink() ? (
         <NativeButton
-          label="Copy link"
+          label={copied ? 'Copied' : 'Copy link'}
           icon="copy"
           dark={dark}
           disabled={!link}

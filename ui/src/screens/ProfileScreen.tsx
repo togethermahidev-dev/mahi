@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   View,
   Text,
@@ -39,7 +38,7 @@ import { NativeIcon, SearchIcon, SettingsIcon } from '@/components/ScreenIcons';
 import AvatarPicker from '@/components/AvatarPicker';
 import FollowListModal from '@/components/FollowListModal';
 import MyInvitesSheet from '@/components/MyInvitesSheet';
-import { useInviteAMate } from '@/components/ShareSheet';
+import MahiCardSheet from '@/components/MahiCardSheet';
 import SuggestedFollowsStrip from '@/components/SuggestedFollowsStrip';
 import ProfileIdentityCard from '@/components/ProfileIdentityCard';
 import ProfileAbout from '@/components/ProfileAbout';
@@ -186,15 +185,10 @@ export default function ProfileScreen({
   };
   const [invitesOpen, setInvitesOpen] = useState(false);
   const [bioOpen, setBioOpen] = useState(false);
-  // "Invite a friend" (core workflow step 24): one link at a time, so a double tap can't make two.
-  const [inviting, setInviting] = useState(false);
-  // The link opens in Mahi's share sheet.
-  const { invite: inviteAMate, sheet: inviteSheet } = useInviteAMate();
-  const startInvite = () => {
-    if (inviting) return;
-    setInviting(true);
-    void inviteAMate().finally(() => setInviting(false));
-  };
+  // "Invite a friend" (core workflow step 24): your Mahi card, with your invite link as a QR
+  // code, Share and Copy link (owner, 2026-12-13, like Bump's).
+  const [cardOpen, setCardOpen] = useState(false);
+  const startInvite = () => setCardOpen(true);
   // Under the grid: the next step in the loop (answer a tag at the camera, or invite a friend).
   const tags = useOpenTags();
   const step = ownNextStep({
@@ -205,7 +199,7 @@ export default function ProfileScreen({
   });
   const nextStep =
     step?.go === 'invite'
-      ? { line: step.line, button: step.button, busy: inviting, onPress: startInvite }
+      ? { line: step.line, button: step.button, onPress: startInvite }
       : step && onOpenCamera
         ? { line: step.line, button: step.button, onPress: onOpenCamera }
         : null;
@@ -302,20 +296,14 @@ export default function ProfileScreen({
             style={({ pressed }) => [
               styles.inviteButton,
               { backgroundColor: text },
-              (pressed || inviting) && { opacity: ALPHA.a70 },
+              pressed && { opacity: ALPHA.a70 },
             ]}
             onPress={startInvite}
-            disabled={inviting}
             accessibilityRole="button"
             accessibilityLabel={INVITE_A_FRIEND.label}
-            accessibilityHint={INVITE_A_FRIEND.hint}
-            accessibilityState={{ busy: inviting, disabled: inviting }}
+            accessibilityHint="Shows your Mahi card to share or copy your link"
           >
-            {inviting ? (
-              <ActivityIndicator color={bg} />
-            ) : (
-              <InviteIcon size={ICON_SIZE.i22} color={bg} />
-            )}
+            <InviteIcon size={ICON_SIZE.i22} color={bg} />
           </Pressable>
           {invitesLink}
         </View>
@@ -493,7 +481,7 @@ export default function ProfileScreen({
 
       {/* The links you've sent and who joined */}
       <MyInvitesSheet visible={invitesOpen} onClose={() => setInvitesOpen(false)} dark={dark} />
-      {inviteSheet}
+      {cardOpen ? <MahiCardSheet dark={dark} onClose={() => setCardOpen(false)} /> : null}
 
       {/* Your posts, full screen from the tapped one: up/down browses, sideways closes */}
       {profile ? (
