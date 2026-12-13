@@ -27,6 +27,44 @@ const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)
 
 const TOKEN = '0123456789abcdef0123456789abcdef';
 
+// Every page's headers, the same on Netlify and Vercel. The content policy lets the pages load
+// only the site's own files (the font is served from the site too) and call only the two outside
+// addresses they use: the database (invite preview) and the analytics counter (page opens). Inline
+// scripts and styles stay allowed because the static build writes its page data inline.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self' https://pzepodsppqtvptzmwxzs.supabase.co https://eu.i.posthog.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests',
+].join('; ');
+const PAGE_HEADERS = {
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': CSP,
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+test('the content policy allows every outside address the pages call, and nothing else', () => {
+  const links = read('../app/_lib/links.ts');
+  const outside = [...links.matchAll(/const (?:SUPABASE_URL|POSTHOG_HOST) = '([^']+)'/g)].map((m) => m[1]);
+  assert.equal(outside.length, 2);
+  const connect = CSP.split('; ').find((d) => d.startsWith('connect-src')).split(' ').slice(1);
+  assert.deepEqual(connect, ["'self'", ...outside]);
+  // Nothing loads scripts, styles, fonts or pictures from elsewhere.
+  for (const d of ['script-src', 'style-src', 'img-src', 'font-src']) {
+    assert.ok(!/https?:/.test(CSP.split('; ').find((x) => x.startsWith(d))), d);
+  }
+});
+
 test('the Apple file lets invite, post and profile links open the app', () => {
   const aasa = JSON.parse(read('../public/.well-known/apple-app-site-association'));
   const team = JSON.parse(read('../../ui/eas.json')).submit.production.ios.appleTeamId;
@@ -106,13 +144,7 @@ test('Vercel serves the site with the same headers and link pages as Netlify', (
     'Content-Type': 'application/json',
   });
   assert.deepEqual(headersFor('/.well-known/assetlinks.json'), { 'Content-Type': 'application/json' });
-  assert.deepEqual(headersFor('/(.*)'), {
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "frame-ancestors 'none'",
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  });
+  assert.deepEqual(headersFor('/(.*)'), PAGE_HEADERS);
   assert.deepEqual(config.rewrites, [
     { source: '/i/:path*', destination: '/i/index.html' },
     { source: '/p/:path*', destination: '/p/index.html' },
@@ -135,7 +167,7 @@ test('the Android app’s link paths match the Apple file', () => {
   }
 });
 
-test('every page tells browsers not to sniff, frame or leak it', () => {
+test('every page tells browsers to use https only, and not to sniff, frame or leak it', () => {
   const toml = read('../../netlify.toml');
   const block =
     /\[\[headers\]\]\s*for = "\/\*"\s*\[headers\.values\]\s*((?:\s*[\w-]+ = "[^"]*"\s*)+)/.exec(
@@ -145,13 +177,7 @@ test('every page tells browsers not to sniff, frame or leak it', () => {
   const values = Object.fromEntries(
     [...block[1].matchAll(/([\w-]+) = "([^"]*)"/g)].map(([, k, v]) => [k, v])
   );
-  assert.deepEqual(values, {
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "frame-ancestors 'none'",
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  });
+  assert.deepEqual(values, PAGE_HEADERS);
   // The catch-all never sets a Content-Type, so the Apple file keeps its own.
   assert.equal(values['Content-Type'], undefined);
 });
