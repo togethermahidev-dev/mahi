@@ -845,6 +845,36 @@ export const MOTION = {
   missAfterRollMs: 1300,
   /** The profile's points bar fills toward your best over this long (ms), each time it opens. */
   barFillMs: 700,
+  /** The Bump-style sign-up and setup screens (owner, 2026-12-13: "the motion swipe on the
+   *  features of the onboarding screens"). Reduce Motion: things fade, nothing moves.
+   *  - step: a question leaves upward (stepLeaveY pt) fading as the next rises in from stepEnterY.
+   *  - hero: a picture comes in from the side (heroFromX pt), turned heroTurnDeg, overshoots to
+   *    heroPopScale on the pop spring, holds heroHoldMs, then leaves the other way.
+   *  - tiles: each code digit's tile drops in from tileDropY.
+   *  - card: grows in from cardFromScale; tilts with the phone up to cardTiltDeg; flies up cardFlyY.
+   *  - rows: each permission row slides in from rowFromX after the one above is answered.
+   *  - doodles: a refused switch's doodle burst lasts doodleMs and shakes shakeDeg; the thank-you
+   *    scribble draws itself over scribbleMs.
+   *  - buttonDelayMs: Continue rises in this long after the screen. */
+  onboarding: {
+    step: { damping: 20, stiffness: 180, mass: 0.9 },
+    stepEnterY: 40,
+    stepLeaveY: -40,
+    pop: { damping: 9, stiffness: 220, mass: 0.7 },
+    heroFromX: 240,
+    heroTurnDeg: -14,
+    heroPopScale: 1.12,
+    heroHoldMs: 900,
+    tileDropY: -24,
+    cardFromScale: 0.9,
+    cardTiltDeg: 10,
+    cardFlyY: -600,
+    rowFromX: 32,
+    doodleMs: 1100,
+    shakeDeg: 8,
+    scribbleMs: 700,
+    buttonDelayMs: 400,
+  },
 } as const;
 
 // ─── One-time tips (coach marks): the bright cut-out, its ring, the bubble and its arrow ──────
