@@ -28,7 +28,12 @@ import {
   signInOwingSetup,
 } from '../setupSteps';
 
-beforeEach(() => plain.clear());
+beforeEach(async () => {
+  plain.clear();
+  // This app run's memory of the mark is read first: each test starts with nothing owed.
+  await finishSetup('u1');
+  await finishSetup('u2');
+});
 
 describe('setup steps', () => {
   it('runs in Bump order and ends with the accountable screen', () => {
@@ -190,7 +195,7 @@ describe('a new account signing in', () => {
     expect(await loadSetupStep('u1')).toBe('card');
   });
 
-  it('a mark that can’t be saved is reported, and the sign-in still stands', async () => {
+  it('a mark that can’t be saved is reported, the sign-in still stands, and setup shows this time', async () => {
     const storage = jest.requireMock('@react-native-async-storage/async-storage').default;
     storage.setItem.mockRejectedValueOnce(new Error('disk full'));
     const failed = jest.fn();
@@ -201,7 +206,8 @@ describe('a new account signing in', () => {
     }, failed);
     expect(result).toEqual({ userId: 'u1' });
     expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }));
-    expect(await appRead).toBeNull();
+    expect(await appRead).toBe('card');
+    expect(await loadSetupStep('u1')).toBe('card');
   });
 
   it('with no sign-up signing in, reading never waits', async () => {

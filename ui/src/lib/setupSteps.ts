@@ -85,10 +85,13 @@ export async function signInOwingSetup<T extends { userId: string }>(
   }
 }
 
-/** The screen this account's setup is on, or null when none is owed. */
+/**
+ * The screen this account's setup is on, or null when none is owed. What this app run last read
+ * or wrote comes first, so a mark that couldn't be saved still shows the setup this time.
+ */
 export async function loadSetupStep(userId: string): Promise<SetupStep | null> {
   if (signingIn) await signingIn;
-  const saved = parse(await AsyncStorage.getItem(KEY));
+  const saved = known !== undefined ? known : parse(await AsyncStorage.getItem(KEY));
   return saved?.userId === userId ? saved.step : null;
 }
 
