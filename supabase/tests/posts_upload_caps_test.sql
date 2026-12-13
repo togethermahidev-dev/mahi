@@ -6,10 +6,11 @@
 -- * unused_post_files lists posts files older than 24 hours that no post uses (by path, or by
 --   address for old posts), for the daily clean-up, which removes them through the storage
 --   service (deleting rows by SQL would leave the files); files a post uses, newer files and
---   other buckets are never listed
+--   other buckets are never listed, nor a deleted post's files that a report keeps as evidence
+--   (S-016: staff still see what was reported)
 -- * nobody signed in or out can list them or start the clean-up
 begin;
-select plan(21);
+select plan(22);
 
 create function pg_temp.uid(p text) returns uuid language sql immutable as $$
   select ('00000000-0000-0000-0000-0000000ca9' || lpad((ascii(p) - 96)::text, 2, '0'))::uuid
@@ -111,6 +112,20 @@ select ok(not exists (select 1 from unused where name = pg_temp.uid('d')::text |
   'nor a file under a day old (a post may still be on its way)');
 select ok(not exists (select 1 from unused where name = pg_temp.uid('d')::text || '/avatar.jpg'),
   'nor anything in another bucket');
+-- A reported post that is then deleted: the report keeps its two paths, so its files stay.
+insert into storage.objects (bucket_id, name, created_at) values
+  ('posts', pg_temp.uid('d')::text || '/reported_rear.jpg', now() - interval '2 days'),
+  ('posts', pg_temp.uid('d')::text || '/reported_pov.mov', now() - interval '2 days');
+insert into public.posts (id, user_id, image_url, image_path, pov_image_path, streak_day) values
+  ('00000000-0000-0000-0000-0000000ca9f3', pg_temp.uid('d'), 'x',
+   pg_temp.uid('d')::text || '/reported_rear.jpg', pg_temp.uid('d')::text || '/reported_pov.mov', 1);
+insert into public.user_reports (reporter_id, reported_post_id, reason)
+  values (pg_temp.uid('c'), '00000000-0000-0000-0000-0000000ca9f3', 'inappropriate_content');
+delete from public.posts where id = '00000000-0000-0000-0000-0000000ca9f3';
+select ok(not exists (select 1 from public.unused_post_files(1000) as f(name)
+                      where name in (pg_temp.uid('d')::text || '/reported_rear.jpg',
+                                     pg_temp.uid('d')::text || '/reported_pov.mov')),
+  'a deleted post''s files that a report keeps as evidence are never listed');
 select is((select count(*)::int from public.unused_post_files(1)), 1, 'it lists at most the number asked for');
 
 select pg_temp.as_user('d');
