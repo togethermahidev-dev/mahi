@@ -104,10 +104,18 @@ migration that deletes their row. Their next page load signs them out.
 
 ## Deploying (owner only)
 
-Not deployed anywhere yet. The plan is Vercel (it runs Next.js on a server; it can't be a static
-upload). Settings:
+Not deployed anywhere yet. It goes on Vercel (it runs Next.js on a server; it can't be a static
+upload), project **mahi-staff**. The only way to deploy, from the repo root:
 
-- Root directory `staff`, build command `pnpm --filter ./staff build` from the repo root.
+```sh
+node scripts/deploy-site.cjs staff            # build and check; nothing is sent
+node scripts/deploy-site.cjs staff --upload   # the same, then upload (owner only)
+```
+
+It builds committed code only, keeps local settings files out of the upload and refuses an upload
+that holds any settings file, key or uncommitted file. Never run `vercel deploy` by hand. Settings:
+
+- Root directory `staff` (set on the host project); built from the repo root by the command above.
 - Environment variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the same public values the app uses).
 - Optional `SENTRY_DSN`: server errors go to error reporting (a separate staff project is best). Off while it
   is unset. Server side only, so the browser still talks to nobody else; reports carry the error and the page

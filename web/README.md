@@ -5,6 +5,25 @@ exported as plain static files, hosted on Netlify, and uses Netlify Forms to col
 lives in the same repo as the app (a pnpm workspace) but is completely separate from it: nothing in
 here changes the app, and the app's builds and updates never touch this folder.
 
+## Moving to Vercel
+
+The site is moving from Netlify to Vercel (project **mahi-web**). Until the togethermahi.com domain
+is moved, Netlify still serves the live site and the Netlify sections below still apply. The only
+way to upload to Vercel, from the repo root:
+
+```sh
+node scripts/deploy-site.cjs web            # build and check; nothing is sent
+node scripts/deploy-site.cjs web --upload   # the same, then upload (owner only)
+```
+
+It builds committed code only, keeps local settings files out of the upload and refuses an upload
+that holds any settings file, key or uncommitted file. Never run `vercel deploy` by hand.
+`vercel.json` gives Vercel the same link pages and headers as `netlify.toml`.
+
+**Before the domain moves:** the waitlist form posts its sign-ups to Netlify Forms, which Vercel
+doesn't have, so on Vercel every sign-up would show the error message. Replace that first and check
+a sign-up on the Vercel address.
+
 ## Run it on your computer
 
 From the repo root:
