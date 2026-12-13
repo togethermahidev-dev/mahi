@@ -37,7 +37,11 @@ export function currentBox({
  * (which it refuses inside a minute, and which would cancel the code in the inbox). The email is
  * compared by its fingerprint (otp.ts emailHash): the record never holds the email itself.
  */
-export function reusableCode(state: OTPState | null, emailHash: string, now: number): boolean {
+export function reusableCode(
+  state: Pick<OTPState, 'emailHash' | 'sentAt'> | null,
+  emailHash: string,
+  now: number
+): boolean {
   if (!state || state.emailHash !== emailHash) return false;
   return state.sentAt + CODE_TTL_MS - now >= REUSE_MIN_LEFT_MS;
 }

@@ -42,6 +42,7 @@ it('keeps no email on the phone once a code is sent: only when, and a fingerprin
   expect(await getOTPState(NOW)).toEqual({
     emailHash: await emailHash('sam.lee@example.com'),
     sentAt: NOW,
+    purpose: 'signup',
   });
 });
 
@@ -55,6 +56,39 @@ it('reuses the code sent to the same email, and only that one', async () => {
   await sendOTP('sam@example.com');
   expect(await reusableSentAt('SAM@example.com ', NOW + MIN)).toBe(NOW);
   expect(await reusableSentAt('jo@example.com', NOW + MIN)).toBeNull();
+});
+
+// No password (owner, 2026-12-13): the emailed code is the way in for log-in too.
+it('asks send-otp for a sign-up code, or a log-in code', async () => {
+  const fetchMock = globalThis.fetch as jest.Mock;
+  await sendOTP('sam@example.com');
+  await sendOTP(' Sam@Example.com', 'login');
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    'https://x.supabase.co/functions/v1/send-otp',
+    'https://x.supabase.co/functions/v1/send-otp',
+  ]);
+  expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
+    { email: 'sam@example.com', purpose: 'signup' },
+    { email: 'sam@example.com', purpose: 'login' },
+  ]);
+});
+
+it('never reuses a log-in code for sign-up, or the other way round', async () => {
+  await sendOTP('sam@example.com', 'login');
+  expect(await reusableSentAt('sam@example.com', NOW + MIN, 'login')).toBe(NOW);
+  expect(await reusableSentAt('sam@example.com', NOW + MIN)).toBeNull();
+  await sendOTP('sam@example.com');
+  expect(await reusableSentAt('sam@example.com', NOW + MIN, 'signup')).toBe(NOW);
+  expect(await reusableSentAt('sam@example.com', NOW + MIN, 'login')).toBeNull();
+});
+
+it('reads a record from before log-in codes as a sign-up code', async () => {
+  plain.set(
+    '@mahi:otp_state',
+    JSON.stringify({ emailHash: await emailHash('sam@example.com'), sentAt: NOW })
+  );
+  expect(await reusableSentAt('sam@example.com', NOW + MIN)).toBe(NOW);
+  expect(await reusableSentAt('sam@example.com', NOW + MIN, 'login')).toBeNull();
 });
 
 it('deletes the record once its code has run out', async () => {

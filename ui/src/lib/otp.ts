@@ -21,7 +21,16 @@ export interface OTPState {
   /** SHA-256 (hex) of the lower-cased, trimmed email the code went to. */
   emailHash: string;
   sentAt: number; // Unix ms — used for resend cooldown only
+  /** Which code it was: a log-in code is never reused for sign-up, or the other way round. */
+  purpose: OtpPurpose;
 }
+
+/**
+ * What a code is for (send-otp's `purpose`): making an account, or logging in to one. There is
+ * no password (owner, 2026-12-13): the emailed code is the way in for both. The server sends a
+ * log-in code only to an account's email, and answers the same either way.
+ */
+export type OtpPurpose = 'signup' | 'login';
 
 /** The one-way fingerprint kept in place of the email (case and spaces ignored). */
 export function emailHash(email: string): Promise<string> {
@@ -29,19 +38,19 @@ export function emailHash(email: string): Promise<string> {
 }
 
 /**
- * Send an OTP to the given email address.
+ * Send an OTP to the given email address, for sign-up or for log-in.
  * The server generates the code, stores it securely, and emails it.
  * The client only tracks the send timestamp for cooldown purposes —
  * it never sees or stores the code.
  */
-export async function sendOTP(email: string): Promise<void> {
+export async function sendOTP(email: string, purpose: OtpPurpose = 'signup'): Promise<void> {
   const normalizedEmail = email.toLowerCase().trim();
 
   // Call send-otp Edge Function — it generates the code server-side.
   const res = await fetch(`${SUPABASE_URL}/functions/v1/send-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: normalizedEmail }),
+    body: JSON.stringify({ email: normalizedEmail, purpose }),
   });
 
   if (!res.ok) {
@@ -56,6 +65,7 @@ export async function sendOTP(email: string): Promise<void> {
   const state: OTPState = {
     emailHash: await emailHash(normalizedEmail),
     sentAt: Date.now(),
+    purpose,
   };
   await AsyncStorage.setItem(OTP_KEY, JSON.stringify(state));
 }
@@ -84,7 +94,10 @@ function parse(raw: string): OTPState | null {
   try {
     const v = JSON.parse(raw) as Partial<OTPState> | null;
     if (!v || typeof v.sentAt !== 'number' || typeof v.emailHash !== 'string') return null;
-    return /^[0-9a-f]{64}$/.test(v.emailHash) ? { emailHash: v.emailHash, sentAt: v.sentAt } : null;
+    if (!/^[0-9a-f]{64}$/.test(v.emailHash)) return null;
+    // A record from before log-in codes is a sign-up code.
+    const purpose: OtpPurpose = v.purpose === 'login' ? 'login' : 'signup';
+    return { emailHash: v.emailHash, sentAt: v.sentAt, purpose };
   } catch {
     return null;
   }
@@ -106,12 +119,16 @@ export async function getOTPState(now: number = Date.now()): Promise<OTPState | 
 }
 
 /**
- * When the code sent to this email went, if it is still worth reusing (otpCode.reusableCode);
- * null when a new code is needed.
+ * When the code of this kind sent to this email went, if it is still worth reusing
+ * (otpCode.reusableCode); null when a new code is needed.
  */
-export async function reusableSentAt(email: string, now: number): Promise<number | null> {
+export async function reusableSentAt(
+  email: string,
+  now: number,
+  purpose: OtpPurpose = 'signup'
+): Promise<number | null> {
   const state = await getOTPState(now);
-  if (!state) return null;
+  if (!state || state.purpose !== purpose) return null;
   return reusableCode(state, await emailHash(email), now) ? state.sentAt : null;
 }
 
