@@ -177,9 +177,39 @@ export async function sendCode(
 
 // ── complete-signup ───────────────────────────────────────────────────────────────────────────
 
+// The profile complete-signup makes with the account (no-password path), so an account never
+// exists without one. Display name, phone number and goals come later, on the setup screens.
+export type NewProfile = { username: string; first_name: string | null; last_name: string | null };
+
 export type SignupRequest =
   | { kind: "password"; email: string; code: string; password: string; termsAccepted: boolean }
-  | { kind: "code"; email: string; code: string; termsAccepted: boolean };
+  | { kind: "code"; email: string; code: string; termsAccepted: boolean; profile?: NewProfile };
+
+// The database's username rule (clean_profile_names, 20261015130000_small_fixes): 3 to 30 lower-case
+// letters, numbers, dots or underscores, after trimming and lower-casing. Kept names and taken ones
+// are asked of username_available.
+const USERNAME = /^[a-z0-9._]{3,30}$/;
+const INVALID_USERNAME = "A username is 3 to 30 letters, numbers, dots or underscores.";
+const USERNAME_TAKEN = "That username is taken. Try another.";
+const BAD_NAME = "Enter your name (50 characters at most).";
+
+// A profile from the request: null for none sent (screens from before make it themselves), or a
+// 400 reply when it breaks the rules.
+function readProfile(raw: unknown): NewProfile | null | Reply {
+  if (raw === undefined || raw === null) return null;
+  const p = (typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const username = typeof p.username === "string" ? p.username.trim().toLowerCase() : "";
+  if (!USERNAME.test(username)) return reply(400, { error: INVALID_USERNAME, code: "invalid_username" });
+  const name = (v: unknown): string | null | undefined => {
+    if (v === undefined || v === null) return null;
+    if (typeof v !== "string" || v.trim().length > 50) return undefined;
+    return v.trim() || null;
+  };
+  const first_name = name(p.first_name);
+  const last_name = name(p.last_name);
+  if (first_name === undefined || last_name === undefined) return reply(400, { error: BAD_NAME, code: "invalid_name" });
+  return { username, first_name, last_name };
+}
 
 // The two shapes complete-signup takes. With a password (old builds:
 // { email, password, code, date_of_birth }), checked exactly as before: the password rule, the
@@ -199,7 +229,15 @@ export function readSignupRequest(body: Record<string, unknown>, now: Date): Sig
   const ageProblem = signupYearsProblem(age);
   if (ageProblem) return reply(400, ageProblem);
   if (!isSixDigits(code)) return reply(400, { error: INVALID_CODE });
-  return { kind: "code", email: normalizeEmail(rawEmail), code, termsAccepted };
+  const profile = readProfile(body.profile);
+  if (profile && "status" in profile) return profile;
+  return {
+    kind: "code",
+    email: normalizeEmail(rawEmail),
+    code,
+    termsAccepted,
+    ...(profile ? { profile } : {}),
+  };
 }
 
 // complete-signup: the code verify-otp accepted (the same tries and limits as before), then the
@@ -223,6 +261,18 @@ export async function completeSignup(
 
   if (!(await withinIpLimit(db, ip, "complete-signup", 5, 10))) return reply(429, { error: TOO_MANY_REQUESTS });
   if (!(await takeCodeTry(db, email, "signup", ip))) return reply(429, { error: TOO_MANY_TRIES });
+  const profile = request.kind === "code" ? request.profile : undefined;
+  // Checked before the code is tried, so picking another username uses no try.
+  if (profile) {
+    const { data: available, error: availableError } = await db.rpc("username_available", {
+      p_username: profile.username,
+    });
+    if (availableError) {
+      console.error("[complete-signup] username check failed:", availableError.code);
+      return reply(500, { error: SOMETHING_WRONG });
+    }
+    if (available !== true) return reply(409, { error: USERNAME_TAKEN, code: "username_taken" });
+  }
   if (!(await tryVerifiedCode(db, email, code, by))) {
     return reply(400, { error: "Your code has expired. Go back and ask for a new one." });
   }
@@ -232,11 +282,18 @@ export async function completeSignup(
     signupUserAttributes(email, password, request.termsAccepted ? now : undefined),
   );
   if (error || !data.user) {
-    if (error?.code === "email_exists") return reply(409, { error: "This email already has an account. Log in instead." });
+    if (error?.code === "email_exists") {
+      return reply(409, { error: "This email already has an account. Log in instead.", code: "email_exists" });
+    }
     console.error("[complete-signup] createUser failed:", error?.status, error?.code);
     return reply(500, { error: "Failed to create account. Please try again." });
   }
   if (request.kind === "password") return reply(200, { ok: true, user: { id: data.user.id, email: data.user.email } });
+
+  if (profile) {
+    const made = await insertProfile(db, data.user.id, profile, report);
+    if (made) return made;
+  }
 
   const tokenHash = await signInToken(db, data.user.id, email);
   if (!tokenHash) {
@@ -247,6 +304,29 @@ export async function completeSignup(
     });
   }
   return reply(200, { token_hash: tokenHash });
+}
+
+// The new account's profile row, written with the server's rights. If it can't be, the account just
+// made is deleted, so an account never exists without a profile: null on success, else the reply.
+async function insertProfile(
+  db: SupabaseClient,
+  userId: string,
+  profile: NewProfile,
+  report: (err: unknown) => void,
+): Promise<Reply | null> {
+  const { error } = await db.from("profiles").insert({ id: userId, ...profile });
+  if (!error) return null;
+  console.error("[complete-signup] profile insert failed:", error.code);
+  const { error: deleteError } = await db.auth.admin.deleteUser(userId);
+  if (deleteError) {
+    console.error(`[complete-signup] STAFF: account ${userId} has no profile and could not be removed`);
+    report(new Error("an account was made but neither its profile nor its removal worked"));
+  }
+  // 23505: someone took the username a moment ago; 22023: the database's username rules.
+  if (error.code === "23505" || error.code === "22023") {
+    return reply(409, { error: USERNAME_TAKEN, code: "username_taken" });
+  }
+  return reply(500, { error: "Failed to create account. Please try again." });
 }
 
 // ── login-with-code ───────────────────────────────────────────────────────────────────────────

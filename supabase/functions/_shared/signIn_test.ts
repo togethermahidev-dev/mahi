@@ -28,13 +28,14 @@ function fakeDb(opts: {
   createUser?: Answer;
   generateLink?: Answer;
   getUserById?: Answer;
+  deleteUser?: Answer;
 } = {}) {
   const calls: unknown[][] = [];
   const rows = [...(opts.rows ?? [])];
   const query = (table: string) => {
     calls.push(["from", table]);
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "gt", "lt", "lte", "order", "limit", "update", "delete"]) {
+    for (const m of ["select", "eq", "gt", "lt", "lte", "order", "limit", "update", "delete", "insert", "maybeSingle"]) {
       q[m] = (...args: unknown[]) => {
         calls.push([m, ...args]);
         return q;
@@ -59,6 +60,7 @@ function fakeDb(opts: {
         createUser: admin("createUser", opts.createUser),
         generateLink: admin("generateLink", opts.generateLink),
         getUserById: admin("getUserById", opts.getUserById),
+        deleteUser: admin("deleteUser", opts.deleteUser),
       },
     },
   } as unknown as SupabaseClient;
@@ -184,6 +186,94 @@ Deno.test("complete-signup: a request id that isn't an id is refused before anyt
   const r = await completeSignup(db, { email: "a@b.co", code: "123456", age: 30, request_id: "x" }, IP, now, () => {});
   assertEquals(r.status, 400);
   assertEquals(calls, []);
+});
+
+// ── complete-signup: the profile in the same call ─────────────────────────────────────────────
+
+const PROFILE = { username: " Sam_Lee ", first_name: "Sam", last_name: "Lee" };
+async function signUpWithProfile(opts: {
+  profile?: unknown;
+  available?: Answer;
+  insert?: Answer;
+  deleteUser?: Answer;
+  createUser?: Answer;
+}) {
+  const row = { id: "c1", code_hash: await sha256("123456"), attempts: 1 };
+  const fake = fakeDb({
+    rpc: { ...LIMITS_OK, username_available: opts.available ?? { data: true, error: null } },
+    rows: [{ data: [row], error: null }, { data: [{ id: "c1" }], error: null }, opts.insert ?? { data: null, error: null }],
+    createUser: opts.createUser ?? { data: { user: { id: "u-new", email: "a@b.co" } }, error: null },
+    generateLink: token("u-new"),
+    deleteUser: opts.deleteUser ?? { data: {}, error: null },
+  });
+  const r = reports();
+  const reply = await completeSignup(
+    fake.db,
+    { email: "a@b.co", code: "123456", age: 30, request_id: RID, profile: opts.profile ?? PROFILE },
+    IP,
+    now,
+    r.report,
+  );
+  return { reply, ...fake, reported: r.seen };
+}
+
+Deno.test("complete-signup with a profile: the username is checked, the account made, then its profile row", async () => {
+  const { reply, named, calls, rpcNames } = await signUpWithProfile({});
+  assertEquals(reply, { status: 200, body: { token_hash: "hashed-token-1" } });
+  assertEquals(rpcNames(), ["take_rate_slot", "take_code_try", "username_available"]);
+  assertEquals(calls.find((c) => c[0] === "rpc" && c[1] === "username_available")?.[2], { p_username: "sam_lee" });
+  assertEquals(calls.find((c) => c[0] === "insert")?.[1], {
+    id: "u-new",
+    username: "sam_lee",
+    first_name: "Sam",
+    last_name: "Lee",
+  });
+  assert(calls.some((c) => c[0] === "from" && c[1] === "profiles"));
+  assertEquals(named("deleteUser"), []);
+});
+
+Deno.test("complete-signup with a profile: a taken or kept username is a 409 before the code is tried", async () => {
+  const { reply, named, calls } = await signUpWithProfile({ available: { data: false, error: null } });
+  assertEquals(reply.status, 409);
+  assertEquals(reply.body.code, "username_taken");
+  assertEquals(named("createUser"), []);
+  assert(!calls.some((c) => c[0] === "from" && c[1] === "otp_codes"), "no code try used");
+});
+
+Deno.test("complete-signup with a profile: a username that breaks the rules is a 400 before anything is counted", async () => {
+  for (const username of ["ab", "has space", "x".repeat(31), "émile", 5, undefined]) {
+    const { reply, calls } = await signUpWithProfile({ profile: { ...PROFILE, username } });
+    assertEquals(reply.status, 400, String(username));
+    assertEquals(reply.body.code, "invalid_username");
+    assertEquals(calls, []);
+  }
+  const { reply } = await signUpWithProfile({ profile: { ...PROFILE, first_name: 7 } });
+  assertEquals(reply.status, 400);
+});
+
+Deno.test("complete-signup with a profile: a profile that can't be saved removes the new account", async () => {
+  const taken = await signUpWithProfile({ insert: { data: null, error: { code: "23505", message: "dup" } } });
+  assertEquals(taken.reply.status, 409);
+  assertEquals(taken.reply.body.code, "username_taken");
+  assertEquals(taken.named("deleteUser"), [["deleteUser", "u-new"]]);
+  assertEquals(taken.named("generateLink"), [], "no token for a removed account");
+
+  const broken = await signUpWithProfile({ insert: { data: null, error: { code: "XX000", message: "boom" } } });
+  assertEquals(broken.reply.status, 500);
+  assertEquals(broken.named("deleteUser"), [["deleteUser", "u-new"]]);
+
+  const stuck = await signUpWithProfile({
+    insert: { data: null, error: { code: "XX000", message: "boom" } },
+    deleteUser: { data: null, error: { message: "down" } },
+  });
+  assertEquals(stuck.reply.status, 500);
+  assertEquals(stuck.reported.length, 1, "staff hear of an account left with no profile");
+});
+
+Deno.test("complete-signup: an email that already has an account is a 409 with its own code", async () => {
+  const { reply } = await signUpWithProfile({ createUser: { data: { user: null }, error: { code: "email_exists" } } });
+  assertEquals(reply.status, 409);
+  assertEquals(reply.body.code, "email_exists");
 });
 
 Deno.test("complete-signup: a wrong or unchecked code makes no account", async () => {

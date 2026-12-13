@@ -1,7 +1,13 @@
 // complete-signup — creates the account once the email's code has been verified. The only way an
 // account is made.
 //
-// Body, this build (no password, owner 2026-12-13): { email, code, age, terms_accepted? }.
+// Body, this build (no password, owner 2026-12-13): { email, code, request_id, age, terms_accepted?,
+// profile: { username, first_name, last_name } }. request_id is from send-otp (none from older
+// builds: then the latest code asked from the same network). With a profile, the username is
+// checked first (the database's format rule, then username_available for kept and taken names:
+// 400 "invalid_username" / 409 "username_taken", before any code try); once the account is made its
+// profiles row is written with full rights, and if that fails the new account is deleted again, so
+// an account never exists without a profile. Display name, phone and goals come later.
 // Body, old builds: { email, password, code, date_of_birth, terms_accepted? }, which works exactly
 // as before. A body with a `password` is the old one.
 // Checked before the code is tried, so a bad request never uses a try:
@@ -30,7 +36,7 @@
 //   supabase.auth.verifyOtp({ token_hash, type: 'email' })
 // If the account was made but no token could be: 500 { code: "log_in_needed" }; the person logs in
 // with a log-in code (send-otp purpose 'login', then login-with-code).
-// Other answers: 409 when the email already has an account; 429 for the limits; 400 "Your code has
+// Other answers: 409 { code: "email_exists" } when the email already has an account (offer to log in); 429 for the limits; 400 "Your code has
 // expired…" for a wrong or unchecked code.
 // Flows and tests: _shared/signIn.ts, _shared/signIn_test.ts. Deploy with --no-verify-jwt.
 import { admin, getClientIp, json } from "../_shared/otp.ts";
