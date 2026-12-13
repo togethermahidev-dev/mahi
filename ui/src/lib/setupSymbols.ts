@@ -49,3 +49,8 @@ export const DOODLES: readonly SetupSymbol[] = [
 export function glyphOf(symbol: SetupSymbol): string {
   return String.fromCharCode(symbol.android.codepoint);
 }
+
+/** Apple's draw-on effect (the arrows drawing themselves) needs iOS 26; elsewhere they rise in. */
+export function drawOnAvailable(platform: string, version: string | number): boolean {
+  return platform === 'ios' && parseInt(String(version), 10) >= 26;
+}

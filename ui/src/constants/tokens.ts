@@ -1058,10 +1058,11 @@ export const SETUP_PERMISSIONS = {
   /** The arrows' top edge, this far below the middle of the screen: under the phone's box,
    *  pointing up at its Allow button (Android's box is taller). */
   arrowsBelowCentre: { ios: 150, android: 200 },
-  /** The middle arrow; the two beside it that lean in towards it, how far out and how much lower. */
+  /** The middle arrow; the two beside it that lean in towards it, the gap to each and how much
+   *  lower they sit. */
   arrowSize: 56,
   sideArrowSize: 36,
-  sideArrowOut: 72,
+  sideArrowGap: 20,
   sideArrowDrop: 16,
   /** Where Apple can't draw the arrows on (before iOS 26, and Android), they rise this far as
    *  they fade in. */
@@ -1079,6 +1080,8 @@ export const SETUP_PERMISSIONS = {
   switchSpring: { response: 0.35, dampingFraction: 0.6 },
   /** The red warning mark beside a refused switch. */
   warningSize: ICON_SIZE.i20,
+  /** Where the phone has no symbol effects (Android), a row's icon bounces up to this size. */
+  bounceScale: 1.25,
   /** The doodle burst round a refused switch: each doodle's size, how far out they land, how
    *  small each starts, and where each lands (x and y as parts of doodleSpread from the switch's
    *  middle) with its turn. */

@@ -39,7 +39,11 @@ export function mightKnowAccounts({
 }
 
 /** "+ Follow" (or "+ Follow back") until a tap; then the server's answer (Requested for private). */
-export function mateButtonLabel(following: boolean, followsYou: boolean, requested: boolean): string {
+export function mateButtonLabel(
+  following: boolean,
+  followsYou: boolean,
+  requested: boolean
+): string {
   const label = followLabel(following, followsYou, requested);
   return following || requested ? label : `+ ${label}`;
 }
@@ -55,15 +59,18 @@ export function anyFollowed(
   requestedByMe: Readonly<Record<string, boolean>>
 ): boolean {
   return shown.some(
-    (a) =>
-      (followingByMe[a.id] ?? a.is_following) || (requestedByMe[a.id] ?? a.requested === true)
+    (a) => (followingByMe[a.id] ?? a.is_following) || (requestedByMe[a.id] ?? a.requested === true)
   );
 }
 
 export type MatesView = 'loading' | 'list' | 'nobody' | 'refused' | 'error';
 
 /** Loading until the permission is read and the look is back; then the list or a short line. */
-export function matesView(access: ContactsAccess | null, phase: MatchPhase, count: number): MatesView {
+export function matesView(
+  access: ContactsAccess | null,
+  phase: MatchPhase,
+  count: number
+): MatesView {
   if (access === null) return 'loading';
   if (access !== 'granted') return 'refused';
   if (phase === 'error') return 'error';

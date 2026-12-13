@@ -37,9 +37,9 @@ describe('the rows', () => {
   });
 
   it('leave out a row this build cannot ask for (no contacts module)', () => {
-    expect(shownRows({ notifications: true, contacts: false, camera: true }).map((r) => r.key)).toEqual(
-      ['notifications', 'camera']
-    );
+    expect(
+      shownRows({ notifications: true, contacts: false, camera: true }).map((r) => r.key)
+    ).toEqual(['notifications', 'camera']);
     expect(shownRows({ notifications: true, contacts: true, camera: true })).toHaveLength(3);
   });
 });
@@ -48,14 +48,23 @@ describe('what the phone says', () => {
   it('allowed, including iPhone’s limited contacts', () => {
     expect(phoneReading({ status: 'granted', granted: true, canAskAgain: true })).toEqual(allowed);
     expect(
-      phoneReading({ status: 'denied', granted: false, canAskAgain: true, accessPrivileges: 'limited' })
+      phoneReading({
+        status: 'denied',
+        granted: false,
+        canAskAgain: true,
+        accessPrivileges: 'limited',
+      })
     ).toEqual(allowed);
   });
 
   it('not asked yet, or refused (and whether the phone may ask again)', () => {
-    expect(phoneReading({ status: 'undetermined', granted: false, canAskAgain: true })).toEqual(unasked);
+    expect(phoneReading({ status: 'undetermined', granted: false, canAskAgain: true })).toEqual(
+      unasked
+    );
     expect(phoneReading({ status: 'denied', granted: false, canAskAgain: false })).toEqual(refused);
-    expect(phoneReading({ status: 'denied', granted: false, canAskAgain: true })).toEqual(refusedAskable);
+    expect(phoneReading({ status: 'denied', granted: false, canAskAgain: true })).toEqual(
+      refusedAskable
+    );
   });
 
   it('camera and microphone make one row: both allowed, else any refusal, else not asked', () => {

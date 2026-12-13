@@ -5,7 +5,13 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { DOODLES, PERMISSION_ICONS, SETUP_SYMBOLS, glyphOf } from '../setupSymbols';
+import {
+  DOODLES,
+  PERMISSION_ICONS,
+  SETUP_SYMBOLS,
+  drawOnAvailable,
+  glyphOf,
+} from '../setupSymbols';
 
 describe('setup symbols', () => {
   it('give each permission row an icon', () => {
@@ -31,10 +37,21 @@ describe('setup symbols', () => {
     );
     const codes = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, number>;
     const all = [...Object.values(SETUP_SYMBOLS), ...Object.values(PERMISSION_ICONS), ...DOODLES];
-    for (const s of all) expect([s.android.name, s.android.codepoint]).toEqual([s.android.name, codes[s.android.name]]);
+    for (const s of all)
+      expect([s.android.name, s.android.codepoint]).toEqual([
+        s.android.name,
+        codes[s.android.name],
+      ]);
   });
 
   it('turn a Material symbol into the character the font draws', () => {
     expect(glyphOf(SETUP_SYMBOLS.warning)).toBe(String.fromCharCode(57346));
+  });
+
+  it('draw themselves on only where Apple can (iOS 26 and later); elsewhere they rise in', () => {
+    expect(drawOnAvailable('ios', '26.0')).toBe(true);
+    expect(drawOnAvailable('ios', '26.1')).toBe(true);
+    expect(drawOnAvailable('ios', '18.6')).toBe(false);
+    expect(drawOnAvailable('android', 35)).toBe(false);
   });
 });

@@ -52,7 +52,8 @@ export interface PhonePermission {
 }
 
 export function phoneReading(p: PhonePermission): PhoneReading {
-  if (p.granted || p.accessPrivileges === 'limited') return { answer: 'allowed', canAskAgain: true };
+  if (p.granted || p.accessPrivileges === 'limited')
+    return { answer: 'allowed', canAskAgain: true };
   if (p.status === 'undetermined') return { answer: 'unasked', canAskAgain: true };
   return { answer: 'refused', canAskAgain: p.canAskAgain };
 }

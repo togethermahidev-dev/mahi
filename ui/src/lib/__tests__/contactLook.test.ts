@@ -30,7 +30,11 @@ import { lookUpContacts } from '../contactLook';
 import type { MatchedAccount } from '../contactMatch';
 
 const sam = { id: 'c1', name: 'Sam', phones: ['07700 900001'], emails: ['Sam@Example.com'] };
-const found = (id: string, hashes: string[], extra: Partial<MatchedAccount> = {}): MatchedAccount => ({
+const found = (
+  id: string,
+  hashes: string[],
+  extra: Partial<MatchedAccount> = {}
+): MatchedAccount => ({
   id,
   username: id,
   display_name: null,
@@ -94,8 +98,14 @@ describe('lookUpContacts', () => {
 
   it('fails with the server’s words; the hourly limit is a known refusal, not reported', async () => {
     readDeviceContacts.mockResolvedValue([sam]);
-    matchContacts.mockResolvedValue({ data: null, error: new Error('contact match: too many looks') });
-    expect(await lookUpContacts()).toEqual({ kind: 'failed', message: 'contact match: too many looks' });
+    matchContacts.mockResolvedValue({
+      data: null,
+      error: new Error('contact match: too many looks'),
+    });
+    expect(await lookUpContacts()).toEqual({
+      kind: 'failed',
+      message: 'contact match: too many looks',
+    });
     expect(reportError).not.toHaveBeenCalled();
 
     matchContacts.mockResolvedValue({ data: null, error: new Error('boom') });
