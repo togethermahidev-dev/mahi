@@ -93,6 +93,36 @@ test('Netlify serves the Apple file as JSON and the link pages for every token',
   assert.doesNotMatch(toml, /from = "\/\.well-known/);
 });
 
+// Owner, 2026-12-13: the website also goes on Vercel, with exactly the rules Netlify has.
+test('Vercel serves the site with the same headers and link pages as Netlify', () => {
+  const config = JSON.parse(read('../vercel.json'));
+  // A project made from the command line has no framework set; without this only public/ is served.
+  assert.equal(config.framework, 'nextjs');
+  const headersFor = (source) =>
+    Object.fromEntries(
+      (config.headers.find((h) => h.source === source)?.headers ?? []).map((h) => [h.key, h.value])
+    );
+  assert.deepEqual(headersFor('/.well-known/apple-app-site-association'), {
+    'Content-Type': 'application/json',
+  });
+  assert.deepEqual(headersFor('/.well-known/assetlinks.json'), { 'Content-Type': 'application/json' });
+  assert.deepEqual(headersFor('/(.*)'), {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "frame-ancestors 'none'",
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  });
+  assert.deepEqual(config.rewrites, [
+    { source: '/i/:path*', destination: '/i/index.html' },
+    { source: '/p/:path*', destination: '/p/index.html' },
+    { source: '/u/:path*', destination: '/u/index.html' },
+  ]);
+  // Apple and Android read the link files without following a redirect: nothing may move them.
+  assert.equal(config.redirects, undefined);
+  assert.ok(!JSON.stringify(config.rewrites).includes('.well-known'));
+});
+
 test('the Android app’s link paths match the Apple file', () => {
   const config = read('../../ui/app.config.js');
   for (const host of ['togethermahi.com', 'www.togethermahi.com']) {
