@@ -4,6 +4,10 @@ import type { NextConfig } from 'next';
 // against staff_users on the server before it shows anything.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The portal is built on the Mac and uploaded ready-built. Next copies the local settings files
+  // (.env.local and friends) into every server function it builds; leave them out so this Mac's
+  // keys never reach the host, which has its own settings. Tests: lib/hosting.test.ts
+  outputFileTracingExcludes: { '*': ['**/.env*'] },
   // Staff pages must never be cached by a browser or a shared cache, type-sniffed, framed or
   // indexed, and are HTTPS only. A full content policy: scripts, styles, fonts and requests only
   // from this site (the browser never talks to Supabase or anyone else); pictures only from this

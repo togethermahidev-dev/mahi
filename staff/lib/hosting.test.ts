@@ -14,3 +14,13 @@ test('the host builds the portal as a Next.js app', () => {
 test('the portal runs on Node 22, like the rest of the project', () => {
   assert.equal(read('../package.json').engines?.node, '22.x');
 });
+
+// The portal is built on the Mac and uploaded ready-built. Next copies the local settings files
+// (.env.local and friends) into every server function it builds, so without this rule the upload
+// would carry this Mac's keys to the host. The host gets its settings from its own panel instead.
+test('local settings files never go into the uploaded server functions', async () => {
+  const { default: config } = await import('../next.config.ts');
+  const excludes = Object.values(config.outputFileTracingExcludes ?? {}).flat();
+  assert.ok(config.outputFileTracingExcludes?.['*'], 'the rule must cover every page and the server itself');
+  assert.ok(excludes.includes('**/.env*'), 'settings files must be left out');
+});
