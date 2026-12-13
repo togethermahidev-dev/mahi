@@ -120,16 +120,18 @@ describe('the scanner itself', () => {
   });
 
   it('reads the public names a file uses, skipping comments', () => {
+    // The prefix is put together at run time, so the scan of this file below finds no names here.
+    const P = ['EXPO', 'PUBLIC'].join('_');
     const code = [
-      ' * written as `process.env.EXPO_PUBLIC_X` with dot notation',
-      "  url: required('EXPO_PUBLIC_SUPABASE_URL', process.env.EXPO_PUBLIC_SUPABASE_URL),",
-      "  key: process.env['EXPO_PUBLIC_SERVICE_ROLE_KEY'],",
-      '  "env": { "EXPO_PUBLIC_STRIPE_SECRET": "x" }',
+      ` * written as \`process.env.${P}_X\` with dot notation`,
+      `  url: required('${P}_SUPABASE_URL', process.env.${P}_SUPABASE_URL),`,
+      `  key: process.env['${P}_SERVICE_ROLE_KEY'],`,
+      `  "env": { "${P}_STRIPE_SECRET": "x" }`,
     ].join('\n');
     expect(publicNames(code)).toEqual([
-      'EXPO_PUBLIC_SUPABASE_URL',
-      'EXPO_PUBLIC_SERVICE_ROLE_KEY',
-      'EXPO_PUBLIC_STRIPE_SECRET',
+      `${P}_SUPABASE_URL`,
+      `${P}_SERVICE_ROLE_KEY`,
+      `${P}_STRIPE_SECRET`,
     ]);
   });
 });
