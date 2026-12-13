@@ -49,6 +49,16 @@ describe('Store review: what the app tells Apple and Google (next native build)'
     expect(config.android.blockedPermissions).toContain('android.permission.ACTIVITY_RECOGNITION');
   });
 
+  it('asks Android for approximate location only: a post keeps its place to about a kilometre', () => {
+    expect(config.android.blockedPermissions).toContain('android.permission.ACCESS_FINE_LOCATION');
+    expect(config.android.blockedPermissions).toContain(
+      'android.permission.ACCESS_BACKGROUND_LOCATION'
+    );
+    expect(config.android.blockedPermissions).not.toContain(
+      'android.permission.ACCESS_COARSE_LOCATION'
+    );
+  });
+
   it('declares no tracking and the reasons for each system feature Apple asks about', () => {
     const manifest = config.ios.privacyManifests;
     expect(manifest?.NSPrivacyTracking).toBe(false);

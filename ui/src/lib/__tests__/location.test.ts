@@ -97,15 +97,23 @@ describe('consentFromGranted — pure permission→decision mapping', () => {
   });
 });
 
-describe('isAccuracyAcceptable — omit low-quality fixes', () => {
-  it('accepts a fix within ~100m', () => {
+describe('isAccuracyAcceptable — omit fixes too rough for even a town', () => {
+  it('accepts a precise fix', () => {
     expect(isAccuracyAcceptable(5)).toBe(true);
     expect(isAccuracyAcceptable(100)).toBe(true);
   });
 
-  it('rejects a fix worse than ~100m', () => {
-    expect(isAccuracyAcceptable(100.1)).toBe(false);
-    expect(isAccuracyAcceptable(500)).toBe(false);
+  // Android is only ever asked for approximate location (about 3 km), and an iPhone with
+  // Precise Location off gives the same kind of fix: the place is kept to about a kilometre anyway.
+  it('accepts an approximate fix of a few kilometres', () => {
+    expect(isAccuracyAcceptable(500)).toBe(true);
+    expect(isAccuracyAcceptable(3000)).toBe(true);
+    expect(isAccuracyAcceptable(5000)).toBe(true);
+  });
+
+  it('rejects a fix worse than 5 km', () => {
+    expect(isAccuracyAcceptable(5000.1)).toBe(false);
+    expect(isAccuracyAcceptable(20000)).toBe(false);
   });
 
   it('rejects unknown (null) accuracy', () => {
@@ -176,10 +184,27 @@ describe('getCurrentLocation — null on no-consent / low-quality / error', () =
     expect(await getCurrentLocation()).toEqual({ latitude: 51.51, longitude: -0.13 });
   });
 
-  it('drops a low-accuracy fix (> ~100m) and returns null', async () => {
+  it('asks for a balanced fix, never the most precise one', async () => {
     store['@mahi:location_consent'] = 'granted';
     mockGetCurrentPosition.mockResolvedValue({
-      coords: { latitude: 51.5073999, longitude: -0.1277583, accuracy: 250 },
+      coords: { latitude: 51.5073999, longitude: -0.1277583, accuracy: 12 },
+    });
+    await getCurrentLocation();
+    expect(mockGetCurrentPosition).toHaveBeenCalledWith({ accuracy: 3 });
+  });
+
+  it('keeps an approximate fix (what Android gives), rounded', async () => {
+    store['@mahi:location_consent'] = 'granted';
+    mockGetCurrentPosition.mockResolvedValue({
+      coords: { latitude: 51.5073999, longitude: -0.1277583, accuracy: 3000 },
+    });
+    expect(await getCurrentLocation()).toEqual({ latitude: 51.51, longitude: -0.13 });
+  });
+
+  it('drops a fix worse than 5 km and returns null', async () => {
+    store['@mahi:location_consent'] = 'granted';
+    mockGetCurrentPosition.mockResolvedValue({
+      coords: { latitude: 51.5073999, longitude: -0.1277583, accuracy: 12000 },
     });
     expect(await getCurrentLocation()).toBeNull();
   });

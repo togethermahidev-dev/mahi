@@ -287,12 +287,16 @@ const config = {
     // plugin above). Takes effect at the next native build.
     allowBackup: false,
     // Never granted, even if a package asks: Mahi only reads contacts, never draws over other
-    // apps and never tracks your activity.
+    // apps, never tracks your activity and never asks for your precise location.
     blockedPermissions: [
       'android.permission.WRITE_CONTACTS',
       'android.permission.SYSTEM_ALERT_WINDOW',
       // The camera reads only the tilt sensor, which needs no permission.
       'android.permission.ACTIVITY_RECOGNITION',
+      // Approximate location only: a post keeps its place to about a kilometre, so precise
+      // location is never asked for, and nothing reads location in the background.
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
     ],
     // The Android half of the same invite, post and profile links. Needs
     // web/public/.well-known/assetlinks.json on the domain, with this app's signing fingerprints.

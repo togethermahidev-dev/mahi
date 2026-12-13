@@ -16,8 +16,12 @@ import * as Location from 'expo-location';
 
 const CONSENT_KEY = '@mahi:location_consent';
 
-/** Worse than this (in metres) and we drop the fix — accuracy is unusable. */
-const MAX_ACCURACY_METERS = 100;
+/**
+ * Worse than this (in metres) and we drop the fix: it may not even be the right town. An
+ * approximate fix (Android is only ever asked for approximate location, about 3 km; an iPhone
+ * with Precise Location off gives the same) is kept, as the place is rounded to about a kilometre.
+ */
+const MAX_ACCURACY_METERS = 5000;
 
 /**
  * Decimal places kept on lat/lng: 2 dp ≈ 1.1 km, never a street or a home. Matches the coarse
@@ -121,7 +125,7 @@ export async function requestLocationPermission(): Promise<boolean> {
 
 /**
  * One-shot current location, rounded to about a kilometre. Returns `null` when:
- * consent is not granted, the fix is too coarse (> ~100m), or anything throws.
+ * consent is not granted, the fix is too coarse (> 5 km), or anything throws.
  * Uses Balanced accuracy and a single `getCurrentPositionAsync` (NOT a watch).
  */
 export async function getCurrentLocation(): Promise<LocationCoords | null> {
