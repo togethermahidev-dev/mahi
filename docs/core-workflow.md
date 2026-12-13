@@ -94,7 +94,7 @@ means the server does it today. App files are in `ui/src/` unless they say `App.
 | Step | Server rule | App file(s) | Switch |
 | --- | --- | --- | --- |
 | 1 Welcome | None | `screens/WelcomeScreen.tsx` | None |
-| 2 Create account | `send-otp`, `check-email`, `get_invite_preview` (already live) | `components/CreateAccountSheet.tsx` | None |
+| 2 Create account | `send-otp`, `get_invite_preview` (already live) | `components/CreateAccountSheet.tsx` | None |
 | 3 Verify | `verify-otp` (already live) | `components/CreateAccountSheet.tsx`, `components/OtpCodeInput.tsx` | None |
 | 4 Getting started | Profile insert, sign-up columns only (already live) | `components/CreateAccountSheet.tsx` | None |
 | 5 Your profile | `complete-signup`, `claim_invite` (already live) | `components/CreateAccountSheet.tsx` | None |

@@ -552,3 +552,10 @@ Deno.test("background work: handed to the runtime to finish, and a failure never
     delete g.EdgeRuntime;
   }
 });
+
+// Review 2026-12-13 (M3): check-email told anyone whether an email has an account. It is gone;
+// complete-signup's 409 "email_exists" tells the person signing up, after their code is checked.
+Deno.test("no server function answers whether an email has an account", async () => {
+  const gone = await Deno.stat(new URL("../check-email/index.ts", import.meta.url)).then(() => false, () => true);
+  assert(gone, "check-email must not come back");
+});
