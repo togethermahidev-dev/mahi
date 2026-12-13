@@ -13,7 +13,9 @@ export type SignUpStep =
   | 'number'
   | 'username'
   | 'displayName'
-  | 'goals';
+  | 'goals'
+  /** The last screen: doing your Mahi holds you accountable; its button creates the account. */
+  | 'accountable';
 
 const EMAIL_STEPS: readonly SignUpStep[] = ['email', 'password', 'code'];
 const PROFILE_STEPS: readonly SignUpStep[] = [
@@ -23,6 +25,7 @@ const PROFILE_STEPS: readonly SignUpStep[] = [
   'username',
   'displayName',
   'goals',
+  'accountable',
 ];
 
 /** Every screen, in order. Apple and Google accounts are signed in already: no email, password or code. */

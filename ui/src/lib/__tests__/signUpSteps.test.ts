@@ -10,7 +10,8 @@ import {
 } from '../signUpSteps';
 
 describe('sign-up steps', () => {
-  // Owner, 2026-12-13: one question per full screen, the field ready to type in.
+  // Owner, 2026-12-13: one question per full screen, the field ready to type in; the last screen
+  // explains that doing your Mahi holds you accountable (no rest days asked), then creates the account.
   it('email sign-up asks one thing per screen, in order', () => {
     expect(signUpSteps(false)).toEqual([
       'email',
@@ -22,6 +23,7 @@ describe('sign-up steps', () => {
       'username',
       'displayName',
       'goals',
+      'accountable',
     ]);
   });
 
@@ -33,6 +35,7 @@ describe('sign-up steps', () => {
       'username',
       'displayName',
       'goals',
+      'accountable',
     ]);
   });
 
@@ -40,7 +43,8 @@ describe('sign-up steps', () => {
     const steps = signUpSteps(false);
     expect(stepAfter(steps, 'email')).toBe('password');
     expect(stepAfter(steps, 'displayName')).toBe('goals');
-    expect(stepAfter(steps, 'goals')).toBeNull();
+    expect(stepAfter(steps, 'goals')).toBe('accountable');
+    expect(stepAfter(steps, 'accountable')).toBeNull();
     expect(stepBefore(steps, 'password')).toBe('email');
     expect(stepBefore(steps, 'email')).toBeNull();
     expect(stepBefore(signUpSteps(true), 'name')).toBeNull();

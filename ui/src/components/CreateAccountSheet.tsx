@@ -213,7 +213,7 @@ export default function CreateAccountSheet({
   // screen). The goals screen has no field: the keyboard goes away there.
   useEffect(() => {
     if (!visible) return;
-    if (step === 'goals' && !typingInvite) Keyboard.dismiss();
+    if ((step === 'goals' || step === 'accountable') && !typingInvite) Keyboard.dismiss();
     else fieldRef.current?.focus();
   }, [visible, step, typingInvite]);
 
@@ -468,6 +468,9 @@ export default function CreateAccountSheet({
         return forward();
       }
       case 'goals':
+        if (fitnessGoals.length === 0) return setError('Select at least one fitness goal.');
+        return forward();
+      case 'accountable':
         return void handleCreateAccount();
       default:
         // The number is optional.
@@ -607,7 +610,7 @@ export default function CreateAccountSheet({
     (step === 'number' && !contactNumber.trim()) || (step === 'displayName' && !displayName.trim());
   const nextLabel = typingInvite
     ? 'Done'
-    : step === 'goals'
+    : step === 'accountable'
       ? 'Create account'
       : optionalStep(step) && leftEmpty
         ? 'Skip'
@@ -1018,6 +1021,14 @@ export default function CreateAccountSheet({
             );
           })}
         </View>
+      </>
+    ),
+    accountable: (
+      <>
+        {question(
+          'Have you done your Mahi today?',
+          'Doing your Mahi holds you accountable: post a workout and tag friends, and when a friend tags you, they’re waiting on yours.'
+        )}
       </>
     ),
   };
