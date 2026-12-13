@@ -66,6 +66,8 @@ describe('SF_SYMBOLS — which Apple icon replaces each drawing', () => {
       back: 'chevron.left',
       close: 'xmark',
       chevron: 'chevron.right',
+      // The setup's share-link screen: a closed envelope.
+      mail: 'envelope.fill',
     });
   });
 });
@@ -156,6 +158,7 @@ describe('MATERIAL_SYMBOLS — which Material icon replaces each drawing on Andr
       back: 'arrow_back',
       close: 'close',
       chevron: 'chevron_right',
+      mail: 'mail',
     });
   });
 

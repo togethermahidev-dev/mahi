@@ -47,7 +47,8 @@ export type ScreenIconKey =
   | 'avatar'
   | 'back'
   | 'close'
-  | 'chevron';
+  | 'chevron'
+  | 'mail';
 
 /**
  * Each drawing's Apple icon. `null` keeps the drawing: the brand "echo" icons (a blue offset
@@ -88,6 +89,7 @@ export const SF_SYMBOLS: Record<ScreenIconKey, SFSymbolName | null> = {
   back: 'chevron.left', // back out of a page
   close: 'xmark', // close a sheet
   chevron: 'chevron.right', // a row that opens a page
+  mail: 'envelope.fill', // the setup's share-link screen
 };
 
 /** A Material Symbol: its name and its character in the symbols font. */
@@ -139,6 +141,7 @@ export const MATERIAL_SYMBOLS: Record<ScreenIconKey, MaterialSymbol | null> = {
   back: m('arrow_back', 58820),
   close: m('close', 58829),
   chevron: m('chevron_right', 58828),
+  mail: m('mail', 57688),
 };
 
 /** Line weight closest to the drawings' 1.8 stroke on a 24-unit grid. */
