@@ -27,6 +27,10 @@ import {
   type DeletionReason,
 } from '@/lib/accountDeletion';
 import { deletionAccount, type DeletionProof } from '@/api/auth';
+import { sendOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
+import { authErrorText } from '@/lib/account';
+import OtpCodeInput from '@/components/OtpCodeInput';
+import { ResendLink, TextButton, useCodeClock } from '@/components/SignInPieces';
 import { useAppleSignIn } from '@/hooks/useAppleSignIn';
 import { useGoogleSignIn } from '@/hooks/useGoogleSignIn';
 import { themeColors } from '@/hooks/useAppTheme';
@@ -51,12 +55,12 @@ interface DeleteAccountSheetProps {
   dark: boolean;
   /** The deletion is on its way: nothing can be changed or sent twice. */
   busy: boolean;
-  /** Why the last try deleted nothing (a wrong password, say), shown under the button. */
+  /** Why the last try deleted nothing (a wrong code, say), shown under the button. */
   error: string;
   onClose: () => void;
   /**
    * Delete account was tapped, with every line ticked, the word typed and it confirmed it's them:
-   * the password typed, or (an Apple or Google account) signed in with Apple or Google again.
+   * the code emailed to them, or (an Apple or Google account) signed in with Apple or Google again.
    */
   onDelete: (answer: DeletionAnswer, proof: DeletionProof) => void;
 }
@@ -65,8 +69,8 @@ interface DeleteAccountSheetProps {
  * "Delete account", in the app's usual page sheet (owner, 2026-10-13: make it harder to do, and
  * ask why). Two steps: why you're leaving (one quick pick;
  * "Something else" takes up to 180 characters of your own words), then tick each thing that is
- * deleted, type the word and confirm it's you (S-044: your password, or Apple or Google again for
- * an account without one). Nothing is sent until the last button. The keyboard never covers a
+ * deleted, type the word and confirm it's you (S-044: a code emailed to you, or Apple or Google
+ * again for an Apple or Google account). Nothing is sent until the last button. The keyboard never covers a
  * field or its button: the page scrolls clear of it.
  */
 export default function DeleteAccountSheet({
@@ -107,7 +111,12 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
   const [note, setNote] = useState('');
   const [ticked, setTicked] = useState<boolean[]>(() => DELETION_CHECKLIST.map(() => false));
   const [typed, setTyped] = useState('');
-  const [password, setPassword] = useState('');
+  // An email account confirms with a code emailed to it (there is no password).
+  const [code, setCode] = useState('');
+  const [codeSentAt, setCodeSentAt] = useState<number | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const clock = useCodeClock(codeSentAt);
 
   // How this account confirms it's them: read once, while step 1 is open.
   const [account, setAccount] = useState<Awaited<ReturnType<typeof deletionAccount>>>(null);
@@ -118,27 +127,50 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
       live = false;
     };
   }, []);
-  const method = account?.method ?? 'password';
+  const method = account?.method ?? 'code';
   const apple = useAppleSignIn();
   const google = useGoogleSignIn();
   const provider = method === 'apple' ? apple : method === 'google' ? google : null;
   const providerReady =
     method === 'apple' ? apple.sdk != null : method === 'google' && google.ready;
   const confirming = busy || (provider?.busy ?? false);
-  const shownError = error || provider?.error || '';
+  const shownError = error || sendError || provider?.error || '';
+
+  // The code for log-in, to this account's own address. `fresh`: a new one (the resend link);
+  // otherwise a code already sent that still works is used again.
+  const sendCode = async (fresh: boolean) => {
+    const email = account?.email;
+    if (!email || sending || busy) return;
+    setSendError('');
+    setSending(true);
+    try {
+      const sentAt = fresh ? null : await reusableSentAt(email, Date.now(), 'login');
+      if (sentAt != null) {
+        setCodeSentAt(sentAt);
+      } else {
+        await sendOTP(email, 'login');
+        setCode('');
+        setCodeSentAt(Date.now());
+      }
+    } catch (e) {
+      setSendError(authErrorText((e as { message?: string } | null)?.message, 'send-code'));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const counter = deletionNoteCounter(note);
   const canContinue = canContinueDeletion(reason, note);
   const canDelete =
-    canDeleteAccount(ticked, typed, method === 'password' ? password : null) &&
+    canDeleteAccount(ticked, typed, method === 'code' ? code : null) &&
     account !== null &&
     !confirming;
 
   const confirmAndDelete = async () => {
     if (!reason || !account) return;
     const answer = deletionAnswer(reason, note);
-    if (method === 'password') {
-      onDelete(answer, { password });
+    if (method === 'code') {
+      onDelete(answer, { code });
       return;
     }
     // Apple or Google again gives the fresh sign-in. A build without the library goes on with the
@@ -372,26 +404,34 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
               />
             </View>
 
-            {method === 'password' ? (
+            {method === 'code' ? (
               <View style={styles.field}>
-                <Text style={[styles.label, { color: text }]}>{COPY.passwordLabel}</Text>
-                <Text style={[styles.help, { color: muted }]}>{COPY.passwordHelp}</Text>
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  editable={!busy}
-                  secureTextEntry
-                  textContentType="password"
-                  autoComplete="current-password"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  spellCheck={false}
-                  returnKeyType="done"
-                  keyboardAppearance={dark ? 'dark' : 'light'}
-                  placeholderTextColor={muted}
-                  style={[styles.word, { color: text, borderColor: border }]}
-                  accessibilityLabel={COPY.passwordLabel}
-                />
+                <Text style={[styles.label, { color: text }]}>{COPY.codeLabel}</Text>
+                <Text style={[styles.help, { color: muted }]}>{COPY.codeHelp}</Text>
+                {codeSentAt == null ? (
+                  <TextButton
+                    label={COPY.sendCode}
+                    colour={text}
+                    onPress={() => void sendCode(false)}
+                  />
+                ) : (
+                  <>
+                    <OtpCodeInput
+                      value={code}
+                      onChange={setCode}
+                      length={OTP_LENGTH}
+                      textColor={text}
+                      autoFocus
+                    />
+                    <ResendLink
+                      resendInMs={clock.resendInMs}
+                      expired={clock.secondsLeft === 0}
+                      colour={text}
+                      muted={muted}
+                      onPress={() => void sendCode(true)}
+                    />
+                  </>
+                )}
               </View>
             ) : (
               <Text style={[styles.help, { color: muted }]}>{COPY.providerHelp}</Text>
@@ -411,8 +451,8 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
               accessibilityHint={
                 canDelete || confirming
                   ? undefined
-                  : method === 'password'
-                    ? 'Tick every line, type delete and enter your password first'
+                  : method === 'code'
+                    ? 'Tick every line, type delete and enter the code from your email first'
                     : 'Tick every line and type delete first'
               }
               accessibilityState={{ disabled: !canDelete, busy: confirming }}

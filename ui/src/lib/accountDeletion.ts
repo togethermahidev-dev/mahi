@@ -6,6 +6,7 @@
  * nothing that says who left.
  */
 import { ACCOUNT_DELETION } from '@/constants/tokens';
+import { CODE_LENGTH } from '@/lib/account';
 import { cleanBio, draftBio } from '@/lib/profileAbout';
 
 /**
@@ -64,28 +65,30 @@ export const DELETE_ACCOUNT_COPY = {
   typeLabel: 'Type delete to confirm',
   confirm: 'Delete account',
   busy: 'Deleting your account…',
-  passwordLabel: 'Enter your password',
-  passwordHelp: 'For your safety, confirm it’s you.',
+  codeLabel: 'Enter the code we emailed you',
+  codeHelp: 'For your safety, confirm it’s you with a code sent to your email.',
+  sendCode: 'Email me a code',
   providerHelp: 'For your safety, you’ll confirm it’s you first.',
-  wrongPassword: 'That password isn’t right. Nothing was deleted.',
+  wrongCode: 'That code didn’t work or has run out. Nothing was deleted.',
 } as const;
 
 /**
  * How the person confirms it's them in the last step (S-044: the server deletes only with a
- * sign-in from the last 5 minutes). An email account (even one that later added Apple or Google)
- * has a password; an Apple or Google account has none, so it confirms with Apple or Google again.
+ * sign-in from the last 5 minutes). There is no password (owner, 2026-12-13): an email account
+ * (even one that later added Apple or Google) confirms with a code emailed to it, which signs it in
+ * again; an Apple or Google account confirms with Apple or Google again.
  */
-export type ConfirmMethod = 'password' | 'apple' | 'google';
+export type ConfirmMethod = 'code' | 'apple' | 'google';
 
 export function confirmMethod(
   user: { app_metadata?: { provider?: string; providers?: string[] } } | null | undefined
 ): ConfirmMethod {
   const meta = user?.app_metadata ?? {};
   const providers = Array.isArray(meta.providers) ? meta.providers : [];
-  if (providers.includes('email') || meta.provider === 'email') return 'password';
+  if (providers.includes('email') || meta.provider === 'email') return 'code';
   if (meta.provider === 'apple' || providers.includes('apple')) return 'apple';
   if (meta.provider === 'google' || providers.includes('google')) return 'google';
-  return 'password';
+  return 'code';
 }
 
 /** The last button's words. */
@@ -123,17 +126,17 @@ export function canContinueDeletion(reason: DeletionReason | null, draft: string
 
 /**
  * Step 2: every line ticked, the word typed (capitals and spaces around it don't matter), and the
- * password entered when one is asked for (`password` null = not asked: Apple or Google instead).
+ * whole emailed code entered when one is asked for (`code` null = not asked: Apple or Google).
  */
 export function canDeleteAccount(
   ticked: readonly boolean[],
   typed: string,
-  password: string | null = null
+  code: string | null = null
 ): boolean {
   return (
     ticked.length === DELETION_CHECKLIST.length &&
     ticked.every(Boolean) &&
     typed.trim().toLowerCase() === DELETE_WORD &&
-    (password === null || password.length > 0)
+    (code === null || (code.length === CODE_LENGTH && /^\d+$/.test(code)))
   );
 }

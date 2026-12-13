@@ -136,7 +136,7 @@ function Sheet({
   // Delete account as a sheet: why you're leaving, tick what goes, type delete (owner,
   // 2026-10-13).
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // Why the last try deleted nothing (wrong password, sign-in too old): shown in the sheet.
+  // Why the last try deleted nothing (wrong code, sign-in too old): shown in the sheet.
   const [deleteError, setDeleteError] = useState('');
   // Follow requests to a private account: read fresh while Settings is open, never kept. The
   // number shows on the row that leads to them here, and beside "Follow requests" on its page.
@@ -171,11 +171,11 @@ function Sheet({
     if (deleting) return;
     setDeleting(true);
     setDeleteError('');
-    const { error, wrongPassword, reauthRequired } = await deleteAccount(why, proof);
+    const { error, wrongCode, reauthRequired } = await deleteAccount(why, proof);
     if (error) {
       setDeleting(false);
-      // A wrong password or an old sign-in is the person's to fix, in the sheet: not a crash.
-      if (wrongPassword || reauthRequired) {
+      // A wrong code or an old sign-in is the person's to fix, in the sheet: not a crash.
+      if (wrongCode || reauthRequired) {
         setDeleteError(error.message);
         return;
       }

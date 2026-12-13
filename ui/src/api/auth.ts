@@ -21,6 +21,9 @@ import { unregisterPushToken } from './push';
 
 const SUPABASE_URL = env.supabaseUrl;
 
+/** How Supabase reads the server's one-time sign-in token: an email sign-in. */
+const SIGN_IN_TOKEN_TYPE: EmailOtpType = 'email';
+
 export async function signOut() {
   // Must run while still signed in; a failure must not block signing out.
   await unregisterPushToken()
@@ -44,6 +47,8 @@ async function callFunction(
   data?: Record<string, unknown>;
   /** The server's own code for a refusal (e.g. "reauth_required"). */
   code?: string;
+  /** The answer's HTTP status, when the server refused. */
+  status?: number;
 }> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
@@ -63,6 +68,7 @@ async function callFunction(
     const code = (answer as { code?: unknown } | null)?.code;
     return {
       error: new Error(functionFailure(answer).message),
+      status: res.status,
       ...(typeof code === 'string' ? { code } : {}),
     };
   } catch {
@@ -83,24 +89,29 @@ async function callFunction(
  */
 /**
  * Proof it's the person (S-044; the server deletes only with a sign-in from the last 5 minutes):
- * their password, which signs in again here right before deleting; or, after signing in again
- * with Apple or Google, the account id it must still be (so another account is never deleted).
+ * the code emailed to their address (send-otp, for log-in), which signs in again here right before
+ * deleting; or, after signing in again with Apple or Google, the account id it must still be (so
+ * another account is never deleted).
  */
-export type DeletionProof = { password: string } | { userId: string };
+export type DeletionProof = { code: string } | { userId: string };
 
 export interface DeletionResult {
   error: Error | null;
-  /** The password was wrong: nothing was sent or deleted. */
-  wrongPassword?: boolean;
+  /** The code was wrong or old: nothing was sent or deleted. */
+  wrongCode?: boolean;
   /** The server wants a newer sign-in: nothing was deleted. */
   reauthRequired?: boolean;
 }
 
-/** The signed-in account and how it confirms it's them before deleting, or null. */
-export async function deletionAccount(): Promise<{ id: string; method: ConfirmMethod } | null> {
+/** The signed-in account, its email and how it confirms it's them before deleting, or null. */
+export async function deletionAccount(): Promise<{
+  id: string;
+  email: string | null;
+  method: ConfirmMethod;
+} | null> {
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
-  return user ? { id: user.id, method: confirmMethod(user) } : null;
+  return user ? { id: user.id, email: user.email ?? null, method: confirmMethod(user) } : null;
 }
 
 const NOTHING_DELETED = 'Couldn’t confirm it’s you. Nothing was deleted. Please try again.';
@@ -113,22 +124,39 @@ export async function deleteAccount(
   let token = data.session?.access_token;
   const me = data.session?.user;
   if (!token || !me) return { error: new Error('Log in again, then try again.') };
-  if (proof && 'password' in proof) {
+  if (proof && 'code' in proof) {
     if (!me.email) return { error: new Error(NOTHING_DELETED) };
-    try {
-      const { data: again, error: againError } = await supabase.auth.signInWithPassword({
-        email: me.email,
-        password: proof.password,
-      });
-      if (againError) {
-        const wrong =
-          againError.code === 'invalid_credentials' ||
-          /invalid login credentials/i.test(againError.message);
-        if (wrong)
-          return { error: new Error(DELETE_ACCOUNT_COPY.wrongPassword), wrongPassword: true };
-        return { error: new Error(NOTHING_DELETED) };
+    // The emailed code signs in again: login-with-code's one-time token, traded for a session.
+    const {
+      error: codeError,
+      data: answer,
+      status: codeStatus,
+    } = await callFunction('login-with-code', {
+      email: me.email.toLowerCase().trim(),
+      code: proof.code,
+    });
+    if (codeError) {
+      if (codeStatus === 429) {
+        // The person's to wait out, in the sheet, like a wrong code.
+        return { error: new Error(`${TOO_MANY_TRIES} Nothing was deleted.`), wrongCode: true };
       }
-      if (!again.session || again.session.user.id !== me.id) {
+      if (/no connection/i.test(codeError.message)) {
+        return {
+          error: new Error(
+            'No connection. Nothing was deleted. Check your internet and try again.'
+          ),
+        };
+      }
+      return { error: new Error(DELETE_ACCOUNT_COPY.wrongCode), wrongCode: true };
+    }
+    const hash = answer?.token_hash;
+    if (typeof hash !== 'string' || hash === '') return { error: new Error(NOTHING_DELETED) };
+    try {
+      const { data: again, error: againError } = await supabase.auth.verifyOtp({
+        token_hash: hash,
+        type: SIGN_IN_TOKEN_TYPE,
+      });
+      if (againError || !again.session || again.session.user.id !== me.id) {
         return { error: new Error(NOTHING_DELETED) };
       }
       token = again.session.access_token;
@@ -206,10 +234,35 @@ export interface SignInToken {
   token_hash: string;
 }
 
-/** POST to a code function; its sign-in token, or a throw with the server's own words. */
+/** The limits' answer (429), in the words the app shows for it. */
+const TOO_MANY_TRIES = 'Too many tries. Wait a while, then try again.';
+
+/** complete-signup made the account but couldn't sign it in: log in with a code to carry on. */
+const LOG_IN_NEEDED = 'log_in_needed';
+
+/** A code function's refusal: its words, and the server's own code when it sent one. */
+export type SignInRefusal = Error & { code?: string };
+
+/** The account is made but not signed in (complete-signup's "log_in_needed"). */
+export function isLogInNeeded(e: unknown): boolean {
+  return e instanceof Error && (e as SignInRefusal).code === LOG_IN_NEEDED;
+}
+
+/**
+ * POST to a code function; its sign-in token, or a throw with the server's own words (a 409 says
+ * the email already has an account, a 429 says too many tries) and its code.
+ */
 async function signInTokenFrom(name: string, body: Record<string, unknown>): Promise<SignInToken> {
-  const { error, data } = await callFunction(name, body);
-  if (error) throw error;
+  const { error, data, code, status } = await callFunction(name, body);
+  if (error) {
+    const message =
+      status === 429
+        ? TOO_MANY_TRIES
+        : status === 409
+          ? 'This email already has an account. Log in instead.'
+          : error.message;
+    throw Object.assign(new Error(message, { cause: error }), code ? { code } : {});
+  }
   const hash = data?.token_hash;
   if (typeof hash !== 'string' || hash === '') throw new Error('Couldn’t sign you in. Try again.');
   return { token_hash: hash };
@@ -247,9 +300,6 @@ export async function completeSignup(
 export async function loginWithCode(email: string, code: string): Promise<SignInToken> {
   return signInTokenFrom('login-with-code', { email: email.toLowerCase().trim(), code });
 }
-
-/** How Supabase reads the server's one-time token: an email sign-in. */
-const SIGN_IN_TOKEN_TYPE: EmailOtpType = 'email';
 
 /**
  * Trades the one-time token for the session (stored as every session is). App.tsx's

@@ -21,7 +21,7 @@ import Reanimated, { useReducedMotion } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
 import { sendOTP, verifyOTP, clearOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
 import { sanitiseOtp } from '@/lib/otpCode';
-import { completeSignup, signInWithToken } from '@/api/auth';
+import { completeSignup, isLogInNeeded, loginWithCode, signInWithToken } from '@/api/auth';
 import OtpCodeInput from '@/components/OtpCodeInput';
 import KeyboardInset, { useKeyboardOpen } from '@/components/KeyboardInset';
 import {
@@ -187,6 +187,9 @@ export default function CreateAccountSheet({
   // "Hold tight…" while the code is emailed, and the tick on the right code.
   const [holding, setHolding] = useState<Holding | null>(null);
   const [ticking, setTicking] = useState(false);
+  // The account was made but couldn't be signed in (complete-signup's "log_in_needed", or the
+  // token refused): the code screen now takes a log-in code, then the profile is saved.
+  const [logInNeeded, setLogInNeeded] = useState(false);
   const tickGone = useRef<(() => void) | null>(null);
   // A sign-up left half-way reopens where it was (signUpResume.ts). Nothing shows until it's been
   // looked for, so the first screen never swaps for the saved one.
@@ -414,6 +417,7 @@ export default function CreateAccountSheet({
     holdRef.current = null;
     setHolding(null);
     setTicking(false);
+    setLogInNeeded(false);
     setUsernameStatus('idle');
     nextWhenChecked.current = false;
     setEmailExists(false);
@@ -575,9 +579,29 @@ export default function CreateAccountSheet({
       setTicking(true);
     });
 
+  // The account is made but not signed in: a log-in code is emailed and the code screen takes it.
+  // The details typed stay on screen to be saved once it's in.
+  const startLogIn = async () => {
+    finished.current = true; // the account exists: reopening must not try to make it again
+    void clearSignUp();
+    setLogInNeeded(true);
+    setEnteredCode('');
+    setCodeAt(null);
+    setOtp('');
+    try {
+      await sendOTP(email.trim(), 'login');
+      setCodeSentAt(Date.now());
+      fieldRef.current?.focus();
+    } catch (e: any) {
+      reportAuthError(e, 'signup', 'send_login_code');
+      setError(authErrorText(e?.message, 'send-code'));
+    }
+  };
+
   // A checked code makes the account: complete-signup answers with a one-time token, traded for
-  // the session; then the profile is saved. A failure stays on the code screen with Try again
-  // (the checked code still counts for 30 minutes).
+  // the session; then the profile is saved. A failure before the account exists stays on the code
+  // screen with Try again (the checked code still counts for 30 minutes); once it exists, the
+  // person logs in with a new code instead.
   const finishSignUp = async (code: string) => {
     const problem = answersProblem();
     if (problem) {
@@ -587,8 +611,10 @@ export default function CreateAccountSheet({
     setError('');
     setLoading(true);
     const tickLeft = showTick();
+    let made = false;
     try {
       const { token_hash } = await completeSignup(email.trim().toLowerCase(), code, Number(age));
+      made = true;
       // The account exists: the saved sign-up and code have done their job.
       finished.current = true;
       await clearSignUp();
@@ -598,7 +624,41 @@ export default function CreateAccountSheet({
     } catch (e: any) {
       setTicking(false);
       reportAuthError(e, 'signup', 'create_account');
-      setError(authErrorText(e?.message, 'create'));
+      if (made || isLogInNeeded(e)) void startLogIn();
+      else {
+        setError(authErrorText(e?.message, 'create'));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // The log-in code, after an account made but not signed in: login-with-code's token becomes the
+  // session, then the profile is saved.
+  const logInNow = async (code: string) => {
+    if (loading) return;
+    setError('');
+    setLoading(true);
+    let token: string;
+    try {
+      ({ token_hash: token } = await loginWithCode(email.trim(), code));
+    } catch (e: any) {
+      reportAuthError(e, 'signup', 'login_with_code');
+      setError(authErrorText(e?.message, 'check-code'));
+      setOtp('');
+      setLoading(false);
+      fieldRef.current?.focus();
+      return;
+    }
+    try {
+      await showTick();
+      const { userId } = await signInWithToken(token);
+      await saveProfile(userId);
+    } catch (e: any) {
+      setTicking(false);
+      setOtp('');
+      reportAuthError(e, 'signup', 'login_after_signup');
+      setError(authErrorText(e?.message, 'login'));
     } finally {
       setLoading(false);
     }
@@ -643,7 +703,7 @@ export default function CreateAccountSheet({
       setEnteredCode('');
       setCodeAt(null);
     }
-    if (code.length === OTP_LENGTH) void checkCode(code);
+    if (code.length === OTP_LENGTH) void (logInNeeded ? logInNow(code) : checkCode(code));
   };
 
   // A new code, once the countdown allows
@@ -652,7 +712,7 @@ export default function CreateAccountSheet({
     setError('');
     setLoading(true);
     try {
-      await sendOTP(email.trim(), 'signup');
+      await sendOTP(email.trim(), logInNeeded ? 'login' : 'signup');
       setOtp('');
       setEnteredCode('');
       setCodeAt(null);
@@ -729,6 +789,10 @@ export default function CreateAccountSheet({
       case 'email':
         return void sendCode();
       case 'code':
+        if (logInNeeded) {
+          if (otp.length === OTP_LENGTH) return void logInNow(otp);
+          return setError(`Enter the ${OTP_LENGTH}-digit code.`);
+        }
         if (enteredCode) return void finishSignUp(enteredCode);
         if (otp.length === OTP_LENGTH) return void checkCode(otp);
         return setError(`Enter the ${OTP_LENGTH}-digit code.`);
@@ -1124,6 +1188,7 @@ export default function CreateAccountSheet({
     code: (
       <>
         <CodeQuestion email={email.trim()} colour={text} />
+        {logInNeeded ? note('Your account is made. This new code logs you in.') : null}
         <OtpCodeInput
           ref={fieldRef}
           value={otp}

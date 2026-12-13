@@ -22,6 +22,7 @@ jest.mock('@/api/push', () => ({ unregisterPushToken: jest.fn() }));
 import {
   completeSignup,
   deleteAccount,
+  isLogInNeeded,
   loginWithCode,
   saveAppleToken,
   signInWithToken,
@@ -209,45 +210,65 @@ describe('deleteAccount with a reason', () => {
   });
 });
 
-// S-044: the server deletes only with a sign-in from the last few minutes, so the app signs in
-// again with the person's password right before deleting.
+// S-044: the server deletes only with a sign-in from the last few minutes. There is no password
+// (owner, 2026-12-13): an email account confirms with a code emailed to it, which signs it in
+// again right before deleting.
 describe('deleteAccount confirms it’s you first', () => {
-  it('signs in again with the password and deletes with the fresh sign-in', async () => {
-    fetchMock.mockResolvedValue(reply(200, { deleted: true }));
-    expect(
-      await deleteAccount({ reason: 'privacy', note: null }, { password: 'secret123' })
-    ).toEqual({ error: null });
-    expect(signInWithPassword).toHaveBeenCalledWith({ email: 'me@x.test', password: 'secret123' });
-    expect(fetchMock).toHaveBeenCalledWith(
+  // login-with-code answers the token; delete-account then deletes.
+  const codeThenDelete = () =>
+    fetchMock
+      .mockResolvedValueOnce(reply(200, { token_hash: 'hash-del' }))
+      .mockResolvedValueOnce(reply(200, { deleted: true }));
+  const sameAccount = () =>
+    verifyOtp.mockResolvedValue({
+      data: { session: { access_token: 'fresh', user: { id: 'u1' } }, user: { id: 'u1' } },
+      error: null,
+    });
+
+  it('checks the emailed code, signs in again with it and deletes with the fresh sign-in', async () => {
+    codeThenDelete();
+    sameAccount();
+    expect(await deleteAccount({ reason: 'privacy', note: null }, { code: '123456' })).toEqual({
+      error: null,
+    });
+    const [loginUrl, loginInit] = fetchMock.mock.calls[0];
+    expect(loginUrl).toBe('https://x.test/functions/v1/login-with-code');
+    expect(JSON.parse(loginInit.body)).toEqual({ email: 'me@x.test', code: '123456' });
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'hash-del', type: 'email' });
+    expect(fetchMock).toHaveBeenLastCalledWith(
       'https://x.test/functions/v1/delete-account',
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: 'Bearer fresh' }),
       })
     );
+    expect(signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it('a wrong password deletes nothing and leaves no reason', async () => {
-    signInWithPassword.mockResolvedValue({
-      data: { session: null, user: null },
-      error: { message: 'Invalid login credentials', status: 400, code: 'invalid_credentials' },
-    });
-    const result = await deleteAccount({ reason: 'privacy', note: null }, { password: 'nope' });
-    expect(result.wrongPassword).toBe(true);
+  it('a wrong code deletes nothing and leaves no reason', async () => {
+    fetchMock.mockResolvedValue(reply(400, { error: 'Invalid or expired code.' }));
+    const result = await deleteAccount({ reason: 'privacy', note: null }, { code: '000000' });
+    expect(result.wrongCode).toBe(true);
     expect(result.error?.message).toMatch(/Nothing was deleted/);
     expect(rpc).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(verifyOtp).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it('a password check that can’t be made deletes nothing either', async () => {
-    signInWithPassword.mockRejectedValue(new Error('offline'));
-    const result = await deleteAccount(
-      { reason: 'privacy', note: null },
-      { password: 'secret123' }
+  it('a code check that can’t be made deletes nothing either', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    const result = await deleteAccount({ reason: 'privacy', note: null }, { code: '123456' });
+    expect(result.error?.message).toMatch(/Nothing was deleted/);
+    expect(result.wrongCode).toBeFalsy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a code that signs in a different account deletes nothing', async () => {
+    codeThenDelete();
+    expect((await deleteAccount(undefined, { code: '123456' })).error?.message).toMatch(
+      /Nothing was deleted/
     );
-    expect(result.error).toBeInstanceOf(Error);
-    expect(result.wrongPassword).toBeFalsy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('after Apple or Google again, deletes only the same account', async () => {
@@ -265,16 +286,14 @@ describe('deleteAccount confirms it’s you first', () => {
   });
 
   it('the server asking for a newer sign-in is passed on, and nothing is signed out', async () => {
-    fetchMock.mockResolvedValue(
+    fetchMock.mockResolvedValueOnce(reply(200, { token_hash: 'hash-del' })).mockResolvedValueOnce(
       reply(403, {
         error: 'For your safety, confirm it’s you again, then try again.',
         code: 'reauth_required',
       })
     );
-    const result = await deleteAccount(
-      { reason: 'privacy', note: null },
-      { password: 'secret123' }
-    );
+    sameAccount();
+    const result = await deleteAccount({ reason: 'privacy', note: null }, { code: '123456' });
     expect(result.reauthRequired).toBe(true);
     expect(result.error?.message).toMatch(/confirm it’s you/);
     expect(signOut).not.toHaveBeenCalled();
@@ -314,6 +333,42 @@ describe('completeSignup', () => {
   it('no connection says so', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
     await expect(completeSignup('me@x.test', '123456', 25)).rejects.toThrow(/No connection/);
+  });
+});
+
+// The server's answers (the final contract): a made account that couldn't sign in, an email that
+// already has an account, and the limits.
+describe('completeSignup: the answers that need their own next step', () => {
+  it('"log_in_needed" (the account is made, sign-in failed) is passed on by its code', async () => {
+    fetchMock.mockResolvedValue(
+      reply(500, { code: 'log_in_needed', error: 'Your account is made. Log in to carry on.' })
+    );
+    const refused = await completeSignup('me@x.test', '123456', 25).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(Error);
+    expect(isLogInNeeded(refused)).toBe(true);
+    expect(isLogInNeeded(new Error('Couldn’t create your account.'))).toBe(false);
+  });
+
+  it('a 409 says the email already has an account, whatever its words', async () => {
+    fetchMock.mockResolvedValue(reply(409, { error: 'Conflict' }));
+    await expect(completeSignup('me@x.test', '123456', 25)).rejects.toThrow(
+      /already has an account/
+    );
+  });
+});
+
+describe('the limits (429)', () => {
+  it('log-in with a code says too many tries, whatever its words', async () => {
+    fetchMock.mockResolvedValue(reply(429, { error: 'Slow down' }));
+    await expect(loginWithCode('me@x.test', '123456')).rejects.toThrow(/Too many tries/);
+  });
+
+  it('deleting with a code says too many tries and that nothing was deleted', async () => {
+    fetchMock.mockResolvedValue(reply(429, { error: 'Slow down' }));
+    const result = await deleteAccount(undefined, { code: '123456' });
+    expect(result.error?.message).toMatch(/Too many tries/);
+    expect(result.error?.message).toMatch(/Nothing was deleted/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

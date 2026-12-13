@@ -162,21 +162,22 @@ describe('step 2: tick what goes, then type the word', () => {
 });
 
 // S-044: a stolen sign-in or an unlocked phone must not be enough. The last step asks the person
-// to confirm it's them: the password for an email account, Apple or Google again otherwise.
+// to confirm it's them: a code emailed to an email account (there is no password), Apple or Google
+// again otherwise.
 describe('step 2: confirm it’s you', () => {
   const all = DELETION_CHECKLIST.map(() => true);
 
-  it('an email account confirms with its password', () => {
+  it('an email account confirms with an emailed code', () => {
     expect(confirmMethod({ app_metadata: { provider: 'email', providers: ['email'] } })).toBe(
-      'password'
+      'code'
     );
-    // An email account that later added Google still has its password.
+    // An email account that later added Google still has its email.
     expect(
       confirmMethod({ app_metadata: { provider: 'google', providers: ['google', 'email'] } })
-    ).toBe('password');
+    ).toBe('code');
   });
 
-  it('an Apple or Google account (no password) confirms with Apple or Google again', () => {
+  it('an Apple or Google account confirms with Apple or Google again', () => {
     expect(confirmMethod({ app_metadata: { provider: 'apple', providers: ['apple'] } })).toBe(
       'apple'
     );
@@ -185,22 +186,28 @@ describe('step 2: confirm it’s you', () => {
     );
   });
 
-  it('anything unknown asks for the password', () => {
-    expect(confirmMethod(null)).toBe('password');
-    expect(confirmMethod({ app_metadata: {} })).toBe('password');
+  it('anything unknown asks for an emailed code', () => {
+    expect(confirmMethod(null)).toBe('code');
+    expect(confirmMethod({ app_metadata: {} })).toBe('code');
   });
 
-  it('with a password to enter, the button waits for it', () => {
+  it('with a code to enter, the button waits for the whole code', () => {
     expect(canDeleteAccount(all, DELETE_WORD, '')).toBe(false);
-    expect(canDeleteAccount(all, DELETE_WORD, 'secret123')).toBe(true);
-    expect(canDeleteAccount(all.slice(1), DELETE_WORD, 'secret123')).toBe(false);
+    expect(canDeleteAccount(all, DELETE_WORD, '12345')).toBe(false);
+    expect(canDeleteAccount(all, DELETE_WORD, '123456')).toBe(true);
+    expect(canDeleteAccount(all.slice(1), DELETE_WORD, '123456')).toBe(false);
   });
 
   it('the button says what happens next, in sentence case', () => {
-    expect(confirmButtonLabel('password')).toBe('Delete account');
+    expect(confirmButtonLabel('code')).toBe('Delete account');
     expect(confirmButtonLabel('apple')).toBe('Confirm with Apple and delete');
     expect(confirmButtonLabel('google')).toBe('Confirm with Google and delete');
-    expect(DELETE_ACCOUNT_COPY.passwordLabel).toBe('Enter your password');
-    expect(DELETE_ACCOUNT_COPY.wrongPassword).toMatch(/Nothing was deleted/);
+    expect(DELETE_ACCOUNT_COPY.codeLabel).toBe('Enter the code we emailed you');
+    expect(DELETE_ACCOUNT_COPY.sendCode).toBe('Email me a code');
+    expect(DELETE_ACCOUNT_COPY.wrongCode).toMatch(/Nothing was deleted/);
+  });
+
+  it('says nothing about a password any more', () => {
+    expect(JSON.stringify(DELETE_ACCOUNT_COPY)).not.toMatch(/password/i);
   });
 });
