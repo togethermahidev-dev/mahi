@@ -59,6 +59,16 @@ export function phoneReading(p: PhonePermission): PhoneReading {
 }
 
 /**
+ * Notifications as the phone gives them: iPhone's quiet "provisional" counts as allowed, and a
+ * refusal Android may still ask again stays a refusal (with `canAskAgain`), so Tap to fix asks
+ * there instead of the row going back to waiting.
+ */
+export function notificationReading(p: PhonePermission, provisional = false): PhoneReading {
+  if (provisional) return { answer: 'allowed', canAskAgain: true };
+  return phoneReading(p);
+}
+
+/**
  * Camera and microphone are one row: allowed when both are, refused when either is (asking again
  * only helps if every refused half may still be asked), else not asked yet.
  */

@@ -9,6 +9,7 @@ import {
   bothReadings,
   continueShown,
   fixAction,
+  notificationReading,
   initialRowState,
   phoneReading,
   recheckRow,
@@ -196,5 +197,27 @@ describe('words and accessibility', () => {
       busy: false,
     });
     expect(rowAccessibility(contacts, 'asking').busy).toBe(true);
+  });
+});
+
+describe('notificationReading', () => {
+  it('reads allowed, provisional as allowed, and never asked', () => {
+    expect(notificationReading({ status: 'granted', granted: true, canAskAgain: true })).toEqual({
+      answer: 'allowed',
+      canAskAgain: true,
+    });
+    expect(
+      notificationReading({ status: 'denied', granted: false, canAskAgain: true }, true)
+    ).toEqual({ answer: 'allowed', canAskAgain: true });
+    expect(
+      notificationReading({ status: 'undetermined', granted: false, canAskAgain: true })
+    ).toEqual({ answer: 'unasked', canAskAgain: true });
+  });
+  it('keeps a refusal Android may still ask again as refused, so Tap to fix asks', () => {
+    const reading = notificationReading({ status: 'denied', granted: false, canAskAgain: true });
+    expect(reading).toEqual({ answer: 'refused', canAskAgain: true });
+    expect(fixAction('android', reading.canAskAgain)).toBe('ask');
+    const final = notificationReading({ status: 'denied', granted: false, canAskAgain: false });
+    expect(fixAction('android', final.canAskAgain)).toBe('settings');
   });
 });

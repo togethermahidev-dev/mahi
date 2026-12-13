@@ -8,10 +8,14 @@
  * - Camera, then microphone: expo-camera, as the camera page asks.
  */
 import { Camera } from 'expo-camera';
-import { getPushPermission } from '@/lib/push';
+import * as Notifications from 'expo-notifications';
+import { getPushPermission, markPushPrimerAnswered, requestPushPermission } from '@/lib/push';
 import { loadContacts } from '@/lib/contactsModule';
+import { track } from '@/lib/analytics';
+import { reportError } from '@/lib/sentry';
 import {
   bothReadings,
+  notificationReading,
   phoneReading,
   type PermissionKey,
   type PhoneReading,
@@ -26,10 +30,10 @@ export function availablePermissions(): Record<PermissionKey, boolean> {
 /** What the phone says now. Never shows the phone's box. */
 export async function readPermission(key: PermissionKey): Promise<PhoneReading> {
   if (key === 'notifications') {
-    const p = await getPushPermission();
-    if (p === 'granted') return { answer: 'allowed', canAskAgain: true };
-    if (p === 'denied') return { answer: 'refused', canAskAgain: false };
-    return { answer: 'unasked', canAskAgain: true };
+    const p = await Notifications.getPermissionsAsync();
+    // expo-notifications 58 builds its enums in a form the lint import rule can't read.
+    // eslint-disable-next-line import/namespace
+    return notificationReading(p, p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL);
   }
   if (key === 'contacts') {
     const sdk = loadContacts();
@@ -50,11 +54,7 @@ export async function readPermission(key: PermissionKey): Promise<PhoneReading> 
 export async function askPermission(key: PermissionKey): Promise<PhoneReading> {
   let reading: PhoneReading;
   if (key === 'notifications') {
-    const push = usePushStore.getState();
-    // The first time is the notifications page's own answer (it then stays away); asking again
-    // (Android, Tap to fix) is the feed banner's way.
-    if (push.primerAnswered) await push.requestAndRegister();
-    else await push.answerPrimer(true);
+    await askNotifications();
     reading = await readPermission(key);
   } else if (key === 'contacts') {
     const sdk = loadContacts();
@@ -65,4 +65,24 @@ export async function askPermission(key: PermissionKey): Promise<PhoneReading> {
     reading = bothReadings(phoneReading(camera), phoneReading(mic));
   }
   return reading.answer === 'unasked' ? { answer: 'refused', canAskAgain: true } : reading;
+}
+
+/**
+ * The phone's notifications box. The answer is read as soon as the box closes; saving this
+ * phone's push token to the account runs in the background (it can be slow, and the screen must
+ * never wait on it). Counts as the later notifications page's answer, so that page stays away.
+ */
+async function askNotifications(): Promise<void> {
+  const push = usePushStore.getState();
+  const first = !push.primerAnswered;
+  if (first) await markPushPrimerAnswered();
+  const granted = await requestPushPermission();
+  usePushStore.setState({ permission: await getPushPermission(), primerAnswered: true });
+  if (first) track('push_primer_answered', { choice: 'allow', granted });
+  if (granted) {
+    usePushStore
+      .getState()
+      .register()
+      .catch((err) => reportError(err, { flow: 'setup', action: 'registerPush', level: 'warning' }));
+  }
 }
