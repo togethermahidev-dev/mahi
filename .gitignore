@@ -85,3 +85,6 @@ docs/core-workflow-contract.md
 
 # privacy policy draft: local until a lawyer has checked it (owner, 2026-10-13)
 docs/privacy-policy-draft.md
+
+# hosting link folder and ready-built output (made on this Mac by the deploy command)
+.vercel
