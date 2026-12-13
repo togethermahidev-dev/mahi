@@ -19,9 +19,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Reanimated, { useReducedMotion } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
-import { sendOTP, verifyOTP, clearOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
+import { verifyOTP, clearOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
 import { sanitiseOtp } from '@/lib/otpCode';
-import { completeSignup, isLogInNeeded, loginWithCode, signInWithToken } from '@/api/auth';
+import { signInWithToken } from '@/api/auth';
+import { completeSignup, logInWithCode, refusalOf, sendCode as sendCodeFor } from '@/lib/signUpAuth';
 import OtpCodeInput from '@/components/OtpCodeInput';
 import KeyboardInset, { useKeyboardOpen } from '@/components/KeyboardInset';
 import {
@@ -59,7 +60,6 @@ import { sitePageUrl } from '@/lib/mahiLinks';
 import { reportAuthError } from '@/lib/authReport';
 import { Sentry, reportError } from '@/lib/sentry';
 import { posthog } from '@/lib/posthog';
-import { env } from '@/lib/env';
 import { GLYPH, LETTERING, TYPOGRAPHY } from '@/constants/typography';
 import {
   COLORS,
@@ -77,8 +77,6 @@ import {
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { useHoldUpdateWhile } from '@/lib/updateHold';
 import { ChoiceChip } from '@/components/NativeChoice';
-
-const SUPABASE_URL = env.supabaseUrl;
 
 const DOMAINS = ['gmail.com', 'hotmail.com', 'icloud.com', 'outlook.com', 'yahoo.com'];
 const GOALS = [
@@ -105,13 +103,15 @@ interface Props {
   onDismiss: () => void;
   onAuthComplete: () => void;
   /**
-   * Set for a new Apple or Google account (already signed in, no profile yet): sign-up skips the
-   * email and the code, and its last screen saves the profile for this account. Closing it signs
-   * out (the caller does that in onDismiss).
+   * Set for a signed-in account with no profile (a new Apple or Google account, or an email
+   * account whose sign-up was cut off): sign-up skips the email and the code, and its last screen
+   * saves the profile for this account. Closing it signs out (the caller does that in onDismiss).
    */
   socialUserId?: string;
-  /** Which one made that account, for the sign-up count. */
+  /** Apple or Google when one made that account (null for email), for the sign-up count. */
   socialProvider?: 'apple' | 'google' | null;
+  /** The email already has an account: close sign-up and open log-in. */
+  onLogInInstead?: () => void;
 }
 
 /** "Hold tight…" is on screen: whether the code has gone, and whether the picture has left. */
@@ -138,6 +138,7 @@ export default function CreateAccountSheet({
   onAuthComplete,
   socialUserId,
   socialProvider,
+  onLogInInstead,
 }: Props): React.JSX.Element {
   // No update screen while signing in (lib/updateHold.ts).
   useHoldUpdateWhile(visible, 'signin');
@@ -154,7 +155,6 @@ export default function CreateAccountSheet({
     : withAlpha(COLORS.offBlack, ALPHA.a05);
   const green = dark ? COLORS.success : COLORS.successDeep;
   const red = dark ? COLORS.dangerSoft : COLORS.dangerDeep;
-  const amber = dark ? COLORS.amber : COLORS.amberText;
   // The keyboard covers the home-indicator strip: the button keeps that inset only while it's closed.
   const keyboardOpen = useKeyboardOpen();
 
@@ -190,6 +190,10 @@ export default function CreateAccountSheet({
   // The account was made but couldn't be signed in (complete-signup's "log_in_needed", or the
   // token refused): the code screen now takes a log-in code, then the profile is saved.
   const [logInNeeded, setLogInNeeded] = useState(false);
+  // complete-signup said the email already has an account: offer log-in instead.
+  const [emailTaken, setEmailTaken] = useState(false);
+  // The request the code on the code screen was sent for; null until one is sent.
+  const [requestId, setRequestId] = useState<string | null>(null);
   const tickGone = useRef<(() => void) | null>(null);
   // A sign-up left half-way reopens where it was (signUpResume.ts). Nothing shows until it's been
   // looked for, so the first screen never swaps for the saved one.
@@ -213,10 +217,6 @@ export default function CreateAccountSheet({
   // Return was pressed while the name was still being checked: move on once it's free.
   const nextWhenChecked = useRef(false);
 
-  // Email screen — email-exists hint (debounced, non-blocking)
-  const [emailExists, setEmailExists] = useState(false);
-  const emailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   // ── Zustand form state ─────────────────────────────────────────────────────
   const {
     firstName,
@@ -235,6 +235,9 @@ export default function CreateAccountSheet({
   // Apple or Google account: pre-fill the name it gave (kept in the form at sign-in, and on the
   // account in case the app was closed since). Never overwrites what was typed.
   const socialMeta = useAuthStore((st) => (social ? st.user?.user_metadata : undefined));
+  // An email account with no profile: its own half-finished sign-up (matched by email) fills the
+  // profile screens.
+  const accountEmail = useAuthStore((st) => (social ? (st.user?.email ?? null) : null));
   useEffect(() => {
     if (!social || !visible) return;
     const name = appleName(socialMeta);
@@ -259,9 +262,12 @@ export default function CreateAccountSheet({
         const sentAt =
           saved && !social ? await reusableSentAt(saved.form.email, Date.now(), 'signup') : null;
         if (!live) return;
-        const at = saved ? resumeAt(saved, socialUserId ?? null, Date.now(), sentAt) : null;
+        const at = saved
+          ? resumeAt(saved, socialUserId ?? null, Date.now(), sentAt, accountEmail)
+          : null;
         if (saved && at) {
           useSignUpStore.setState({ ...saved.form });
+          setRequestId(saved.requestId ?? null);
           if (at.keepCode) {
             setEnteredCode(saved.code);
             setOtp(saved.code);
@@ -283,16 +289,14 @@ export default function CreateAccountSheet({
       live = false;
       lookedFor.current = false;
     };
-  }, [visible, social, socialUserId]);
+  }, [visible, social, socialUserId, accountEmail]);
 
   // ── Saved at each screen, and as Mahi goes to the background ──────────────
-  useEffect(() => {
-    if (!visible || !ready) return;
-    const save = () => {
-      if (finished.current) return;
+  const saveNow = useCallback(
+    (at: SignUpStep, code: string, checkedAt: number | null, request: string | null) => {
       const f = useSignUpStore.getState();
-      void saveSignUp({
-        step,
+      return saveSignUp({
+        step: at,
         social,
         userId: socialUserId ?? null,
         savedAt: Date.now(),
@@ -306,16 +310,25 @@ export default function CreateAccountSheet({
           fitnessGoals: f.fitnessGoals,
           email: f.email,
         },
-        code: enteredCode,
-        codeAt,
+        code,
+        codeAt: checkedAt,
+        requestId: request,
       });
+    },
+    [social, socialUserId]
+  );
+  useEffect(() => {
+    if (!visible || !ready) return;
+    const save = () => {
+      if (finished.current) return;
+      void saveNow(step, enteredCode, codeAt, requestId);
     };
     save();
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') save();
     });
     return () => sub.remove();
-  }, [visible, ready, step, social, socialUserId, enteredCode, codeAt]);
+  }, [visible, ready, step, saveNow, enteredCode, codeAt, requestId]);
 
   // ── Each screen opens with its field selected, so the keyboard is ready ────
   // (autoFocus on each field does the same as it appears; this also covers coming back to a
@@ -382,29 +395,6 @@ export default function CreateAccountSheet({
     }, 500);
   }, [username, steps]);
 
-  // ── Email-exists check (debounced, non-blocking UX hint) ──────────────────
-  useEffect(() => {
-    if (!email || !email.includes('@')) {
-      setEmailExists(false);
-      return;
-    }
-    if (emailTimer.current) clearTimeout(emailTimer.current);
-    emailTimer.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`${SUPABASE_URL}/functions/v1/check-email`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.toLowerCase() }),
-        });
-        const json = await res.json();
-        setEmailExists(json.exists === true);
-      } catch (e) {
-        reportError(e, { flow: 'signup', action: 'checkEmail', level: 'warning' });
-        setEmailExists(false); // never block sign-up on error
-      }
-    }, 700);
-  }, [email]);
-
   // ── Reset everything on close ──────────────────────────────────────────────
   const handleDismiss = useCallback(() => {
     setStep(firstStep);
@@ -420,7 +410,8 @@ export default function CreateAccountSheet({
     setLogInNeeded(false);
     setUsernameStatus('idle');
     nextWhenChecked.current = false;
-    setEmailExists(false);
+    setEmailTaken(false);
+    setRequestId(null);
     // Closed: nothing is kept to reopen, and the lock-screen tracker ends. (An Apple or Google
     // sign-up stays on its first screen while the sign-out finishes, never a blank one.)
     if (!social) setReady(false);
@@ -451,19 +442,42 @@ export default function CreateAccountSheet({
   const reportMarkFailed = (e: unknown) =>
     reportError(e, { flow: 'signup', action: 'markSetupOwed', level: 'warning' });
 
-  // ── Saving the profile: the account exists and is signed in ───────────────
+  // ── The account is in and has its profile: sign-up is done ───────────────
+  const done = async (profile: Awaited<ReturnType<typeof getProfile>>['data']) => {
+    if (profile) {
+      useUserStore.getState().setProfile(profile);
+      useFeedStore.getState().sync(true);
+      useTagStore.getState().syncOpenTags();
+    }
+    // Track completed sign-up. `joined_via` splits the two paths (Maximus, 2026-10-07): an invite
+    // from a mate, or downloaded alone.
+    const joinedVia = useInviteStore.getState().pendingToken ? 'invite' : 'self';
+    posthog.capture('signup_completed', {
+      joined_via: joinedVia,
+      method: socialProvider ?? 'email',
+      $set_once: { joined_via: joinedVia },
+    });
+    Sentry.addBreadcrumb({ category: 'signup', message: 'Account created', level: 'info' });
+    // Nothing is kept to reopen, and the next sign-up on this phone starts empty.
+    finished.current = true;
+    await clearSignUp();
+    resetForm();
+    if (!social) await clearOTP();
+    // onAuthStateChange in App.tsx moves the app on; onAuthComplete plays the exit.
+    onAuthComplete();
+  };
+
+  // ── Saving the profile: a signed-in account that has none ─────────────────
   const saveProfile = async (userId: string) => {
-    // The setup screens after sign-up are owed to this account. An email account's were marked
-    // as it signed in (signInOwingSetup); an Apple or Google account's are marked here, before
-    // its profile exists (the app waits for the profile before moving on).
-    if (social) await markSetupOwed(userId).catch(reportMarkFailed);
+    // The setup screens after sign-up are owed to this account, marked before its profile exists
+    // (the app waits for the profile before moving on).
+    await markSetupOwed(userId).catch(reportMarkFailed);
 
     // The invite the card showed is said yes to before the profile exists, so the claim (which
     // waits for the profile) goes ahead as soon as it's saved.
     if (shownInvite.current) useInviteStore.getState().confirm(shownInvite.current);
 
-    // auth.uid() is set via RLS. The number is moved into profile_private by the database and may
-    // be empty.
+    // auth.uid() is set via RLS.
     const { error: profileError } = await supabase.from('profiles').insert({
       id: userId,
       username: username.trim().toLowerCase(),
@@ -479,33 +493,18 @@ export default function CreateAccountSheet({
     // Signing in already started loading the profile, before it existed. Load it again now it's
     // saved, so the camera and the invite claim (which waits for it) can go ahead.
     const { data: savedProfile, error: reloadError } = await getProfile(userId);
-    if (reloadError) {
-      reportError(reloadError, { flow: 'signup', action: 'reloadProfile' });
-    } else if (savedProfile) {
-      useUserStore.getState().setProfile(savedProfile);
-      useFeedStore.getState().sync(true);
-      useTagStore.getState().syncOpenTags();
-    }
+    if (reloadError) reportError(reloadError, { flow: 'signup', action: 'reloadProfile' });
+    await done(reloadError ? null : savedProfile);
+  };
 
-    // Track completed sign-up — fitness_goals is used in PostHog dashboards. `joined_via` splits
-    // the two paths (Maximus, 2026-10-07): an invite from a mate, or downloaded alone.
-    const joinedVia = useInviteStore.getState().pendingToken ? 'invite' : 'self';
-    posthog.capture('signup_completed', {
-      fitness_goals: fitnessGoals,
-      joined_via: joinedVia,
-      method: social ? (socialProvider ?? 'apple') : 'email',
-      $set_once: { joined_via: joinedVia },
-    });
-    Sentry.addBreadcrumb({ category: 'signup', message: 'Account created', level: 'info' });
-    // Email: the code is spent. Apple or Google: the form held this account's details, so it's
-    // cleared. Nothing is kept to reopen.
-    finished.current = true;
-    await clearSignUp();
-    if (social) resetForm();
-    else await clearOTP();
-
-    // onAuthStateChange in App.tsx moves the app on; onAuthComplete plays the exit.
-    onAuthComplete();
+  // ── An email account just signed in: the server made its profile with it ──
+  // Loaded here so the camera and the invite claim can go ahead. Missing (cut off, or an older
+  // server): this throws, and App shows the profile screens, filled from the saved sign-up.
+  const openAccount = async (userId: string) => {
+    if (shownInvite.current) useInviteStore.getState().confirm(shownInvite.current);
+    const { data, error: loadError } = await getProfile(userId);
+    if (loadError || !data) throw loadError ?? new Error('No profile after sign-up');
+    await done(data);
   };
 
   // ── Moving between screens ─────────────────────────────────────────────────
@@ -545,14 +544,16 @@ export default function CreateAccountSheet({
       // still works, so go back to it. Asking again inside a minute is refused by the server
       // and would leave the user stuck here; after that it would cancel the code they have.
       const sentAt = await reusableSentAt(email, Date.now(), 'signup');
-      if (sentAt != null) {
+      if (sentAt != null && requestId != null) {
         posthog.capture('signup_otp_reused');
         setCodeSentAt(sentAt);
         setStep('code');
         return;
       }
       setHold({ sent: false, heroGone: false });
-      await sendOTP(email.trim(), 'signup');
+      const sent = await sendCodeFor(email.trim(), 'signup');
+      setRequestId(sent.requestId);
+      setEmailTaken(false);
       Sentry.addBreadcrumb({ category: 'signup', message: 'OTP sent', level: 'info' });
       posthog.capture('signup_otp_sent');
       setCodeSentAt(Date.now());
@@ -584,16 +585,18 @@ export default function CreateAccountSheet({
     });
 
   // The account is made but not signed in: a log-in code is emailed and the code screen takes it.
-  // The details typed stay on screen to be saved once it's in.
+  // Only ever before sign-in has succeeded (never after: then App shows the profile screens).
   const startLogIn = async () => {
     finished.current = true; // the account exists: reopening must not try to make it again
-    void clearSignUp();
+    // The typed answers stay saved (no code) until the profile exists.
+    void saveNow('name', '', null, null);
     setLogInNeeded(true);
     setEnteredCode('');
     setCodeAt(null);
     setOtp('');
     try {
-      await sendOTP(email.trim(), 'login');
+      const sent = await sendCodeFor(email.trim(), 'login');
+      setRequestId(sent.requestId);
       setCodeSentAt(Date.now());
       fieldRef.current?.focus();
     } catch (e: any) {
@@ -602,10 +605,29 @@ export default function CreateAccountSheet({
     }
   };
 
-  // A checked code makes the account: complete-signup answers with a one-time token, traded for
-  // the session; then the profile is saved. A failure before the account exists stays on the code
-  // screen with Try again (the checked code still counts for 30 minutes); once it exists, the
-  // person logs in with a new code instead.
+  // Signs the new account in with its one-time token, then opens it. App keeps the profile screens
+  // away meanwhile (the sign-up store's `saving`). A failure after sign-in is never retried here:
+  // App shows the profile screens, filled from the saved sign-up. Throws only when the sign-in
+  // itself failed.
+  const signInAndOpen = async (tokenHash: string): Promise<void> => {
+    let signedIn = false;
+    try {
+      const { userId } = await signInOwingSetup(
+        () => signInWithToken(tokenHash),
+        reportMarkFailed
+      );
+      signedIn = true;
+      await openAccount(userId);
+    } catch (e) {
+      if (!signedIn) throw e;
+      reportError(e, { flow: 'signup', action: 'openAccount' });
+    }
+  };
+
+  // A checked code makes the account (and its profile, on the server): complete-signup answers
+  // with a one-time token, traded for the session. A failure before the account exists stays on
+  // the code screen with Try again (the checked code still counts for 30 minutes); once it exists
+  // but couldn't sign in, the person logs in with a new code instead.
   const finishSignUp = async (code: string) => {
     const problem = answersProblem();
     if (problem) {
@@ -614,41 +636,63 @@ export default function CreateAccountSheet({
     }
     setError('');
     setLoading(true);
+    setEmailTaken(false);
     const tickLeft = showTick();
     let made = false;
+    useSignUpStore.getState().setSaving(true);
     try {
-      const { token_hash } = await completeSignup(email.trim().toLowerCase(), code, Number(age));
+      const { tokenHash } = await completeSignup({
+        email: email.trim().toLowerCase(),
+        code,
+        requestId: requestId ?? '',
+        age: Number(age),
+        termsAccepted: true,
+        profile: {
+          username: username.trim().toLowerCase(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+        },
+      });
       made = true;
-      // The account exists: the saved sign-up and code have done their job.
+      // The account exists: the code has done its job; the answers stay until the profile does.
       finished.current = true;
-      await clearSignUp();
+      await saveNow('name', '', null, null);
       await tickLeft;
-      const { userId } = await signInOwingSetup(
-        () => signInWithToken(token_hash),
-        reportMarkFailed
-      );
-      await saveProfile(userId);
+      await signInAndOpen(tokenHash);
     } catch (e: any) {
       setTicking(false);
       reportAuthError(e, 'signup', 'create_account');
-      if (made || isLogInNeeded(e)) void startLogIn();
-      else {
+      const refusal = refusalOf(e);
+      if (made || refusal === 'log_in_needed') void startLogIn();
+      else if (refusal === 'email_exists') setEmailTaken(true);
+      else if (refusal === 'username_taken') {
+        setEnteredCode('');
+        setCodeAt(null);
+        setUsernameStatus('taken');
+        setStep('username');
+        setError('That username is already taken.');
+      } else {
         setError(authErrorText(e?.message, 'create'));
       }
     } finally {
+      useSignUpStore.getState().setSaving(false);
       setLoading(false);
     }
   };
 
   // The log-in code, after an account made but not signed in: login-with-code's token becomes the
-  // session, then the profile is saved.
+  // session, then the account opens.
   const logInNow = async (code: string) => {
     if (loading) return;
     setError('');
     setLoading(true);
     let token: string;
     try {
-      ({ token_hash: token } = await loginWithCode(email.trim(), code));
+      ({ tokenHash: token } = await logInWithCode({
+        email: email.trim(),
+        code,
+        requestId: requestId ?? '',
+      }));
     } catch (e: any) {
       reportAuthError(e, 'signup', 'login_with_code');
       setError(authErrorText(e?.message, 'check-code'));
@@ -657,16 +701,17 @@ export default function CreateAccountSheet({
       fieldRef.current?.focus();
       return;
     }
+    useSignUpStore.getState().setSaving(true);
     try {
       await showTick();
-      const { userId } = await signInOwingSetup(() => signInWithToken(token), reportMarkFailed);
-      await saveProfile(userId);
+      await signInAndOpen(token);
     } catch (e: any) {
       setTicking(false);
       setOtp('');
       reportAuthError(e, 'signup', 'login_after_signup');
       setError(authErrorText(e?.message, 'login'));
     } finally {
+      useSignUpStore.getState().setSaving(false);
       setLoading(false);
     }
   };
@@ -719,7 +764,8 @@ export default function CreateAccountSheet({
     setError('');
     setLoading(true);
     try {
-      await sendOTP(email.trim(), logInNeeded ? 'login' : 'signup');
+      const sent = await sendCodeFor(email.trim(), logInNeeded ? 'login' : 'signup');
+      setRequestId(sent.requestId);
       setOtp('');
       setEnteredCode('');
       setCodeAt(null);
@@ -1187,8 +1233,6 @@ export default function CreateAccountSheet({
             ))}
           </View>
         )}
-        {/* Email-exists hint (non-blocking) */}
-        {emailExists && note('Looks like you have an account — try logging in.', amber)}
         {terms}
       </>
     ),
@@ -1196,6 +1240,19 @@ export default function CreateAccountSheet({
       <>
         <CodeQuestion email={email.trim()} colour={text} />
         {logInNeeded ? note('Your account is made. This new code logs you in.') : null}
+        {emailTaken ? (
+          <>
+            {note('This email already has an account.')}
+            <TextButton
+              label="Log in instead"
+              colour={text}
+              onPress={() => {
+                handleDismiss();
+                onLogInInstead?.();
+              }}
+            />
+          </>
+        ) : null}
         <OtpCodeInput
           ref={fieldRef}
           value={otp}

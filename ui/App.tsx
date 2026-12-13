@@ -39,6 +39,7 @@ import {
   useTagStore,
   useInviteStore,
   useChromeStore,
+  useSignUpStore,
 } from '@/store';
 import { rehydrateTheme } from '@/store/themeStore';
 import { useIdentityStore } from '@/store/identityStore';
@@ -327,21 +328,27 @@ function App(): React.JSX.Element {
   }, []);
 
   const provider = session ? socialProvider(session.user) : null;
+  // This app run is finishing its own email sign-up: no profile screens meanwhile.
+  const savingSignUp = useSignUpStore((s) => s.saving);
   const signUpStep = session
     ? profileStep({
         social: provider != null,
         status: profileStatus,
         hasProfile: profileId === session.user.id,
+        savingSignUp,
       })
     : 'app';
 
   // Signed in: a half-finished sign-up with nothing left to reopen is deleted from the keychain (an
   // email one at once; an Apple or Google one once its profile exists, or for any other account).
   const signedInId = session?.user.id ?? null;
+  const signedInEmail = session?.user.email ?? null;
   const hasProfile = signedInId != null && profileId === signedInId;
   useEffect(() => {
-    if (signedInId) void dropSavedSignUp({ userId: signedInId, hasProfile });
-  }, [signedInId, hasProfile]);
+    if (signedInId) {
+      void dropSavedSignUp({ userId: signedInId, hasProfile, email: signedInEmail });
+    }
+  }, [signedInId, hasProfile, signedInEmail]);
 
   // The setup screens show for a signed-in account that owes them, before the intro animation.
   const inSetup =
@@ -434,9 +441,9 @@ function App(): React.JSX.Element {
       </>
     );
   } else if (session && signUpStep === 'profile') {
-    // A new Apple or Google account: the same profile steps as an email sign-up (details, then
-    // username and goals), pre-filled with the name it gave. Cancel signs out, back to the
-    // welcome screen.
+    // An account with no profile (a new Apple or Google account, or an email account whose
+    // sign-up was cut off): the profile steps, pre-filled with the name it gave or the saved
+    // sign-up. Cancel signs out, back to the welcome screen.
     content = (
       <>
         <View style={{ flex: 1, backgroundColor: colors.bg }} />

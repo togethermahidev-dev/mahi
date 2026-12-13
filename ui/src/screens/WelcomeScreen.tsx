@@ -267,6 +267,7 @@ export default function WelcomeScreen({ onAuthComplete }: Props): React.JSX.Elem
         visible={showSignup}
         onDismiss={() => setShowSignup(false)}
         onAuthComplete={handleAuthComplete}
+        onLogInInstead={() => setShowLogin(true)}
       />
     </View>
   );

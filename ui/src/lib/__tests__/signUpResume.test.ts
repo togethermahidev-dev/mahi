@@ -80,6 +80,13 @@ beforeEach(() => {
 describe('resumeAt', () => {
   const { resumeAt } = load();
 
+  it('an email account with no profile reopens its own sign-up on the profile screens, pre-filled', () => {
+    expect(resumeAt(saved(), 'user-1', NOW, null, 'SAM@example.com')).toEqual({
+      step: 'name',
+      keepCode: false,
+    });
+  });
+
   it('reopens at the saved screen, with the typed answers', () => {
     for (const step of ['name', 'username', 'age', 'goals', 'email'] as const) {
       expect(resumeAt(saved({ step, code: '', codeAt: null }), null, NOW, null)).toEqual({
@@ -115,6 +122,7 @@ describe('resumeAt', () => {
 
   it('starts again when the saved sign-up is old, of the other kind, or unknown', () => {
     expect(resumeAt(saved({ savedAt: NOW - 25 * 60 * MIN }), null, NOW, null)).toBeNull();
+    expect(resumeAt(saved(), 'user-1', NOW, null, 'other@example.com')).toBeNull();
     expect(resumeAt(saved(), 'apple-1', NOW, null)).toBeNull();
     expect(resumeAt(saved({ step: 'email' }), 'apple-1', NOW, null)).toBeNull();
     for (const gone of ['password', 'birthday', 'accountable', 'rest']) {
@@ -248,11 +256,24 @@ describe('saving on the phone', () => {
 });
 
 describe('signing in drops what is no longer needed', () => {
-  it('drops an email sign-up as soon as anyone is signed in', async () => {
+  it('drops an email sign-up when another account signs in, or once the profile exists', async () => {
     const m = load();
+    await m.saveSignUp(saved());
+    await m.dropSavedSignUp({ userId: 'user-1', hasProfile: false, email: 'other@example.com' });
+    expect(secure.size).toBe(0);
     await m.saveSignUp(saved());
     await m.dropSavedSignUp({ userId: 'user-1', hasProfile: false });
     expect(secure.size).toBe(0);
+    await m.saveSignUp(saved());
+    await m.dropSavedSignUp({ userId: 'user-1', hasProfile: true, email: 'sam@example.com' });
+    expect(secure.size).toBe(0);
+  });
+
+  it("keeps this account's email sign-up (without the code) until its profile exists", async () => {
+    const m = load();
+    await m.saveSignUp(saved({ code: '', codeAt: null }));
+    await m.dropSavedSignUp({ userId: 'user-1', hasProfile: false, email: ' Sam@Example.com ' });
+    expect(secure.size).toBe(1);
   });
 
   it("drops another account's Apple or Google sign-up, keeps this account's until its profile exists", async () => {

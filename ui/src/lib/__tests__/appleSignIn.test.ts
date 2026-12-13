@@ -155,8 +155,23 @@ describe('profileStep (an Apple or Google account with no profile yet goes throu
     });
   });
 
-  it('leaves email accounts exactly as today (their sheet saves the profile itself)', () => {
-    expect(profileStep({ social: false, status: 'loading', hasProfile: false })).toBe('app');
-    expect(profileStep({ social: false, status: 'missing', hasProfile: false })).toBe('app');
+  // An email account with no profile (the app was killed mid-way, or older data) gets the same
+  // profile screens, so it never reaches the app unable to post.
+  it('sends an email account with no profile to the profile screens too', () => {
+    expect(profileStep({ social: false, status: 'loading', hasProfile: false })).toBe('wait');
+    expect(profileStep({ social: false, status: 'missing', hasProfile: false })).toBe('profile');
+    expect(profileStep({ social: false, status: 'error', hasProfile: false })).toBe('error');
+    expect(profileStep({ social: false, status: 'present', hasProfile: true })).toBe('app');
+  });
+
+  it('never flashes the profile screens while this app run is saving its own sign-up', () => {
+    for (const status of ['loading', 'missing', 'error'] as const) {
+      expect(profileStep({ social: false, status, hasProfile: false, savingSignUp: true })).toBe(
+        'app'
+      );
+    }
+    expect(profileStep({ social: false, status: 'missing', hasProfile: false, savingSignUp: false })).toBe(
+      'profile'
+    );
   });
 });

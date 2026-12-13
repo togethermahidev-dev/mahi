@@ -56,6 +56,8 @@ export interface SavedSignUp {
   /** The code verify-otp passed on the code screen, and when; '' and null until then. */
   code: string;
   codeAt: number | null;
+  /** The request the code on the code screen was sent for (the server makes the account with it). */
+  requestId?: string | null;
 }
 
 export interface ResumeAt {
@@ -97,7 +99,13 @@ function keptPart(saved: SavedSignUp, now: number): SavedSignUp {
     },
     code: works ? saved.code : '',
     codeAt: works ? saved.codeAt : null,
+    ...(saved.requestId != null ? { requestId: saved.requestId } : {}),
   };
+}
+
+function sameEmail(a: string, b: string | null | undefined): boolean {
+  const norm = (v: string) => v.toLowerCase().trim();
+  return b != null && norm(a) !== '' && norm(a) === norm(b);
 }
 
 /**
@@ -109,10 +117,17 @@ export function resumeAt(
   saved: SavedSignUp,
   userId: string | null,
   now: number,
-  sentAt: number | null
+  sentAt: number | null,
+  /** The signed-in account's email, when the profile screens are for an account that has none. */
+  accountEmail: string | null = null
 ): ResumeAt | null {
   const social = userId != null;
   const steps = signUpSteps(social);
+  // An email account whose profile was never saved: its own sign-up fills the profile screens.
+  if (social && !saved.social && saved.userId == null && sameEmail(saved.form.email, accountEmail)) {
+    if (now - saved.savedAt > SIGN_UP_KEEP_MS) return null;
+    return { step: steps[0]!, keepCode: false };
+  }
   if (saved.social !== social || saved.userId !== userId || !steps.includes(saved.step)) {
     return null;
   }
@@ -165,6 +180,7 @@ function parse(raw: string): SavedSignUp | null {
     if ('password' in v) return null;
     if (v.userId !== null && !text(v.userId)) return null;
     if (!text(v.code) || (v.codeAt !== null && typeof v.codeAt !== 'number')) return null;
+    if (v.requestId != null && !text(v.requestId)) return null;
     const fields = [
       f?.firstName,
       f?.lastName,
@@ -246,15 +262,19 @@ export async function hasSavedEmailSignUp(now: number): Promise<boolean> {
 }
 
 /**
- * Someone is signed in: an email sign-up has nothing left to reopen (its account was made, or
- * another account signed in), and an Apple or Google one stays only for its own account until its
- * profile exists.
+ * Someone is signed in: a sign-up stays only for its own account until that account's profile
+ * exists (an Apple or Google one by its account id, an email one by its email, so the profile
+ * screens can be filled from it should the profile be missing); otherwise it is deleted.
  */
 export async function dropSavedSignUp(session: {
   userId: string;
   hasProfile: boolean;
+  email?: string | null;
 }): Promise<void> {
   const saved = await loadSignUp();
   if (!saved) return;
-  if (session.hasProfile || !saved.social || saved.userId !== session.userId) await clearSignUp();
+  const own = saved.social
+    ? saved.userId === session.userId
+    : saved.userId == null && sameEmail(saved.form.email, session.email);
+  if (session.hasProfile || !own) await clearSignUp();
 }

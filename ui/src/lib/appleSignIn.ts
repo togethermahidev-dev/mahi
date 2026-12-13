@@ -105,18 +105,21 @@ export const PROFILE_LOAD_ERROR = {
 } as const;
 
 /**
- * What a signed-in person sees. An Apple or Google account with no profile row yet goes through
- * the same profile steps as an email sign-up; while its profile is loading, a plain wait, so the camera
- * never shows and then swaps away. A read that failed (already retried once) shows
- * PROFILE_LOAD_ERROR with Try again: with no profile, posting would quietly do nothing.
- * Email accounts are unchanged: their sign-up sheet saves the profile itself.
+ * What a signed-in person sees. Any account with no profile row (a new Apple or Google account, or
+ * an email account whose sign-up was cut off or made by an older version) goes through the profile
+ * steps; while its profile is loading, a plain wait, so the camera never shows and then swaps away.
+ * A read that failed (already retried once) shows PROFILE_LOAD_ERROR with Try again: with no
+ * profile, posting would quietly do nothing. `savingSignUp`: this app run is finishing its own
+ * email sign-up (the sign-up store's flag), which loads the profile itself; the app goes on as
+ * normal meanwhile, so the profile screens never flash up.
  */
 export function profileStep(input: {
   social: boolean;
   status: ProfileStatus;
   hasProfile: boolean;
+  savingSignUp?: boolean;
 }): 'app' | 'wait' | 'profile' | 'error' {
-  if (!input.social || input.hasProfile) return 'app';
+  if (input.hasProfile || input.savingSignUp) return 'app';
   if (input.status === 'loading') return 'wait';
   if (input.status === 'missing') return 'profile';
   if (input.status === 'error') return 'error';

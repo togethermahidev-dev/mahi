@@ -11,8 +11,16 @@ interface SignUpFormState {
   contactNumber: string;
   fitnessGoals: string[];
   email: string;
+  /**
+   * This app run is finishing its own email sign-up (the account is made and signing in): App
+   * keeps the profile screens away meanwhile (appleSignIn.profileStep). Left alone by reset().
+   */
+  saving: boolean;
+  setSaving: (saving: boolean) => void;
   // Actions
-  setField: <K extends keyof Omit<SignUpFormState, 'setField' | 'toggleGoal' | 'reset'>>(
+  setField: <
+    K extends keyof Omit<SignUpFormState, 'setField' | 'toggleGoal' | 'reset' | 'saving' | 'setSaving'>,
+  >(
     key: K,
     val: SignUpFormState[K]
   ) => void;
@@ -33,6 +41,8 @@ const initialState = {
 
 export const useSignUpStore = create<SignUpFormState>((set) => ({
   ...initialState,
+  saving: false,
+  setSaving: (saving) => set({ saving }),
   setField: (key, val) => set({ [key]: val } as Partial<SignUpFormState>),
   toggleGoal: (goal) =>
     set((state) => ({
