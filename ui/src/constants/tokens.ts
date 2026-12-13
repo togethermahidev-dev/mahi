@@ -399,6 +399,22 @@ export const DURATION = {
   d400: 400,
 } as const;
 
+// ─── Sign-up sticker ──────────────────────────────────────────────────────────
+/**
+ * The MAHI sticker that drifts around the sign-up screens, like Bump's (owner, 2026-12-13). Each
+ * screen puts it at the next spot: x a share of the screen's width, y a share of the question
+ * area's height (`areaHeight`). It springs there (SPRING.page), or jumps with Reduce Motion.
+ */
+export const SIGN_UP_STICKER = {
+  spots: [
+    { x: 0.64, y: 0.05 },
+    { x: 0.04, y: 0.4 },
+    { x: 0.6, y: 0.75 },
+    { x: 0.06, y: 0 },
+  ],
+  areaHeight: 160,
+} as const;
+
 // ─── Motion: springs (spread into Animated.spring or pass to withSpring) ──────
 export const SPRING = {
   /** Pages, panels and sheets sliding in or back. */

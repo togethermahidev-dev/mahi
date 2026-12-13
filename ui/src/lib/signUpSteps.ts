@@ -72,3 +72,23 @@ export function dobDigits(dob: { dd: string; mm: string; yyyy: string }): string
 export function dobFromDigits(digits: string): { dd: string; mm: string; yyyy: string } {
   return { dd: digits.slice(0, 2), mm: digits.slice(2, 4), yyyy: digits.slice(4, DOB_DIGITS) };
 }
+
+/**
+ * The phone number screen shows "+44" apart, like Bump's (Mahi is UK only, decision #275): what's
+ * typed or autofilled ("07762 112900", "+44 7762…", "0044 7762…") is saved as one +44 number, or
+ * nothing when the screen was skipped.
+ */
+export function ukNumber(typed: string): string | null {
+  const digits = typed.replace(/\D/g, '').replace(/^(?:00)?44/, '').replace(/^0+/, '');
+  return digits ? `+44${digits}` : null;
+}
+
+/** The whole date of birth is typed: the screen moves on by itself (the number pad has no return key). */
+export function isFullDob(digits: string): boolean {
+  return digits.length === DOB_DIGITS;
+}
+
+/** What the phone field keeps: the part after +44 (a typed or autofilled +44, 0044 or 0 is dropped). */
+export function ukLocal(typed: string): string {
+  return typed.replace(/^\s*(?:\+44|0044)\s*/, '').replace(/^0+/, '');
+}

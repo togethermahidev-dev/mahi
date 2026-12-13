@@ -7,6 +7,9 @@ import {
   dobDigits,
   dobFromDigits,
   dobShown,
+  ukNumber,
+  ukLocal,
+  isFullDob,
 } from '../signUpSteps';
 
 describe('sign-up steps', () => {
@@ -85,5 +88,36 @@ describe('the typed date of birth', () => {
     expect(dobDigits({ dd: '', mm: '', yyyy: '' })).toBe('');
     expect(dobFromDigits('12051990')).toEqual({ dd: '12', mm: '05', yyyy: '1990' });
     expect(dobFromDigits('1205')).toEqual({ dd: '12', mm: '05', yyyy: '' });
+  });
+});
+
+// Like Bump's: "+44" sits apart and only the rest is typed (Mahi is UK only, decision #275).
+describe('the phone number', () => {
+  it('saves what is typed or autofilled as one +44 number', () => {
+    expect(ukNumber('7400 123456')).toBe('+447400123456');
+    expect(ukNumber('07762 112900')).toBe('+447762112900');
+    expect(ukNumber('+44 7762 112900')).toBe('+447762112900');
+    expect(ukNumber('0044 7762 112900')).toBe('+447762112900');
+  });
+
+  it('saves nothing when nothing is typed', () => {
+    expect(ukNumber('')).toBeNull();
+    expect(ukNumber('  ')).toBeNull();
+  });
+});
+
+describe('screens that move on by themselves', () => {
+  // Like Bump's age screen: the number pad has no return key, so a full date moves on.
+  it('knows when the whole date of birth is typed', () => {
+    expect(isFullDob('1205199')).toBe(false);
+    expect(isFullDob('12051990')).toBe(true);
+  });
+
+  it('keeps only the part after +44 in the phone field', () => {
+    expect(ukLocal('+44 7400')).toBe('7400');
+    expect(ukLocal('07762 112900')).toBe('7762 112900');
+    expect(ukLocal('+44 ')).toBe('');
+    expect(ukLocal('+44 0')).toBe('');
+    expect(ukLocal('7')).toBe('7');
   });
 });

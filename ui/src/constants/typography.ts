@@ -118,12 +118,12 @@ export const FIELD_TEXT = {
 } as const;
 
 /**
- * A sign-up screen's one field (owner, 2026-12-13): big text on the page, no box, at the
- * `display` size of the question above it. Like FIELD_TEXT, no line height to clip it.
+ * A sign-up screen's answer (owner, 2026-12-13, like Bump's): huge text on the page under a small
+ * question, no box, in the heading face. Like FIELD_TEXT, no line height to clip it.
  */
 export const STEP_FIELD_TEXT = {
-  fontFamily: TYPOGRAPHY.display.fontFamily,
-  fontSize: TYPOGRAPHY.display.fontSize,
+  fontFamily: FONTS.medium,
+  fontSize: FONT_SIZE.f38,
   letterSpacing: TYPOGRAPHY.display.letterSpacing,
 } as const;
 
@@ -146,6 +146,8 @@ export const LETTERING = {
   wordmarkHeader: lettering(FONT_SIZE.f24, TRACKING.t8),
   /** FEED above the shutter. */
   feedCue: lettering(FONT_SIZE.f13, TRACKING.t3),
+  /** MAHI on the sticker that drifts around the sign-up screens. */
+  wordmarkSticker: lettering(FONT_SIZE.f13, TRACKING.t3),
   /** "+1" in the celebration's circle. */
   numeralHero: lettering(FONT_SIZE.f38),
   /** The flying "+1"; a step number in a large circle. */

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
+  Animated,
   Modal,
   View,
   Text,
@@ -10,9 +11,11 @@ import {
   ActivityIndicator,
   Keyboard,
   Linking,
+  useWindowDimensions,
   type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
 import { sendOTP, verifyOTP, clearOTP, getOTPState, OTP_LENGTH } from '@/lib/otp';
 import { sanitiseOtp, reusableCode, codeTimes } from '@/lib/otpCode';
@@ -44,27 +47,32 @@ import {
   dobDigits,
   dobFromDigits,
   dobShown,
-  optionalStep,
+  isFullDob,
   signUpSteps,
   stepAfter,
   stepBefore,
   typedDob,
+  ukLocal,
+  ukNumber,
   type SignUpStep,
 } from '@/lib/signUpSteps';
+import { trackOnboarding } from '@/lib/onboardingTracker';
 import { sitePageUrl } from '@/lib/mahiLinks';
 import { reportAuthError } from '@/lib/authReport';
 import { Sentry, reportError } from '@/lib/sentry';
 import { posthog } from '@/lib/posthog';
 import { env } from '@/lib/env';
-import { FIELD_TEXT, GLYPH, STEP_FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
+import { FIELD_TEXT, GLYPH, LETTERING, STEP_FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
 import {
   COLORS,
   ALPHA,
   BORDER_WIDTH,
   OFFSET,
   RADIUS,
+  SIGN_UP_STICKER,
   SIZE,
   SPACE,
+  SPRING,
   withAlpha,
 } from '@/constants/tokens';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
@@ -84,6 +92,28 @@ const GOALS = [
 ];
 const HIT_SLOP = { top: OFFSET.o8, bottom: OFFSET.o8, left: OFFSET.o8, right: OFFSET.o8 };
 
+/** A small text button under a screen's answer. */
+function TextButton({
+  label,
+  colour,
+  onPress,
+}: {
+  label: string;
+  colour: string;
+  onPress: () => void;
+}): React.JSX.Element {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
+      accessibilityRole="button"
+      hitSlop={HIT_SLOP}
+    >
+      <Text style={[styles.textButtonLabel, { color: colour }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 // ─── Props ───────────────────────────────────────────────────────────────────
 interface Props {
   visible: boolean;
@@ -101,10 +131,13 @@ interface Props {
 
 // ─── Component ───────────────────────────────────────────────────────────────
 /**
- * Sign-up, one question per full screen (owner, 2026-12-13: "full screen step views where the
- * field is not boxes and also auto selected for them to type"). Each screen's field is big text
- * on the page, selected as the screen opens so the keyboard is already up; the button sits just
- * above the keyboard. The order is src/lib/signUpSteps.ts.
+ * Sign-up, one question per full screen, like Bump's (owner, 2026-12-13: "full screen step views
+ * where the field is not boxes and also auto selected for them to type"). A small question, the
+ * answer huge and centred with no box, selected as the screen opens so the keyboard is up. The
+ * keyboard's return key moves on; the code and the date of birth move on by themselves once
+ * complete; only the number, goals and last screens have a button. A MAHI sticker drifts between
+ * screens. The order is src/lib/signUpSteps.ts; the lock-screen tracker follows each screen
+ * (onboardingTracker.ts).
  */
 export default function CreateAccountSheet({
   visible,
@@ -173,6 +206,8 @@ export default function CreateAccountSheet({
     'idle' | 'checking' | 'available' | 'taken' | 'unknown' | 'invalid'
   >('idle');
   const usernameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Return was pressed while the name was still being checked: move on once it's free.
+  const nextWhenChecked = useRef(false);
 
   // Email screen — email-exists hint (debounced, non-blocking)
   const [emailExists, setEmailExists] = useState(false);
@@ -217,6 +252,11 @@ export default function CreateAccountSheet({
     else fieldRef.current?.focus();
   }, [visible, step, typingInvite]);
 
+  // ── The lock-screen tracker follows each screen ───────────────────────────
+  useEffect(() => {
+    if (visible) trackOnboarding(step, social);
+  }, [visible, step, social]);
+
   // ── Countdown timer (runs from when the current code was sent) ────────────
   useEffect(() => {
     if (step !== 'code' || codeSentAt === null) return;
@@ -251,12 +291,17 @@ export default function CreateAccountSheet({
       const { data, error } = await supabase.rpc('username_available', {
         p_username: username,
       });
-      if (error) {
-        reportError(error, { flow: 'signup', action: 'checkUsername', level: 'warning' });
-        setUsernameStatus('unknown');
-        return;
+      const status = error ? 'unknown' : data ? 'available' : 'taken';
+      if (error) reportError(error, { flow: 'signup', action: 'checkUsername', level: 'warning' });
+      setUsernameStatus(status);
+      // Return was pressed while checking: a free name (or one that couldn't be checked; the
+      // server checks again at the end) moves on to the next screen.
+      if (nextWhenChecked.current) {
+        nextWhenChecked.current = false;
+        if (status !== 'taken') {
+          setStep((s) => (s === 'username' ? (stepAfter(signUpSteps(false), s) ?? s) : s));
+        }
       }
-      setUsernameStatus(data ? 'available' : 'taken');
     }, 500);
   }, [username]);
 
@@ -302,6 +347,7 @@ export default function CreateAccountSheet({
     setOtp('');
     setEnteredCode('');
     setUsernameStatus('idle');
+    nextWhenChecked.current = false;
     setEmailExists(false);
     // The sent-code record is kept, so reopening with the same email goes back to that code.
     resetForm();
@@ -458,8 +504,11 @@ export default function CreateAccountSheet({
       case 'username': {
         const problem = usernameStepProblem();
         if (problem) return setError(problem);
-        // Still checking: the note under the field already says so (not an error).
-        if (usernameStatus === 'checking') return;
+        // Still checking: the note under the field says so; move on once it answers.
+        if (usernameStatus === 'checking') {
+          nextWhenChecked.current = true;
+          return;
+        }
         return forward();
       }
       case 'displayName': {
@@ -540,7 +589,7 @@ export default function CreateAccountSheet({
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         date_of_birth: dob,
-        contact_number: contactNumber.trim() || null,
+        contact_number: ukNumber(contactNumber),
         fitness_goals: fitnessGoals.length > 0 ? fitnessGoals : null,
       });
       if (profileError)
@@ -592,44 +641,71 @@ export default function CreateAccountSheet({
   const showPills = atIndex !== -1 && email.slice(atIndex + 1).length <= 1;
   const localPart = atIndex !== -1 ? email.slice(0, atIndex + 1) : email + '@';
 
-  // The date of birth is typed on the number pad and shown as DD / MM / YYYY.
+  // The date of birth is typed on the number pad and shown as DD / MM / YYYY; a whole valid date
+  // moves on by itself (the number pad has no return key).
   const dob = dobDigits({ dd: dobDD, mm: dobMM, yyyy: dobYYYY });
   const setDob = (typed: string) => {
-    const parts = dobFromDigits(typedDob(typed));
+    const digits = typedDob(typed);
+    const parts = dobFromDigits(digits);
     setField('dobDD', parts.dd);
     setField('dobMM', parts.mm);
     setField('dobYYYY', parts.yyyy);
+    setError('');
+    if (!isFullDob(digits)) return;
+    const problem = dateOfBirthProblem(parts);
+    if (problem) setError(problem);
+    else forward();
   };
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
 
-  const stepIndex = steps.indexOf(step);
-  // An optional screen left empty: its button says Skip.
-  const leftEmpty =
-    (step === 'number' && !contactNumber.trim()) || (step === 'displayName' && !displayName.trim());
-  const nextLabel = typingInvite
-    ? 'Done'
-    : step === 'accountable'
+  // Only these screens have a button: the number pad has no return key, and goals and the last
+  // screen have no field. Everywhere else the keyboard's return key moves on.
+  const hasButton =
+    !typingInvite && (step === 'number' || step === 'goals' || step === 'accountable');
+  const buttonLabel =
+    step === 'accountable'
       ? 'Create account'
-      : optionalStep(step) && leftEmpty
+      : step === 'number' && !contactNumber.trim()
         ? 'Skip'
         : 'Next';
   // An invite from a link is still loading: no "Got an invite code?" until it has.
   const inviteLoading = !!pendingInvite && !codeInput && !inviteChecked;
 
+  // ── The drifting MAHI sticker (like Bump's) ────────────────────────────────
+  const { width } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
+  const spotIndex = reduceMotion || typingInvite ? 0 : steps.indexOf(step);
+  const spot = SIGN_UP_STICKER.spots[spotIndex % SIGN_UP_STICKER.spots.length]!;
+  const spotX = spot.x * width;
+  const spotY = spot.y * SIGN_UP_STICKER.areaHeight;
+  const [stickerAt] = useState(() => new Animated.ValueXY({ x: spotX, y: spotY }));
+  useEffect(() => {
+    if (reduceMotion) {
+      stickerAt.setValue({ x: spotX, y: spotY });
+      return;
+    }
+    Animated.spring(stickerAt, {
+      toValue: { x: spotX, y: spotY },
+      ...SPRING.page,
+      useNativeDriver: true,
+    }).start();
+  }, [spotX, spotY, reduceMotion, stickerAt]);
+
   // ── Pieces every screen uses ───────────────────────────────────────────────
-  // The question, read out as the screen's heading, and a line under it.
-  const question = (title: string, line?: string) => (
-    <View style={styles.question}>
-      <Text style={[styles.title, { color: text }]} accessibilityRole="header">
-        {title}
-      </Text>
-      {line ? <Text style={[styles.subtitle, { color: muted }]}>{line}</Text> : null}
-    </View>
+  // The question: small and centred, read out as the screen's heading.
+  const question = (title: string) => (
+    <Text style={[styles.question, { color: text }]} accessibilityRole="header">
+      {title}
+    </Text>
+  );
+  // A short line under the answer.
+  const note = (line: string, colour: string = muted) => (
+    <Text style={[styles.note, { color: colour }]}>{line}</Text>
   );
 
-  // A screen's field: big text on the page, no box, selected as the screen opens.
+  // A screen's field: huge centred text on the page, no box, selected as the screen opens.
   const field = {
     style: [styles.field, { color: text }],
     placeholderTextColor: muted,
@@ -657,7 +733,7 @@ export default function CreateAccountSheet({
   // ── The screens ────────────────────────────────────────────────────────────
   const inviteScreen = (
     <>
-      {question('Got an invite?', 'Paste the link or code a friend sent you.')}
+      {question('Got an invite?')}
       <TextInput
         ref={fieldRef}
         {...field}
@@ -673,13 +749,13 @@ export default function CreateAccountSheet({
         returnKeyType="done"
         accessibilityLabel="Invite link or code"
       />
-      {codeInput.trim().length >= 6 && (!pendingInvite || inviteChecked) ? (
-        <Text style={[styles.fieldNote, { color: muted }]}>
-          {pendingInvite
-            ? "That invite code isn't right. Check it and try again."
-            : 'An invite code is 6 letters and numbers.'}
-        </Text>
-      ) : null}
+      {codeInput.trim().length >= 6 && (!pendingInvite || inviteChecked)
+        ? note(
+            pendingInvite
+              ? "That invite code isn't right. Check it and try again."
+              : 'An invite code is 6 letters and numbers.'
+          )
+        : note('Paste the link or code a friend sent you.')}
       {inviteCard}
     </>
   );
@@ -688,7 +764,7 @@ export default function CreateAccountSheet({
     email: (
       <>
         {inviteCard}
-        {question('What’s your email?', 'We’ll send you a code to check it’s yours.')}
+        {question('What’s your email?')}
         <TextInput
           ref={fieldRef}
           {...field}
@@ -727,26 +803,17 @@ export default function CreateAccountSheet({
           </View>
         )}
         {/* Email-exists hint (non-blocking) */}
-        {emailExists && (
-          <Text style={[styles.fieldNote, { color: amber }]}>
-            Looks like you have an account — try logging in.
-          </Text>
-        )}
-        {/* An invite typed in: its own screen, back here with Done */}
+        {emailExists && note('Looks like you have an account — try logging in.', amber)}
+        {/* An invite typed in: its own screen, back here with return or the arrow */}
         {!invitePreview && !inviteLoading ? (
-          <Pressable
+          <TextButton
+            label={codeInput ? 'Change the invite code' : 'Got an invite code?'}
+            colour={text}
             onPress={() => {
               setError('');
               setTypingInvite(true);
             }}
-            style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
-            accessibilityRole="button"
-            hitSlop={HIT_SLOP}
-          >
-            <Text style={[styles.link, { color: text }]}>
-              {codeInput ? 'Change the invite code' : 'Got an invite code?'}
-            </Text>
-          </Pressable>
+          />
         ) : null}
       </>
     ),
@@ -764,41 +831,26 @@ export default function CreateAccountSheet({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         />
-        <View style={styles.fieldRow}>
-          <TextInput
-            ref={fieldRef}
-            {...field}
-            style={[styles.field, styles.fieldGrow, { color: text }]}
-            value={password}
-            onChangeText={(v) => {
-              setField('password', v);
-              setError('');
-            }}
-            placeholder="Password"
-            secureTextEntry={!showPassword}
-            textContentType="newPassword"
-            autoComplete="new-password"
-            passwordRules={PASSWORD_RULES}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="next"
-            accessibilityLabel="Password"
-          />
-          <Pressable
-            onPress={() => setShowPassword((p) => !p)}
-            style={({ pressed }) => pressed && styles.pressed}
-            accessibilityRole="button"
-            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-            hitSlop={HIT_SLOP}
-          >
-            <Text style={[styles.toggle, { color: muted }]}>
-              {showPassword ? 'Hide' : 'Show'}
-            </Text>
-          </Pressable>
-        </View>
+        <TextInput
+          ref={fieldRef}
+          {...field}
+          value={password}
+          onChangeText={(v) => {
+            setField('password', v);
+            setError('');
+          }}
+          placeholder="Password"
+          secureTextEntry={!showPassword}
+          textContentType="newPassword"
+          autoComplete="new-password"
+          passwordRules={PASSWORD_RULES}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="next"
+          accessibilityLabel="Password"
+        />
         {/* The rule, from the start, so the hint and the check agree */}
-        <Text style={[styles.fieldNote, { color: muted }]}>{PASSWORD_HINT}</Text>
-        {/* Password strength bar */}
+        {note(PASSWORD_HINT)}
         {password.length > 0 && (
           <View style={styles.strengthRow}>
             {(['low', 'medium', 'high'] as Strength[]).map((lvl) => {
@@ -817,11 +869,16 @@ export default function CreateAccountSheet({
             <Text style={[styles.strengthLabel, { color: strengthColour }]}>{strengthLabel}</Text>
           </View>
         )}
+        <TextButton
+          label={showPassword ? 'Hide password' : 'Show password'}
+          colour={text}
+          onPress={() => setShowPassword((p) => !p)}
+        />
       </>
     ),
     code: (
       <>
-        {question('Enter the code', `We sent it to ${email}.`)}
+        {question('Enter the code')}
         <OtpCodeInput
           ref={fieldRef}
           value={otp}
@@ -832,21 +889,16 @@ export default function CreateAccountSheet({
           autoFocus
           bare
         />
-        <Text style={[styles.countdown, { color: secondsLeft < 60 ? red : muted }]}>
-          {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : 'Code expired — please resend'}
-        </Text>
-        <Pressable
-          onPress={handleResend}
-          disabled={!resendReady || loading}
-          style={({ pressed }) => pressed && styles.pressed}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !resendReady || loading }}
-          hitSlop={HIT_SLOP}
-        >
-          <Text style={[styles.resendText, { color: resendReady ? text : muted }]}>
-            {resendReady ? 'Resend code' : 'Resend available in 1 min'}
-          </Text>
-        </Pressable>
+        {note(`Sent to ${email}`)}
+        {note(
+          secondsLeft > 0 ? `Expires in ${mins}:${secs}` : 'Code expired — please resend',
+          secondsLeft < 60 ? red : muted
+        )}
+        {resendReady ? (
+          <TextButton label="Resend code" colour={text} onPress={handleResend} />
+        ) : (
+          note('Resend available in 1 min')
+        )}
       </>
     ),
     name: (
@@ -884,11 +936,7 @@ export default function CreateAccountSheet({
     ),
     birthday: (
       <>
-        {/* Why it's asked: 13 or older (store review for 1.0.0). Nothing in the app shows it. */}
-        {question(
-          'When’s your birthday?',
-          `You need to be ${MIN_AGE} or older. We use it to keep Mahi safe and never show it on your profile.`
-        )}
+        {question('When’s your birthday?')}
         <TextInput
           ref={fieldRef}
           {...field}
@@ -896,80 +944,64 @@ export default function CreateAccountSheet({
           onChangeText={setDob}
           placeholder="DD / MM / YYYY"
           keyboardType="number-pad"
-          returnKeyType="next"
           accessibilityLabel="Date of birth: day, month, year"
         />
+        {/* Why it's asked: 13 or older (store review for 1.0.0). Nothing in the app shows it. */}
+        {note(
+          `You need to be ${MIN_AGE} or older. We use it to keep Mahi safe and never show it on your profile.`
+        )}
       </>
     ),
     number: (
       <>
-        {question(
-          'What’s your number?',
-          'Optional. We use it to keep Mahi safe and never show it on your profile.'
-        )}
+        {question('What’s your phone number?')}
+        {/* "+44" stays in front, like Bump's; only the rest is kept (Mahi is UK only, #275). */}
         <TextInput
           ref={fieldRef}
           {...field}
-          value={contactNumber}
-          onChangeText={(v) => setField('contactNumber', v)}
-          placeholder="+44 7700 000000"
+          value={contactNumber ? `+44 ${contactNumber}` : ''}
+          onChangeText={(v) => setField('contactNumber', ukLocal(v))}
+          placeholder="+44 7400 123456"
           keyboardType="phone-pad"
           textContentType="telephoneNumber"
           autoComplete="tel"
-          returnKeyType="next"
           accessibilityLabel="Phone number, optional"
         />
+        {note('Optional. We use it to keep Mahi safe and never show it on your profile.')}
       </>
     ),
     username: (
       <>
-        {question('Pick a username', 'Friends find you and tag you by it.')}
-        <View style={styles.fieldRow}>
-          <Text style={[styles.atSign, { color: username ? text : muted }]}>@</Text>
-          <TextInput
-            ref={fieldRef}
-            {...field}
-            style={[styles.field, styles.fieldGrow, { color: text }]}
-            value={username}
-            onChangeText={(v) => {
-              setField('username', v.replace('@', ''));
-              setUsernameStatus('idle');
-            }}
-            placeholder="janesmith"
-            // The @handle is not the login, so keep iOS from offering saved passwords here.
-            textContentType="none"
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="next"
-            accessibilityLabel="Username"
-          />
-        </View>
-        {usernameStatus === 'checking' && (
-          <Text style={[styles.fieldNote, { color: muted }]}>Checking…</Text>
-        )}
-        {usernameStatus === 'available' && (
-          <Text style={[styles.fieldNote, { color: green }]}>Available</Text>
-        )}
-        {usernameStatus === 'taken' && (
-          <Text style={[styles.fieldNote, { color: red }]}>Already taken</Text>
-        )}
-        {usernameStatus === 'invalid' && (
-          <Text style={[styles.fieldNote, { color: red }]}>{usernameProblem(username)}</Text>
-        )}
-        {usernameStatus === 'unknown' && (
-          <Text style={[styles.fieldNote, { color: muted }]}>
-            Couldn’t check this name right now.
-          </Text>
-        )}
+        {question('Pick a username')}
+        {/* The @ stays in front while there's a name. */}
+        <TextInput
+          ref={fieldRef}
+          {...field}
+          value={username ? `@${username}` : ''}
+          onChangeText={(v) => {
+            setField('username', v.replace(/@/g, ''));
+            setUsernameStatus('idle');
+          }}
+          placeholder="@janesmith"
+          // The @handle is not the login, so keep iOS from offering saved passwords here.
+          textContentType="none"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="next"
+          accessibilityLabel="Username"
+        />
+        {usernameStatus === 'checking' && note('Checking…')}
+        {usernameStatus === 'available' && note('Available', green)}
+        {usernameStatus === 'taken' && note('Already taken', red)}
+        {usernameStatus === 'invalid' && note(usernameProblem(username) ?? '', red)}
+        {usernameStatus === 'unknown' && note('Couldn’t check this name right now.')}
+        {usernameStatus === 'idle' && note('Friends find you and tag you by it.')}
       </>
     ),
     displayName: (
       <>
-        {question(
-          'Add a display name',
-          'Optional. It’s the name on your profile; leave it and your first name shows.'
-        )}
+        {question('Add a display name')}
         <TextInput
           ref={fieldRef}
           {...field}
@@ -980,11 +1012,14 @@ export default function CreateAccountSheet({
           returnKeyType="next"
           accessibilityLabel="Display name, optional"
         />
+        {note('Optional. It’s the name on your profile; leave it and your first name shows.')}
+        {displayName.trim() ? null : <TextButton label="Skip" colour={text} onPress={handleNext} />}
       </>
     ),
     goals: (
       <>
-        {question('What are your fitness goals?', 'Select all that apply.')}
+        {question('What are your fitness goals?')}
+        {note('Select all that apply.')}
         <View style={styles.goalsGrid}>
           {GOALS.map((g) => {
             const selected = fitnessGoals.includes(g);
@@ -1023,12 +1058,25 @@ export default function CreateAccountSheet({
         </View>
       </>
     ),
+    // Owner, 2026-12-13: no rest days asked; explain that doing your Mahi holds you accountable.
+    // The same rules as the welcome cards (60 hours; a miss sends the points back to 0).
     accountable: (
       <>
-        {question(
-          'Have you done your Mahi today?',
-          'Doing your Mahi holds you accountable: post a workout and tag friends, and when a friend tags you, they’re waiting on yours.'
-        )}
+        {question('Have you done your Mahi today?')}
+        <Text style={[styles.statement, { color: text }]}>
+          Doing your Mahi holds you accountable.
+        </Text>
+        <View style={styles.rules}>
+          {[
+            'Post a workout and tag a friend.',
+            'When a friend tags you, you have 60 hours to post yours.',
+            'Post in time and earn a point. Miss it and your points go back to 0.',
+          ].map((line) => (
+            <Text key={line} style={[styles.rule, { color: muted }]}>
+              {line}
+            </Text>
+          ))}
+        </View>
       </>
     ),
   };
@@ -1043,7 +1091,7 @@ export default function CreateAccountSheet({
       onRequestClose={handleBack}
     >
       <SafeAreaView edges={['top', 'left', 'right']} style={[styles.root, { backgroundColor: bg }]}>
-        {/* Back (on the first screen: close, or Cancel for Apple and Google) and how far along */}
+        {/* Back (on the first screen: close, or Cancel for Apple and Google) */}
         <View style={styles.topBar}>
           <Pressable
             style={({ pressed }) => [
@@ -1059,83 +1107,87 @@ export default function CreateAccountSheet({
           >
             <Text style={[styles.backArrow, { color: text }]}>‹</Text>
           </Pressable>
-          <View
-            style={styles.progress}
-            accessible
-            accessibilityLabel={`Step ${stepIndex + 1} of ${steps.length}`}
-          >
-            {steps.map((s, i) => (
-              <View
-                key={s}
-                style={[
-                  styles.progressSegment,
-                  { backgroundColor: text, opacity: i <= stepIndex ? 1 : ALPHA.a20 },
-                ]}
-              />
-            ))}
-          </View>
-          <View style={styles.iconSpacer} />
         </View>
 
-        <ScrollView
-          style={styles.body}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          // The keyboard stays up: every screen but the last is typed.
-          keyboardDismissMode="none"
-          automaticallyAdjustKeyboardInsets
-          showsVerticalScrollIndicator={false}
-        >
-          {typingInvite ? inviteScreen : screens[step]}
-        </ScrollView>
-
-        {/* The button, just above the keyboard */}
-        <SafeAreaView edges={keyboardOpen ? [] : ['bottom']} style={styles.footer}>
-          {/* The agreement, on the first screen of every way in (email, Apple, Google). */}
-          {atStart ? (
-            <Text style={[styles.termsNote, { color: muted }]}>
-              By continuing you agree to the{' '}
-              <Text
-                style={[styles.termsLink, { color: text }]}
-                onPress={() => openSitePage('terms')}
-                accessibilityRole="link"
-              >
-                Terms
-              </Text>{' '}
-              and{' '}
-              <Text
-                style={[styles.termsLink, { color: text }]}
-                onPress={() => openSitePage('privacy')}
-                accessibilityRole="link"
-              >
-                Privacy policy
-              </Text>
-              .
-            </Text>
-          ) : null}
-          {error !== '' && (
-            <Text style={[styles.errorText, { color: red }]} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          )}
-          <Pressable
-            style={({ pressed }) => [
-              styles.navBtn,
-              { backgroundColor: text, opacity: loading ? ALPHA.a60 : 1 },
-              pressed && styles.pressedStrong,
-            ]}
-            onPress={handleNext}
-            disabled={loading}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: loading, busy: loading }}
+        <View style={styles.body}>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            // The keyboard stays up: every screen but goals and the last is typed.
+            keyboardDismissMode="none"
+            automaticallyAdjustKeyboardInsets
+            showsVerticalScrollIndicator={false}
           >
-            {loading ? (
-              <ActivityIndicator color={bg} />
-            ) : (
-              <Text style={[styles.navBtnText, { color: bg }]}>{nextLabel}</Text>
+            {typingInvite ? inviteScreen : screens[step]}
+            {error !== '' && (
+              <Text style={[styles.note, { color: red }]} accessibilityLiveRegion="polite">
+                {error}
+              </Text>
             )}
-          </Pressable>
-        </SafeAreaView>
+            {/* Sending or checking after the return key: there's no button to show it on. */}
+            {loading && !hasButton ? <ActivityIndicator color={text} /> : null}
+          </ScrollView>
+
+          {/* Decoration only: taps go through it and screen readers skip it. */}
+          <Animated.View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.sticker,
+              { backgroundColor: text, transform: stickerAt.getTranslateTransform() },
+            ]}
+          >
+            <Text style={[styles.stickerText, { color: bg }]}>MAHI</Text>
+          </Animated.View>
+        </View>
+
+        {/* Just above the keyboard: the agreement on the first screen, and the button where there is one */}
+        {atStart || hasButton ? (
+          <SafeAreaView edges={keyboardOpen ? [] : ['bottom']} style={styles.footer}>
+            {/* The agreement, on the first screen of every way in (email, Apple, Google). */}
+            {atStart ? (
+              <Text style={[styles.termsNote, { color: muted }]}>
+                By continuing you agree to the{' '}
+                <Text
+                  style={[styles.termsLink, { color: text }]}
+                  onPress={() => openSitePage('terms')}
+                  accessibilityRole="link"
+                >
+                  Terms
+                </Text>{' '}
+                and{' '}
+                <Text
+                  style={[styles.termsLink, { color: text }]}
+                  onPress={() => openSitePage('privacy')}
+                  accessibilityRole="link"
+                >
+                  Privacy policy
+                </Text>
+                .
+              </Text>
+            ) : null}
+            {hasButton ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.navBtn,
+                  { backgroundColor: text, opacity: loading ? ALPHA.a60 : 1 },
+                  pressed && styles.pressedStrong,
+                ]}
+                onPress={handleNext}
+                disabled={loading}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: loading, busy: loading }}
+              >
+                {loading ? (
+                  <ActivityIndicator color={bg} />
+                ) : (
+                  <Text style={[styles.navBtnText, { color: bg }]}>{buttonLabel}</Text>
+                )}
+              </Pressable>
+            ) : null}
+          </SafeAreaView>
+        ) : null}
         <KeyboardInset />
       </SafeAreaView>
     </Modal>
@@ -1145,13 +1197,7 @@ export default function CreateAccountSheet({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.s16,
-    paddingHorizontal: SPACE.s20,
-    paddingTop: SPACE.s8,
-  },
+  topBar: { paddingHorizontal: SPACE.s20, paddingTop: SPACE.s8 },
   iconButton: {
     width: SIZE.z44,
     height: SIZE.z44,
@@ -1160,10 +1206,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconSpacer: { width: SIZE.z44, height: SIZE.z44 },
   backArrow: { ...GLYPH.icon },
-  progress: { flex: 1, flexDirection: 'row', gap: SPACE.s4 },
-  progressSegment: { flex: 1, height: SIZE.z4, borderRadius: RADIUS.r2 },
 
   body: { flex: 1 },
   content: {
@@ -1172,15 +1215,12 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.s24,
     gap: SPACE.s16,
   },
-  question: { gap: SPACE.s8, marginBottom: SPACE.s8 },
-  title: { ...TYPOGRAPHY.display },
-  subtitle: { ...TYPOGRAPHY.bodyLarge },
-
-  // A screen's field: big text, no box.
-  field: { ...STEP_FIELD_TEXT, paddingVertical: SPACE.s8 },
-  fieldRow: { flexDirection: 'row', alignItems: 'center' },
-  fieldGrow: { flex: 1 },
-  atSign: { ...STEP_FIELD_TEXT, paddingRight: SPACE.s2 },
+  // Like Bump's: the question small and centred, the answer huge and centred.
+  question: { ...TYPOGRAPHY.h3, textAlign: 'center' },
+  field: { ...STEP_FIELD_TEXT, textAlign: 'center', paddingVertical: SPACE.s4 },
+  note: { ...TYPOGRAPHY.small, textAlign: 'center' },
+  textButton: { alignSelf: 'center' },
+  textButtonLabel: { ...TYPOGRAPHY.bodyStrong, textAlign: 'center' },
   hiddenField: {
     ...FIELD_TEXT,
     position: 'absolute',
@@ -1188,12 +1228,8 @@ const styles = StyleSheet.create({
     height: SIZE.z1,
     opacity: ALPHA.a01,
   },
-  toggle: { ...TYPOGRAPHY.labelStrong, paddingHorizontal: SPACE.s4 },
-  fieldNote: { ...TYPOGRAPHY.small },
-  linkButton: { alignSelf: 'flex-start' },
-  link: { ...TYPOGRAPHY.bodyStrong },
 
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.s8 },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.s8 },
   pill: {
     borderWidth: BORDER_WIDTH.w1_5,
     borderRadius: RADIUS.r50,
@@ -1206,9 +1242,6 @@ const styles = StyleSheet.create({
   strengthSegment: { flex: 1, height: SIZE.z4, borderRadius: RADIUS.r2 },
   strengthLabel: { ...TYPOGRAPHY.captionMedium, marginLeft: SPACE.s4 },
 
-  countdown: { ...TYPOGRAPHY.body, textAlign: 'center' },
-  resendText: { ...TYPOGRAPHY.bodyMedium, textAlign: 'center' },
-
   inviteCard: {
     borderRadius: RADIUS.r14,
     paddingHorizontal: SPACE.s16,
@@ -1218,9 +1251,24 @@ const styles = StyleSheet.create({
   inviteWho: { ...TYPOGRAPHY.bodyStrong },
   inviteWhat: { ...TYPOGRAPHY.small },
 
-  goalsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.s10 },
+  goalsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.s10 },
   goalPill: { borderRadius: RADIUS.r50, paddingHorizontal: SPACE.s18, paddingVertical: SPACE.s12 },
   goalText: { ...TYPOGRAPHY.filterLabel },
+
+  statement: { ...TYPOGRAPHY.display, textAlign: 'center' },
+  rules: { gap: SPACE.s12, marginTop: SPACE.s8 },
+  rule: { ...TYPOGRAPHY.bodyLarge, textAlign: 'center' },
+
+  // The MAHI sticker: drifts between spots near the question (SIGN_UP_STICKER).
+  sticker: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    borderRadius: RADIUS.r8,
+    paddingHorizontal: SPACE.s10,
+    paddingVertical: SPACE.s4,
+  },
+  stickerText: { ...LETTERING.wordmarkSticker },
 
   footer: {
     paddingHorizontal: SPACE.s24,
@@ -1230,7 +1278,6 @@ const styles = StyleSheet.create({
   },
   termsNote: { ...TYPOGRAPHY.caption, textAlign: 'center' },
   termsLink: { ...TYPOGRAPHY.captionStrong },
-  errorText: { ...TYPOGRAPHY.small, textAlign: 'center' },
   navBtn: {
     minHeight: SIZE.z56,
     borderRadius: RADIUS.r50,

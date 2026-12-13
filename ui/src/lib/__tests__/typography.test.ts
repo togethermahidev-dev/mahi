@@ -180,9 +180,10 @@ describe("Mahi's own additions", () => {
 
   // Owner, 2026-12-13: a sign-up screen's one field is big text on the page, not a box. It is
   // written at the screen's title size so the answer reads as large as the question.
-  it("gives a sign-up screen's field the display size and face, with no line height to clip it", () => {
-    expect(STEP_FIELD_TEXT.fontSize).toBe(TYPOGRAPHY.display.fontSize);
-    expect(STEP_FIELD_TEXT.fontFamily).toBe(TYPOGRAPHY.display.fontFamily);
+  // Like Bump's: the question small, the answer huge (38), in the heading face.
+  it("gives a sign-up screen's field a huge size in the heading face, with no line height to clip it", () => {
+    expect(STEP_FIELD_TEXT.fontSize).toBe(38);
+    expect(STEP_FIELD_TEXT.fontFamily).toBe(FONTS.medium);
     expect(Object.keys(STEP_FIELD_TEXT)).not.toContain('lineHeight');
   });
 });
@@ -200,6 +201,7 @@ describe("Mahi's drawn lettering", () => {
       wordmarkSplash: [48, 8],
       wordmarkHeader: [24, 8],
       feedCue: [13, 3],
+      wordmarkSticker: [13, 3],
       numeralHero: [38, 0],
       numeral: [24, 0],
       numeralSmall: [15, 0],
