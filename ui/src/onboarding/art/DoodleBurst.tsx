@@ -53,6 +53,7 @@ export default function DoodleBurst({
     fade.value = withDelay(
       S.doodleHoldMs,
       withTiming(0, { duration: M.doodleMs - S.doodleHoldMs }, (finished) => {
+        'worklet';
         if (finished) scheduleOnRN(onDone);
       })
     );

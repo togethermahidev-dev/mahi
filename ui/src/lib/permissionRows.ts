@@ -81,10 +81,14 @@ export function initialRowState(reading: PhoneReading): RowState {
 
 const answered = (s: RowState) => s === 'allowed' || s === 'refused';
 
-/** How many rows show: the first, then one more each time the one above is answered. */
-export function visibleRowCount(states: readonly RowState[]): number {
+/**
+ * How many rows show: the first, then one more each time the one above is answered. A row once
+ * shown stays (`shownBefore`): a refused row asked again on Android keeps the rows below it.
+ */
+export function visibleRowCount(states: readonly RowState[], shownBefore = 0): number {
   const firstOpen = states.findIndex((s) => !answered(s));
-  return firstOpen === -1 ? states.length : firstOpen + 1;
+  const now = firstOpen === -1 ? states.length : firstOpen + 1;
+  return Math.max(now, Math.min(shownBefore, states.length));
 }
 
 /** The row to ask now: the first waiting row with every row above answered; none while one is asked. */

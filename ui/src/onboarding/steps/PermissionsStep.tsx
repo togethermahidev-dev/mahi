@@ -60,6 +60,9 @@ export default function PermissionsStep({ onDone }: SetupStepProps): React.JSX.E
   const { dark } = useAppTheme();
   const rows = useMemo(() => shownRows(availablePermissions()), []);
   const [states, setStates] = useState<RowState[] | null>(null);
+  // Rows once shown, and Continue once shown, stay (a row asked again keeps the rows below it).
+  const [shownCount, setShownCount] = useState(0);
+  const [canContinue, setCanContinue] = useState(false);
   const [plays, setPlays] = useState<Plays[]>(() => rows.map(() => ({ allowed: 0, refused: 0 })));
   const [spot, setSpot] = useState({ visible: false, round: 0 });
   // The latest states and readings, for the phone's answers and coming back to the app.
@@ -82,6 +85,8 @@ export default function PermissionsStep({ onDone }: SetupStepProps): React.JSX.E
     const after = next(before);
     statesNow.current = after;
     setStates(after);
+    setShownCount((n) => visibleRowCount(after, n));
+    setCanContinue((c) => c || continueShown(after));
     const moments = after.map((s, i) => rowMoment(before[i]!, s));
     if (!moments.some(Boolean)) return;
     setPlays((p) =>
@@ -108,8 +113,11 @@ export default function PermissionsStep({ onDone }: SetupStepProps): React.JSX.E
     ).then((found) => {
       if (!live.current) return;
       readings.current = found;
-      statesNow.current = found.map(initialRowState);
-      setStates(statesNow.current);
+      const first = found.map(initialRowState);
+      statesNow.current = first;
+      setStates(first);
+      setShownCount(visibleRowCount(first));
+      setCanContinue(continueShown(first));
     });
   }, [rows]);
 
@@ -183,16 +191,12 @@ export default function PermissionsStep({ onDone }: SetupStepProps): React.JSX.E
     );
   };
 
-  const shown = states ? rows.slice(0, visibleRowCount(states)) : [];
+  const shown = rows.slice(0, shownCount);
   return (
     <View style={styles.root}>
       <StepScreen
         question="Mahi needs a few permissions"
-        footer={
-          states && continueShown(states) ? (
-            <StepButton label="Continue" onPress={onDone} />
-          ) : undefined
-        }
+        footer={canContinue ? <StepButton label="Continue" onPress={onDone} /> : undefined}
       >
         <View style={styles.rows}>
           {shown.map((row, i) => (

@@ -55,6 +55,7 @@ export default function Scribble({
     fade.value = withDelay(
       MOTION.onboarding.scribbleMs + S.scribbleHoldMs,
       withTiming(0, { duration: S.dimMs }, (finished) => {
+        'worklet';
         if (finished) scheduleOnRN(onDone);
       })
     );

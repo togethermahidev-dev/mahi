@@ -37,7 +37,7 @@ interface Props {
   /** Played once each time `trigger` goes up (0 plays nothing). */
   effect?: PhoneSymbolEffect;
   trigger?: number;
-  /** Draws itself on as it appears (iOS 26; the caller moves it in elsewhere). */
+  /** Draws itself on a beat after it appears (iOS 26; the caller moves it in elsewhere). */
   drawOn?: boolean;
 }
 
@@ -95,8 +95,9 @@ function AppleSymbol({
 
   useEffect(() => {
     if (!drawOn || still) return;
-    const frame = requestAnimationFrame(() => drawnOff.set(false));
-    return () => cancelAnimationFrame(frame);
+    // A beat in (as the dim settles), so Apple has drawn it off before drawing it on.
+    const timer = setTimeout(() => drawnOff.set(false), S.dimMs);
+    return () => clearTimeout(timer);
     // Once, as it appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

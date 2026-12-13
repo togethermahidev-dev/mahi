@@ -94,6 +94,11 @@ describe('row states', () => {
     expect(visibleRowCount([])).toBe(0);
   });
 
+  it('never hide a row once shown: a refused row asked again (Android) keeps the rows below', () => {
+    expect(visibleRowCount(['asking', 'allowed', 'waiting'], 3)).toBe(3);
+    expect(visibleRowCount(['allowed', 'waiting', 'waiting'], 1)).toBe(2);
+  });
+
   it('ask one row at a time: the first waiting row with every row above answered', () => {
     expect(rowToAsk(['waiting', 'waiting', 'waiting'])).toBe(0);
     expect(rowToAsk(['allowed', 'waiting', 'waiting'])).toBe(1);
