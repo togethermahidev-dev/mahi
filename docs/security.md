@@ -127,6 +127,12 @@ means "trusted": always ask what a stranger with a fresh account could read or w
   the iPhone side reads a missing switch as off.
 - **The sign-in session lives in the keychain** (`ui/src/lib/sessionStorage.ts`, build 13+); never put
   tokens in AsyncStorage or any other plain storage.
+- **A half-finished sign-up lives in the keychain too** (`ui/src/lib/signUpResume.ts`, 2026-12-13, so it
+  reopens at its screen; S-126): readable only while unlocked, this device only, no plain-storage
+  fallback (builds without the keychain module keep nothing). Deleted when the account is made, when
+  sign-up is closed, after a day, and unread on a fresh install (the keychain outlives a deleted app).
+  The password is kept because the account can't be made without it; the checked code counts only
+  while complete-signup still accepts it (30 minutes), else the password screen and a new code come first.
 - Show only what the server returned. Never build a photo address from a stored path yourself;
   ask the server for a signed URL.
 

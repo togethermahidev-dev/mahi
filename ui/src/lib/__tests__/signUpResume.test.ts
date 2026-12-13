@@ -1,0 +1,184 @@
+/**
+ * A half-finished sign-up reopens at the screen it was left on (owner, 2026-12-13: tapping the
+ * lock-screen card or the Dynamic Island "opens the mahi app at the onboarding step they were
+ * in"). Kept only in the keychain, never in plain storage (docs/security.md).
+ */
+const expoModules: Record<string, unknown> = {};
+const secure = new Map<string, string>();
+const plain = new Map<string, string>();
+
+jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+jest.mock('expo', () => ({
+  requireOptionalNativeModule: (name: string) => expoModules[name] ?? null,
+}));
+jest.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'whenUnlockedThisDeviceOnly',
+  getItemAsync: jest.fn(async (k: string) => secure.get(k) ?? null),
+  setItemAsync: jest.fn(async (k: string, v: string) => {
+    secure.set(k, v);
+  }),
+  deleteItemAsync: jest.fn(async (k: string) => {
+    secure.delete(k);
+  }),
+}));
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getItem: jest.fn(async (k: string) => plain.get(k) ?? null),
+    setItem: jest.fn(async (k: string, v: string) => {
+      plain.set(k, v);
+    }),
+    removeItem: jest.fn(async (k: string) => {
+      plain.delete(k);
+    }),
+  },
+}));
+jest.mock('@/lib/sentry', () => ({ reportError: jest.fn() }));
+
+type Mod = typeof import('@/lib/signUpResume');
+
+function load(): Mod {
+  let mod: Mod | undefined;
+  jest.isolateModules(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    mod = require('@/lib/signUpResume');
+  });
+  return mod!;
+}
+
+const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
+const MIN = 60 * 1000;
+
+function saved(over: Partial<import('@/lib/signUpResume').SavedSignUp> = {}) {
+  return {
+    step: 'username' as const,
+    social: false,
+    savedAt: NOW - 5 * MIN,
+    form: {
+      email: 'sam@example.com',
+      firstName: 'Sam',
+      lastName: 'Lee',
+      dobDD: '01',
+      dobMM: '02',
+      dobYYYY: '2000',
+      contactNumber: '7700900123',
+      username: 'samlee',
+      displayName: '',
+      fitnessGoals: ['strength'],
+    },
+    password: 'a-long-Passw0rd!',
+    code: '123456',
+    codeAt: NOW - 5 * MIN,
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  secure.clear();
+  plain.clear();
+  expoModules.ExpoSecureStore = {};
+});
+
+describe('resumeAt', () => {
+  const { resumeAt } = load();
+
+  it('reopens at the saved screen while the checked code still works', () => {
+    expect(resumeAt(saved(), false, NOW, null)).toEqual({
+      step: 'username',
+      then: null,
+      keepCode: true,
+    });
+  });
+
+  it('asks for a new code once the checked one is too old, then goes back to the saved screen', () => {
+    expect(resumeAt(saved({ codeAt: NOW - 28 * MIN }), false, NOW, null)).toEqual({
+      step: 'password',
+      then: 'username',
+      keepCode: false,
+    });
+    expect(resumeAt(saved({ code: '', codeAt: null }), false, NOW, null)).toEqual({
+      step: 'password',
+      then: 'username',
+      keepCode: false,
+    });
+  });
+
+  it('reopens the code screen only while the sent code can still be used', () => {
+    expect(resumeAt(saved({ step: 'code' }), false, NOW, NOW - MIN)).toEqual({
+      step: 'code',
+      then: null,
+      keepCode: false,
+    });
+    expect(resumeAt(saved({ step: 'code' }), false, NOW, null)).toEqual({
+      step: 'password',
+      then: null,
+      keepCode: false,
+    });
+  });
+
+  it('reopens the email and password screens as they were', () => {
+    expect(resumeAt(saved({ step: 'email' }), false, NOW, null)?.step).toBe('email');
+    expect(resumeAt(saved({ step: 'password' }), false, NOW, null)?.step).toBe('password');
+  });
+
+  it('keeps an Apple or Google sign-up at its saved screen (no code there)', () => {
+    const s = saved({ social: true, step: 'goals', password: '', code: '', codeAt: null });
+    expect(resumeAt(s, true, NOW, null)).toEqual({ step: 'goals', then: null, keepCode: false });
+  });
+
+  it('starts again when the saved sign-up is old, of the other kind, or unknown', () => {
+    expect(resumeAt(saved({ savedAt: NOW - 25 * 60 * MIN }), false, NOW, null)).toBeNull();
+    expect(resumeAt(saved(), true, NOW, null)).toBeNull();
+    expect(resumeAt(saved({ step: 'email' }), true, NOW, null)).toBeNull();
+    expect(resumeAt(saved({ step: 'rest' as never }), false, NOW, null)).toBeNull();
+  });
+});
+
+describe('saving on the phone', () => {
+  it('keeps the sign-up in the keychain only, and reads it back', async () => {
+    const m = load();
+    await m.saveSignUp(saved());
+    expect(await m.loadSignUp()).toEqual(saved());
+    for (const v of plain.values()) {
+      expect(v).not.toContain('Passw0rd');
+      expect(v).not.toContain('samlee');
+    }
+    const { setItemAsync } = jest.requireMock('expo-secure-store');
+    expect(setItemAsync.mock.calls[0][2]).toEqual({
+      keychainAccessible: 'whenUnlockedThisDeviceOnly',
+    });
+  });
+
+  it('saves nothing on builds without the keychain module', async () => {
+    delete expoModules.ExpoSecureStore;
+    const m = load();
+    await m.saveSignUp(saved());
+    expect(secure.size).toBe(0);
+    expect(plain.size).toBe(0);
+    expect(await m.loadSignUp()).toBeNull();
+  });
+
+  it('drops a sign-up a deleted copy of the app left in the keychain', async () => {
+    const m = load();
+    await m.saveSignUp(saved());
+    plain.clear(); // deleting the app empties plain storage; the keychain keeps its items
+    expect(await m.loadSignUp()).toBeNull();
+    expect(secure.size).toBe(0);
+  });
+
+  it('clears both on finish or close', async () => {
+    const m = load();
+    await m.saveSignUp(saved());
+    await m.clearSignUp();
+    expect(secure.size).toBe(0);
+    expect(plain.size).toBe(0);
+    expect(await m.loadSignUp()).toBeNull();
+  });
+
+  it('ignores a damaged saved sign-up', async () => {
+    const m = load();
+    await m.saveSignUp(saved());
+    for (const k of secure.keys()) secure.set(k, '{"step":3}');
+    expect(await m.loadSignUp()).toBeNull();
+  });
+});

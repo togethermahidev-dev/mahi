@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   Animated,
+  AppState,
   Modal,
   View,
   Text,
@@ -56,7 +57,8 @@ import {
   ukNumber,
   type SignUpStep,
 } from '@/lib/signUpSteps';
-import { trackOnboarding } from '@/lib/onboardingTracker';
+import { endOnboarding, trackOnboarding } from '@/lib/onboardingTracker';
+import { clearSignUp, loadSignUp, resumeAt, saveSignUp } from '@/lib/signUpResume';
 import { sitePageUrl } from '@/lib/mahiLinks';
 import { reportAuthError } from '@/lib/authReport';
 import { Sentry, reportError } from '@/lib/sentry';
@@ -192,6 +194,15 @@ export default function CreateAccountSheet({
   const [otp, setOtp] = useState('');
   // Code verified on the code screen — complete-signup checks it again before creating the account.
   const [enteredCode, setEnteredCode] = useState('');
+  const [codeAt, setCodeAt] = useState<number | null>(null);
+  // A sign-up left half-way reopens where it was (signUpResume.ts). Nothing shows until it's been
+  // looked for, so the first screen never swaps for the saved one.
+  const [ready, setReady] = useState(false);
+  const lookedFor = useRef(false);
+  // The saved screen, when its code had run out: gone back to once a new code is checked.
+  const resumeThen = useRef<SignUpStep | null>(null);
+  // The account is made: nothing more is saved.
+  const finished = useRef(false);
   // The field of the screen on show (the first one on the name screen).
   const fieldRef = useRef<TextInputInstance>(null);
   const lastNameRef = useRef<TextInputInstance>(null);
@@ -243,19 +254,89 @@ export default function CreateAccountSheet({
     if (!form.displayName && name.displayName) form.setField('displayName', name.displayName);
   }, [social, visible, socialMeta]);
 
+  // ── A sign-up left half-way reopens at its screen ──────────────────────────
+  // (owner, 2026-12-13: the lock-screen card and the Dynamic Island open Mahi "at the onboarding
+  // step they were in"; so does opening Mahi again). The code screen reopens only while its code
+  // still works; past the code, a code that's run out reopens the password screen first.
+  useEffect(() => {
+    if (!visible || lookedFor.current) return;
+    lookedFor.current = true;
+    let live = true;
+    void (async () => {
+      const saved = await loadSignUp();
+      const sent = saved && !social ? await getOTPState() : null;
+      if (!live) return;
+      const now = Date.now();
+      const sentAt =
+        saved && sent && reusableCode(sent, saved.form.email, now) ? sent.sentAt : null;
+      const at = saved ? resumeAt(saved, social, now, sentAt) : null;
+      if (saved && at) {
+        useSignUpStore.setState({ ...saved.form, password: social ? '' : saved.password });
+        if (at.keepCode) {
+          setEnteredCode(saved.code);
+          setCodeAt(saved.codeAt);
+        }
+        if (at.step === 'code') setCodeSentAt(sentAt);
+        resumeThen.current = at.then;
+        setStep(at.step);
+      } else if (saved) {
+        void clearSignUp();
+      }
+      setReady(true);
+    })();
+    return () => {
+      live = false;
+      lookedFor.current = false;
+    };
+  }, [visible, social]);
+
+  // ── Saved at each screen, and as Mahi goes to the background ──────────────
+  useEffect(() => {
+    if (!visible || !ready) return;
+    const save = () => {
+      if (finished.current) return;
+      const f = useSignUpStore.getState();
+      void saveSignUp({
+        step,
+        social,
+        savedAt: Date.now(),
+        form: {
+          email: f.email,
+          firstName: f.firstName,
+          lastName: f.lastName,
+          dobDD: f.dobDD,
+          dobMM: f.dobMM,
+          dobYYYY: f.dobYYYY,
+          contactNumber: f.contactNumber,
+          username: f.username,
+          displayName: f.displayName,
+          fitnessGoals: f.fitnessGoals,
+        },
+        password: social ? '' : f.password,
+        code: enteredCode,
+        codeAt,
+      });
+    };
+    save();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') save();
+    });
+    return () => sub.remove();
+  }, [visible, ready, step, social, enteredCode, codeAt]);
+
   // ── Each screen opens with its field selected, so the keyboard is ready ────
   // (autoFocus on each field does the same as it appears; this also covers coming back to a
   // screen). The goals screen has no field: the keyboard goes away there.
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !ready) return;
     if ((step === 'goals' || step === 'accountable') && !typingInvite) Keyboard.dismiss();
     else fieldRef.current?.focus();
-  }, [visible, step, typingInvite]);
+  }, [visible, ready, step, typingInvite]);
 
   // ── The lock-screen tracker follows each screen ───────────────────────────
   useEffect(() => {
-    if (visible) trackOnboarding(step, social);
-  }, [visible, step, social]);
+    if (visible && ready) trackOnboarding(step, social);
+  }, [visible, ready, step, social]);
 
   // ── Countdown timer (runs from when the current code was sent) ────────────
   useEffect(() => {
@@ -346,9 +427,15 @@ export default function CreateAccountSheet({
     setShowPassword(false);
     setOtp('');
     setEnteredCode('');
+    setCodeAt(null);
     setUsernameStatus('idle');
     nextWhenChecked.current = false;
+    resumeThen.current = null;
     setEmailExists(false);
+    // Closed: nothing is kept to reopen, and the lock-screen tracker ends.
+    setReady(false);
+    void clearSignUp();
+    endOnboarding();
     // The sent-code record is kept, so reopening with the same email goes back to that code.
     resetForm();
     onDismiss();
@@ -434,9 +521,12 @@ export default function CreateAccountSheet({
       await verifyOTP(email, code);
       await clearOTP(); // spent on the server: going back to the email must send a fresh one
       setEnteredCode(code);
+      setCodeAt(Date.now());
       Sentry.addBreadcrumb({ category: 'signup', message: 'OTP verified', level: 'info' });
       posthog.capture('signup_otp_verified');
-      setStep('name');
+      // Reopened after the saved code ran out: back to the screen it was left on.
+      setStep(resumeThen.current ?? 'name');
+      resumeThen.current = null;
     } catch (e: any) {
       posthog.capture('signup_otp_rejected');
       reportAuthError(e, 'signup', 'verify_otp');
@@ -617,7 +707,9 @@ export default function CreateAccountSheet({
       });
       Sentry.addBreadcrumb({ category: 'signup', message: 'Account created', level: 'info' });
       // Email: the code is spent. Apple or Google: the form held this account's details, so it's
-      // cleared.
+      // cleared. Nothing is kept to reopen.
+      finished.current = true;
+      await clearSignUp();
       if (social) resetForm();
       else await clearOTP();
 
@@ -662,8 +754,14 @@ export default function CreateAccountSheet({
 
   // Only these screens have a button: the number pad has no return key, and goals and the last
   // screen have no field. Everywhere else the keyboard's return key moves on.
+  // The date of birth gets one too once it's whole (come back to, or reopened): typing moves on
+  // only as the last digit goes in.
   const hasButton =
-    !typingInvite && (step === 'number' || step === 'goals' || step === 'accountable');
+    !typingInvite &&
+    (step === 'number' ||
+      step === 'goals' ||
+      step === 'accountable' ||
+      (step === 'birthday' && isFullDob(dob)));
   const buttonLabel =
     step === 'accountable'
       ? 'Create account'
@@ -1118,7 +1216,7 @@ export default function CreateAccountSheet({
             automaticallyAdjustKeyboardInsets
             showsVerticalScrollIndicator={false}
           >
-            {typingInvite ? inviteScreen : screens[step]}
+            {!ready ? null : typingInvite ? inviteScreen : screens[step]}
             {error !== '' && (
               <Text style={[styles.note, { color: red }]} accessibilityLiveRegion="polite">
                 {error}
@@ -1143,7 +1241,7 @@ export default function CreateAccountSheet({
         </View>
 
         {/* Just above the keyboard: the agreement on the first screen, and the button where there is one */}
-        {atStart || hasButton ? (
+        {ready && (atStart || hasButton) ? (
           <SafeAreaView edges={keyboardOpen ? [] : ['bottom']} style={styles.footer}>
             {/* The agreement, on the first screen of every way in (email, Apple, Google). */}
             {atStart ? (

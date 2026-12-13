@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import AccountabilityLoop from '@/components/AccountabilityLoop';
 import { PressScale } from '@/components/Motion';
 import { useInviteStore } from '@/store';
 import { welcomeInvite } from '@/lib/welcomeCards';
+import { hasSavedEmailSignUp } from '@/lib/signUpResume';
 import { LETTERING, TYPOGRAPHY } from '@/constants/typography';
 import {
   COLORS,
@@ -102,6 +103,17 @@ export default function WelcomeScreen({ onAuthComplete }: Props): React.JSX.Elem
 
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
+  // A sign-up left half-way (Mahi closed, or opened from the lock-screen card or the Dynamic
+  // Island) opens again by itself, at the screen it was left on (signUpResume.ts).
+  useEffect(() => {
+    let live = true;
+    void hasSavedEmailSignUp(Date.now()).then((saved) => {
+      if (live && saved) setShowSignup(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   // Sign in with Apple: Apple's own button, on iPhones with build 13+ while the switch
   // `auth-apple-signin` is on. Google: a pill, on iPhones with build 14+ while the switch
   // `auth-google-signin` is on.
