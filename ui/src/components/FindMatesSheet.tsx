@@ -15,17 +15,15 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FlashList } from '@shopify/flash-list';
-import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
-import { matchContacts } from '@/api/contacts';
 import type { MateInvite } from '@/api/tagSlots';
 import { useAuthStore } from '@/store';
 import { useFollowStore } from '@/store/followStore';
 import { followErrorText } from '@/lib/followBack';
 import { useToastStore } from '@/store/toastStore';
-import { loadContacts, readDeviceContacts } from '@/lib/contactsModule';
+import { loadContacts } from '@/lib/contactsModule';
+import { lookUpContacts } from '@/lib/contactLook';
 import {
   LIVE_FOLLOW_CAP,
-  buildMatchPlan,
   buildRows,
   contactsAccess,
   findMatesView,
@@ -151,70 +149,18 @@ function FindMates({ onClose, dark }: { onClose: () => void; dark: boolean }) {
     looking.current = true;
     setPhase('loading');
     try {
-      const list = await readDeviceContacts();
-      if (!list) throw new Error('expo-contacts is not in this build');
-      const plan = await buildMatchPlan(list, (v) =>
-        digestStringAsync(CryptoDigestAlgorithm.SHA256, v)
-      );
-      const byId = new Map<string, MatchedAccount>();
-      for (const batch of plan.batches) {
-        const { data, error } = await matchContacts(batch);
-        if (error || !data) {
-          const message = error?.message ?? '';
-          if (!isMatchRefusal(message)) {
-            reportError(error ?? new Error('match_contacts returned no data'), {
-              flow: 'contacts',
-              action: 'matchContacts',
-              extra: { rpc: 'match_contacts', hashes: batch.length },
-            });
-          }
-          if (live.current) {
-            setFailure(message);
-            setPhase('error');
-          }
-          return;
-        }
-        for (const m of data) {
-          const seen = byId.get(m.id);
-          byId.set(
-            m.id,
-            seen ? { ...m, matched_hashes: [...seen.matched_hashes, ...m.matched_hashes] } : m
-          );
-        }
-      }
-      const found = [...byId.values()];
-      // The server's follow state is the truth for these people; the follow button starts from it.
-      useFollowStore.setState((s) => ({
-        followingByMe: {
-          ...s.followingByMe,
-          ...Object.fromEntries(found.map((m) => [m.id, m.is_following])),
-        },
-        followsMe: {
-          ...s.followsMe,
-          ...Object.fromEntries(found.map((m) => [m.id, m.follows_you])),
-        },
-        requestedByMe: {
-          ...s.requestedByMe,
-          ...Object.fromEntries(found.map((m) => [m.id, m.requested === true])),
-        },
-        privateById: {
-          ...s.privateById,
-          ...Object.fromEntries(found.map((m) => [m.id, m.is_private === true])),
-        },
-      }));
-      track('contacts_matched', { count_on_mahi: found.length, count_total: list.length });
+      const look = await lookUpContacts();
       if (!live.current) return;
-      matchIds.current = found.map((m) => m.id);
-      setContacts(list);
-      setMatches(found);
-      setIdsByHash(plan.contactIdsByHash);
-      setPhase('ready');
-    } catch (e) {
-      reportError(e, { flow: 'contacts', action: 'readContacts' });
-      if (live.current) {
-        setFailure('');
+      if (look.kind === 'failed') {
+        setFailure(look.message);
         setPhase('error');
+        return;
       }
+      matchIds.current = look.matches.map((m) => m.id);
+      setContacts(look.contacts);
+      setMatches(look.matches);
+      setIdsByHash(look.contactIdsByHash);
+      setPhase('ready');
     } finally {
       looking.current = false;
     }
