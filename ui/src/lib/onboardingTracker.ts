@@ -5,10 +5,10 @@
  * the switches load, so the tracker starts on a first launch); elsewhere these do nothing. Works
  * signed out: the email sign-up runs before the account exists.
  *
- * The sign-up screens call `trackOnboarding(step, social)` as each screen opens; App.tsx calls it
- * for the pages after sign-up; useOnboardingActivity (mounted once in App.tsx) restarts the hour
- * whenever Mahi opens, hands over the saved logo, and calls `endOnboarding()` on the first post or
- * a sign-out.
+ * The sign-up screens call `trackOnboarding(step, social)` as each screen opens.
+ * useOnboardingActivity (mounted once in App.tsx) calls it for the page after sign-up that is open,
+ * restarts the hour whenever Mahi opens, hands over the saved logo, and calls `endOnboarding()` on
+ * the first post or a sign-out.
  *
  * Kept apart from the tag Live Activity: expo-widgets keeps every Live Activity of an app in one
  * kind and tells them apart by the name their factory gave them. This file only goes through
