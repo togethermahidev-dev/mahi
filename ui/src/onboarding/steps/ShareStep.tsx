@@ -293,7 +293,10 @@ function EnvelopeDrawing({ size, color }: { size: number; color: string }) {
   );
 }
 
-/** What a mate sees in their chat: Mahi's picture, then the app icon, a line and the site. */
+/**
+ * What a mate sees in their chat: Mahi's picture, then the app icon, the invite page's title and
+ * the site (the real preview: web/app/i/opengraph-image.tsx and its page's words).
+ */
 function LinkPreview({ dark }: { dark: boolean }) {
   const { bg, text, muted, border } = themeColors(dark);
   return (
@@ -301,7 +304,7 @@ function LinkPreview({ dark }: { dark: boolean }) {
       style={[styles.preview, { backgroundColor: bg, borderColor: border }]}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Your link's preview: Hold me accountable, togethermahi.com"
+      accessibilityLabel="Your link's preview: You’re invited to Mahi, togethermahi.com"
     >
       <LinearGradient
         colors={SETUP_CARD.holo}
@@ -315,7 +318,7 @@ function LinkPreview({ dark }: { dark: boolean }) {
         <Image source={LOGO} style={styles.previewIcon} accessibilityIgnoresInvertColors />
         <View style={styles.previewWords}>
           <Text style={[styles.previewTitle, { color: text }]} numberOfLines={1}>
-            Hold me accountable
+            You’re invited to Mahi
           </Text>
           <Text style={[styles.previewSite, { color: muted }]} numberOfLines={1}>
             togethermahi.com

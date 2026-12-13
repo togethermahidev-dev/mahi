@@ -940,7 +940,7 @@ export const SETUP_CARD = {
   /** The accountable screen's lines rise in one after another, this far apart. */
   ruleStaggerMs: 180,
   /** The website's link preview picture (the Open Graph size): its tile, corners, words and gap. */
-  og: { width: 1200, height: 630, tile: 280, radius: 64, title: 64, line: 34, gap: 48 },
+  og: { width: 1200, height: 630, tile: 256, radius: 56, title: 64, line: 34, gap: 64 },
 } as const;
 
 // ─── One-time tips (coach marks): the bright cut-out, its ring, the bubble and its arrow ──────

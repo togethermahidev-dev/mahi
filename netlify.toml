@@ -39,6 +39,13 @@
   [headers.values]
     Content-Type = "application/json"
 
+# The invite links' preview picture (web/app/i/opengraph-image.tsx) is built with no extension:
+# served as a PNG, or chats refuse it (no type sniffing below).
+[[headers]]
+  for = "/i/opengraph-image"
+  [headers.values]
+    Content-Type = "image/png"
+
 # Every page: https only (for two years, subdomains too), no type sniffing, never shown inside
 # another site's frame, only the domain sent on as the referrer, and no camera, microphone or
 # location. The content policy lets pages load only the site's own files and call only the database

@@ -155,6 +155,19 @@ test('Vercel serves the site with the same headers and link pages as Netlify', (
   assert.ok(!JSON.stringify(config.rewrites).includes('.well-known'));
 });
 
+// The invite links' preview picture (web/app/i/opengraph-image.tsx) is built as a file with no
+// extension. With nosniff on every page, a chat would refuse it unless it is served as a PNG.
+test('both hosts serve the invite preview picture as a PNG', () => {
+  const toml = read('../../netlify.toml');
+  assert.match(
+    toml,
+    /\[\[headers\]\]\s*for = "\/i\/opengraph-image"\s*\[headers\.values\]\s*Content-Type = "image\/png"/
+  );
+  const config = JSON.parse(read('../vercel.json'));
+  const rule = config.headers.find((h) => h.source === '/i/opengraph-image');
+  assert.deepEqual(rule?.headers, [{ key: 'Content-Type', value: 'image/png' }]);
+});
+
 test('the Android app’s link paths match the Apple file', () => {
   const config = read('../../ui/app.config.js');
   for (const host of ['togethermahi.com', 'www.togethermahi.com']) {
