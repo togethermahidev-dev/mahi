@@ -28,6 +28,7 @@ import { haptic } from '@/lib/haptics';
 import { sendMateLinkVia, shareMateLink } from '@/lib/inviteAMate';
 import { personalLinkMessage } from '@/lib/inviteLink';
 import { useUserStore } from '@/store/userStore';
+import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { cardTilt, followRest, qrPlan, qrShapes, type Attitude } from '@/lib/mahiCard';
 import { qrMatrix } from '@/lib/qrMatrix';
 import { reportError } from '@/lib/sentry';
@@ -104,6 +105,8 @@ export default function MahiCard({
   onRetry,
 }: Props): React.JSX.Element {
   const reduceMotion = useReducedMotion();
+  const { dark } = useAppTheme();
+  const { muted } = themeColors(dark);
   const { x, y } = useTilt(!reduceMotion);
 
   const cardStyle = useAnimatedStyle(() => ({
@@ -116,11 +119,7 @@ export default function MahiCard({
   const sheenStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        translateX: interpolate(
-          y.value,
-          [-MAX_TILT, MAX_TILT],
-          [-SHEEN_TRAVEL, SHEEN_TRAVEL]
-        ),
+        translateX: interpolate(y.value, [-MAX_TILT, MAX_TILT], [-SHEEN_TRAVEL, SHEEN_TRAVEL]),
       },
       { rotate: SHEEN_TURN },
     ],
@@ -129,68 +128,76 @@ export default function MahiCard({
   const name = firstName?.trim() || null;
   const spoken = `Your Mahi card${name ? `, ${name}` : ''}${username ? `, @${username}` : ''}. Friends scan the code to join you on Mahi.`;
 
+  // With the link failed, the card is not one image, so a screen reader can reach Try again.
+  const whole = !(failed && !url);
+
   return (
-    <Reanimated.View
-      style={[styles.shadow, cardStyle]}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={spoken}
-    >
-      <View style={styles.card}>
-        <LinearGradient
-          colors={SETUP_CARD.holo}
-          start={SETUP_CARD.holoFrom}
-          end={SETUP_CARD.holoTo}
-          style={StyleSheet.absoluteFill}
-        />
-        {/* The holographic shimmer: soft light running the other way. */}
-        <LinearGradient
-          colors={[
-            withAlpha(COLORS.white, ALPHA.a35),
-            CLEAR,
-            withAlpha(COLORS.white, ALPHA.a20),
-            CLEAR,
-          ]}
-          start={SETUP_CARD.holoTo}
-          end={SETUP_CARD.holoFrom}
-          style={StyleSheet.absoluteFill}
-        />
-        <Reanimated.View style={[styles.sheen, sheenStyle]} pointerEvents="none">
+    <View style={styles.wrap}>
+      <Reanimated.View
+        style={[styles.shadow, cardStyle]}
+        accessible={whole}
+        accessibilityRole={whole ? 'image' : undefined}
+        accessibilityLabel={whole ? spoken : undefined}
+      >
+        <View style={styles.card}>
           <LinearGradient
-            colors={[CLEAR, withAlpha(COLORS.white, ALPHA.a45), CLEAR]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
+            colors={SETUP_CARD.holo}
+            start={SETUP_CARD.holoFrom}
+            end={SETUP_CARD.holoTo}
             style={StyleSheet.absoluteFill}
           />
-        </Reanimated.View>
-        <View style={styles.panel}>
-          {url ? (
-            <QrCode url={url} />
-          ) : (
-            <View style={[styles.qrBox, styles.centre]}>
-              {failed ? (
-                <Pressable
-                  onPress={onRetry}
-                  accessibilityRole="button"
-                  accessibilityLabel="Try again to make your link"
-                  style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
-                >
-                  <Text style={styles.retryText}>Couldn’t make your link. Try again</Text>
-                </Pressable>
-              ) : (
-                <ActivityIndicator color={COLORS.inkDeep} accessibilityLabel="Making your link" />
-              )}
-            </View>
-          )}
+          {/* The holographic shimmer: soft light running the other way. */}
+          <LinearGradient
+            colors={[
+              withAlpha(COLORS.white, ALPHA.a35),
+              CLEAR,
+              withAlpha(COLORS.white, ALPHA.a20),
+              CLEAR,
+            ]}
+            start={SETUP_CARD.holoTo}
+            end={SETUP_CARD.holoFrom}
+            style={StyleSheet.absoluteFill}
+          />
+          <Reanimated.View style={[styles.sheen, sheenStyle]} pointerEvents="none">
+            <LinearGradient
+              colors={[CLEAR, withAlpha(COLORS.white, ALPHA.a45), CLEAR]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={StyleSheet.absoluteFill}
+            />
+          </Reanimated.View>
+          <View style={styles.panel}>
+            {url ? (
+              <QrCode url={url} />
+            ) : (
+              <View style={[styles.qrBox, styles.centre]}>
+                {failed ? (
+                  <Pressable
+                    onPress={onRetry}
+                    accessibilityRole="button"
+                    accessibilityLabel="Try again to make your link"
+                    style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.retryText}>Couldn’t make your link. Try again</Text>
+                  </Pressable>
+                ) : (
+                  <ActivityIndicator color={COLORS.inkDeep} accessibilityLabel="Making your link" />
+                )}
+              </View>
+            )}
+          </View>
+          <Text style={styles.name} numberOfLines={1}>
+            {name ?? ' '}
+          </Text>
+          <Text style={styles.handle} numberOfLines={1}>
+            {username ? `@${username}` : ' '}
+          </Text>
         </View>
-        <Text style={styles.name} numberOfLines={1}>
-          {name ?? ' '}
-        </Text>
-        <Text style={styles.handle} numberOfLines={1}>
-          {username ? `@${username}` : ' '}
-        </Text>
-      </View>
-    </Reanimated.View>
+      </Reanimated.View>
+      <Text style={[styles.note, { color: muted }]}>
+        Anyone who joins with your link becomes your mate
+      </Text>
+    </View>
   );
 }
 
@@ -320,6 +327,8 @@ export function MahiCardActions({
 }
 
 const styles = StyleSheet.create({
+  wrap: { alignItems: 'center', gap: SPACE.s12 },
+  note: { ...TYPOGRAPHY.caption, textAlign: 'center' },
   // The shadow sits on a view of its own: the card clips its gradients to its corners.
   shadow: {
     width: SETUP_CARD.width,
