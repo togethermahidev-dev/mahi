@@ -14,9 +14,9 @@ export const VERIFIED_WINDOW_MS = 30 * 60 * 1000;
 // sign-up endpoint, which can't set app_metadata, stays closed even inside the 30 minutes.
 export const SIGNUP_VIA = "complete-signup";
 export const INVALID_CODE = "Invalid or expired code";
-// Tries a day per email: 15 from one network address, 100 from all (take_code_try,
-// 20261213200000_code_send_limits). Five tries a code and five codes an hour alone allowed ~600
-// guesses a day (review 2026-10-15).
+// Tries a day per email from one network address: 10 (take_code_try; 20261213200900_code_requests).
+// Other networks never count, so a stranger can't lock anyone out; each try meets only the code of
+// its own request (see CodeRequest), so guessing stays near 1 in 100,000 a day per network.
 export const TOO_MANY_TRIES = "Too many tries. Please try again tomorrow.";
 
 // The server's key: the new secret key when the runtime has one (SUPABASE_SECRET_KEYS, a JSON
@@ -100,6 +100,31 @@ export function getClientIp(req: Request): string {
   return hops.at(-1) ?? "unknown";
 }
 
+// Which code a try is for. `requestId`: the random id send-otp handed back with the code
+// (otp_codes.request_id, 20261213200900_code_requests); a stranger never learns it, so they can't
+// guess at or use up someone else's code. `network`: only old app builds' sign-up, which sends no
+// id: then the latest code asked from the same network (otp_codes.network_hash), so a try from
+// another network never touches the person's code either.
+export type CodeRequest = { requestId: string } | { network: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isRequestId(v: unknown): v is string {
+  return typeof v === "string" && UUID.test(v);
+}
+
+// The hash kept with a code for the network that asked for it; the database makes the same one
+// (code_network_hash).
+export function networkHash(ip: string): Promise<string> {
+  return sha256(ip);
+}
+
+// The request a try names: its id when sent (anything else that isn't an id is null: refuse), or,
+// with none sent, the caller's network.
+export async function codeRequestFrom(requestId: unknown, ip: string): Promise<CodeRequest | null> {
+  if (requestId === undefined || requestId === null) return { network: await networkHash(ip) };
+  return isRequestId(requestId) ? { requestId: requestId.toLowerCase() } : null;
+}
+
 // Every limit below is counted and recorded in ONE database call, one caller at a time
 // (migration 20261213200000_code_send_limits), so a burst of parallel requests can't all slip
 // under it (lesson S-026). Any error, or an answer that isn't a plain yes, refuses.
@@ -134,10 +159,9 @@ export function withinIpLimit(
   return takeRateSlot(db, ip, action, { perMinute, perHour });
 }
 
-// One try at a code, counted before the code is checked (take_code_try): 15 a day per email from
-// one network address, 100 a day per email from every network together. So a stranger guessing
-// at someone's email locks out only their own network, and the guesses a day on one email stay
-// bounded. False = out of tries (answer TOO_MANY_TRIES) or the count failed.
+// One try at a code, counted before the code is checked (take_code_try): 10 a day per email from
+// one network address; other networks never count. False = out of tries (answer TOO_MANY_TRIES)
+// or the count failed.
 export async function takeCodeTry(db: SupabaseClient, email: string, purpose: CodePurpose, ip: string) {
   const { data, error } = await db.rpc("take_code_try", { p_email: email, p_purpose: purpose, p_key: ip });
   if (error) console.error("[otp] try count failed (refusing):", error);
@@ -153,19 +177,24 @@ const SEND_REFUSALS: Record<string, string> = {
   busy: "We can't send codes right now. Please try again in a few minutes.",
 };
 
-// Makes a code and stores its hash only if every limit allows (issue_code, one database call):
-// per network address 5 a minute and 30 an hour, the tries left (takeCodeTry's), per email 1 a
-// minute and 5 an hour for this kind of code, and 500 code emails an hour overall. The email's
-// older open codes of this kind are retired. The row exists before the email is sent, so the
-// slot is taken first. The row id and the code to email, or a 429 refusal ("busy" means the
-// overall cap was reached: worth telling staff).
+// Makes a code and stores its hash only if every limit allows (issue_code, one database call;
+// 20261213200900_code_requests). Every refusal counts only this network: per address 5 a minute and
+// 30 an hour, the tries left (takeCodeTry's), per email 1 a minute and 5 an hour for this kind of
+// code; and sign-up and reset codes stop at 500 an hour overall ("busy"). Older open codes of this
+// kind asked from the same network are retired. The row exists before the email is sent.
+// The row id, its request id (for the app), the code to email, and `alert` when staff should hear
+// of it ("email": 20 codes for one email in an hour; "busy": past 500 log-in codes an hour); or a
+// 429 refusal.
 export async function issueCode(
   db: SupabaseClient,
   email: string,
   purpose: CodePurpose,
   ip: string,
   action: string,
-): Promise<{ id: string; code: string } | { status: 429; refused: string; error: string }> {
+): Promise<
+  | { id: string; requestId: string; code: string; alert?: string }
+  | { status: 429; refused: string; error: string }
+> {
   const code = generateCode();
   const { data, error } = await db.rpc("issue_code", {
     p_email: email,
@@ -174,8 +203,15 @@ export async function issueCode(
     p_key: ip,
     p_action: action,
   });
-  const answer = (data ?? {}) as { id?: unknown; refused?: unknown };
-  if (!error && typeof answer.id === "string" && answer.id) return { id: answer.id, code };
+  const answer = (data ?? {}) as { id?: unknown; request_id?: unknown; refused?: unknown; alert?: unknown };
+  if (!error && typeof answer.id === "string" && answer.id && isRequestId(answer.request_id)) {
+    return {
+      id: answer.id,
+      requestId: answer.request_id,
+      code,
+      ...(typeof answer.alert === "string" ? { alert: answer.alert } : {}),
+    };
+  }
   if (!error && typeof answer.refused === "string" && answer.refused in SEND_REFUSALS) {
     return { status: 429, refused: answer.refused, error: SEND_REFUSALS[answer.refused] };
   }
@@ -183,13 +219,29 @@ export async function issueCode(
   return { status: 429, refused: "error", error: SEND_REFUSALS.network };
 }
 
-// One try at the email's latest open code of this kind: looks it up and writes the attempt in one
-// conditional UPDATE, so two parallel tries cannot both count as the same one. True on a match.
-export async function tryCode(db: SupabaseClient, email: string, code: string, purpose: CodePurpose) {
-  const { data: rows, error: lookupError } = await db.from("otp_codes")
-    .select("id, code_hash, attempts")
-    .eq("email", email)
-    .eq("purpose", purpose)
+// Narrows a code lookup to the request's own code (see CodeRequest).
+function forRequest<Q>(q: Q, by: CodeRequest): Q {
+  const query = q as unknown as { eq(column: string, value: unknown): Q };
+  return "requestId" in by ? query.eq("request_id", by.requestId) : query.eq("network_hash", by.network);
+}
+
+// One try at the request's open code of this kind (see CodeRequest): looks it up and writes the
+// attempt in one conditional UPDATE, so two parallel tries cannot both count as the same one.
+// True on a match.
+export async function tryCode(
+  db: SupabaseClient,
+  email: string,
+  code: string,
+  purpose: CodePurpose,
+  by: CodeRequest,
+) {
+  const { data: rows, error: lookupError } = await forRequest(
+    db.from("otp_codes")
+      .select("id, code_hash, attempts")
+      .eq("email", email)
+      .eq("purpose", purpose),
+    by,
+  )
     .eq("used", false)
     .gt("expires_at", new Date().toISOString())
     .lt("attempts", MAX_ATTEMPTS)
@@ -207,11 +259,14 @@ export async function tryCode(db: SupabaseClient, email: string, code: string, p
 // complete-signup's check of a sign-up code verify-otp already accepted (in the last 30 minutes).
 // Every try counts against the same five as verify-otp: the code stays usable while attempts is
 // at most MAX_ATTEMPTS, so guessing it here gets at most five tries in all. True on a match.
-export async function tryVerifiedCode(db: SupabaseClient, email: string, code: string) {
-  const { data: rows, error: lookupError } = await db.from("otp_codes")
-    .select("id, code_hash, attempts")
-    .eq("email", email)
-    .eq("purpose", "signup")
+export async function tryVerifiedCode(db: SupabaseClient, email: string, code: string, by: CodeRequest) {
+  const { data: rows, error: lookupError } = await forRequest(
+    db.from("otp_codes")
+      .select("id, code_hash, attempts")
+      .eq("email", email)
+      .eq("purpose", "signup"),
+    by,
+  )
     .gt("verified_at", new Date(Date.now() - VERIFIED_WINDOW_MS).toISOString())
     .lte("attempts", MAX_ATTEMPTS)
     .order("verified_at", { ascending: false })

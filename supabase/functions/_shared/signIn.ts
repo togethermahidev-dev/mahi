@@ -12,7 +12,9 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { type CodeEmailWords, codeEmailHtml, sendEmail } from "./email.ts";
 import {
+  codeRequestFrom,
   INVALID_CODE,
+  isRequestId,
   isStrongPassword,
   isValidEmail,
   issueCode,
@@ -109,6 +111,10 @@ export interface SendDeps {
 
 // send-otp. `purpose` missing (old builds) means 'signup', which works exactly as before: the
 // email is sent before the answer, and a failed send is a 500.
+// Every answer that sends (or, for log-in, may send) a code carries `request_id`, the random id
+// stored with that code (20261213200900_code_requests): checking the code needs it, so nobody else
+// can guess at or use up this code. An `alert` from the limits (many codes for one email from
+// several networks, or past 500 log-in codes an hour) is reported to staff; nothing is refused for it.
 // 'login': the code is stored through the same limits for EVERY valid email, account or not, so
 // the limits answer alike; then the account is looked up, and only when there is one is the code
 // emailed, in the background. So the answer is { sent: true } either way and never waits for the
@@ -131,6 +137,8 @@ export async function sendCode(
     if (stored.refused === "busy") deps.report(new Error("the hourly cap on code emails was reached"));
     return reply(stored.status, { error: stored.error });
   }
+  if (stored.alert) deps.report(new Error(`code limits alert: ${stored.alert}`));
+  const sent = reply(200, { sent: true, request_id: stored.requestId });
   // Don't let a failed send use up the person's allowance for a minute.
   const forget = async () => {
     await db.from("otp_codes").delete().eq("id", stored.id);
@@ -141,7 +149,7 @@ export async function sendCode(
       await forget();
       return reply(500, { error: "Failed to send email. Please try again." });
     }
-    return reply(200, { sent: true });
+    return sent;
   }
 
   const { data: userId, error } = await db.rpc("auth_user_id_by_email", { p_email: email });
@@ -164,7 +172,7 @@ export async function sendCode(
       }
     })());
   }
-  return reply(200, { sent: true });
+  return sent;
 }
 
 // ── complete-signup ───────────────────────────────────────────────────────────────────────────
@@ -209,10 +217,13 @@ export async function completeSignup(
   const request = readSignupRequest(body, now);
   if ("status" in request) return request;
   const { email, code } = request;
+  // The code of the app's own request (old builds send none: their network's latest code).
+  const by = await codeRequestFrom(body.request_id, ip);
+  if (!by) return reply(400, { error: INVALID_CODE });
 
   if (!(await withinIpLimit(db, ip, "complete-signup", 5, 10))) return reply(429, { error: TOO_MANY_REQUESTS });
   if (!(await takeCodeTry(db, email, "signup", ip))) return reply(429, { error: TOO_MANY_TRIES });
-  if (!(await tryVerifiedCode(db, email, code))) {
+  if (!(await tryVerifiedCode(db, email, code, by))) {
     return reply(400, { error: "Your code has expired. Go back and ask for a new one." });
   }
 
@@ -240,9 +251,10 @@ export async function completeSignup(
 
 // ── login-with-code ───────────────────────────────────────────────────────────────────────────
 
-// login-with-code: one try at the latest open LOG-IN code for the email (a sign-up code never
-// counts), with the same limits as checking a sign-up code: 5 a minute and 10 an hour per network
-// address, 15 tries a day per email from one address and 100 from all, five tries a code. On a
+// login-with-code: one try at the open LOG-IN code of the request send-otp answered (`request_id`,
+// always needed; a sign-up code never counts), with the same limits as checking a sign-up code:
+// 5 a minute and 10 an hour per network address, 10 tries a day per email from one address (other
+// networks never count), five tries a code. On a
 // match, the account is looked up; none, or a ban that hasn't ended, gets the same answer as a
 // wrong code, and so does input that can't be a code. Limits refuse alike, account or not (429).
 // A 500 comes only from a server fault, reported without the email.
@@ -254,13 +266,13 @@ export async function logInWithCode(
   report: (err: unknown) => void,
 ): Promise<Reply> {
   const failed = reply(400, { error: LOG_IN_FAILED });
-  const { email: rawEmail, code } = body;
-  if (!isValidEmail(rawEmail) || !isSixDigits(code)) return failed;
+  const { email: rawEmail, code, request_id: requestId } = body;
+  if (!isValidEmail(rawEmail) || !isSixDigits(code) || !isRequestId(requestId)) return failed;
   const email = normalizeEmail(rawEmail);
 
   if (!(await withinIpLimit(db, ip, "login-with-code", 5, 10))) return reply(429, { error: TOO_MANY_REQUESTS });
   if (!(await takeCodeTry(db, email, "login", ip))) return reply(429, { error: TOO_MANY_TRIES });
-  if (!(await tryCode(db, email, code, "login"))) return failed;
+  if (!(await tryCode(db, email, code, "login", { requestId: requestId.toLowerCase() }))) return failed;
 
   const { data: userId, error } = await db.rpc("auth_user_id_by_email", { p_email: email });
   if (error) {

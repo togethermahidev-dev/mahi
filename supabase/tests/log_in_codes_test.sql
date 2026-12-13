@@ -3,10 +3,10 @@
 -- * a log-in code can never make an account (the sign-up hook reads sign-up codes only), and
 --   log-in and sign-up codes never retire or count for each other
 -- * the same limits hold for log-in codes: per email 1 a minute and 5 an hour, per network address
---   5 a minute, 15 tries a day per email from one address
--- * log-in codes have their own 500 an hour, counting only codes emailed to an account, so neither
---   sign-up codes nor codes for emails with no account (stored, never sent) can lock anyone out of
---   logging in; sign-up and reset codes keep their shared 500 an hour
+--   5 a minute, tries a day per email from one address (10 since 20261213200900_code_requests,
+--   which also counts the per email limits per network: see code_requests_test.sql)
+-- * log-in codes: past 500 an hour emailed to accounts, an alert for staff, never a refusal
+--   (20261213200900); sign-up and reset codes keep their shared 500 an hour
 -- * nobody signed in or out can read or write the codes, or call the code functions
 -- login-with-code reads only purpose 'login' and complete-signup only 'signup'
 -- (supabase/functions/_shared/signIn_test.ts).
@@ -48,16 +48,16 @@ select ok((select code_hash = repeat('a', 64) and expires_at between now() + int
   'it keeps only its hash and lasts 10 minutes');
 select is((select used from public.otp_codes where email = 'lic-b@example.invalid' and code_hash = 'open-signup'), false,
   'a new log-in code leaves the open sign-up code alone');
-select is(public.issue_code('lic-b@example.invalid', 'login', repeat('b', 64), 'ip:203.0.113.2', 'send-otp-login') ->> 'refused',
-  'minute', 'a second log-in code for the same email within a minute is refused');
+select is(public.issue_code('lic-b@example.invalid', 'login', repeat('b', 64), 'ip:203.0.113.1', 'send-otp-login') ->> 'refused',
+  'minute', 'a second log-in code for the same email within a minute from the same network is refused');
 select ok(public.issue_code('lic-b@example.invalid', 'signup', repeat('c', 64), 'ip:203.0.113.2', 'send-otp') ? 'id',
   'a sign-up code for the same email still goes through (counted apart)');
 select is((select count(*)::int from public.otp_codes
            where email = 'lic-b@example.invalid' and purpose = 'login' and not used), 1,
   'and a new sign-up code leaves the open log-in code alone');
 
-insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose)
-select 'lic-c@example.invalid', 'h', now() - interval '1 minute', now() - interval '10 minutes', 'login'
+insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose, network_hash)
+select 'lic-c@example.invalid', 'h', now() - interval '1 minute', now() - interval '10 minutes', 'login', encode(sha256(convert_to('ip:203.0.113.3', 'UTF8')), 'hex')
 from generate_series(1, 5);
 select is(public.issue_code('lic-c@example.invalid', 'login', repeat('d', 64), 'ip:203.0.113.3', 'send-otp-login') ->> 'refused',
   'hour', 'a sixth log-in code for the same email within an hour is refused');
@@ -75,11 +75,11 @@ select is(public.issue_code('lic-n6@example.invalid', 'login', repeat('e', 64), 
 insert into public.auth_rate_limits (ip, action, created_at)
 select 'ip:203.0.113.30', 'code-try:login:' || encode(sha256(convert_to('lic-d@example.invalid', 'UTF8')), 'hex'),
        now() - interval '2 hours'
-from generate_series(1, 14);
+from generate_series(1, 9);
 select is(public.take_code_try('lic-d@example.invalid', 'login', 'ip:203.0.113.30'), true,
-  'the fifteenth log-in try from one address goes ahead');
+  'the tenth log-in try from one address goes ahead (20261213200900_code_requests)');
 select is(public.take_code_try('lic-d@example.invalid', 'login', 'ip:203.0.113.30'), false,
-  'the sixteenth is refused for the day');
+  'the eleventh is refused for the day');
 select is(public.issue_code('lic-d@example.invalid', 'login', repeat('f', 64), 'ip:203.0.113.30', 'send-otp-login') ->> 'refused',
   'tries', 'and that address cannot ask for another log-in code for that email');
 select is(public.take_code_try('lic-d@example.invalid', 'signup', 'ip:203.0.113.30'), true,
@@ -114,8 +114,8 @@ delete from public.otp_codes;
 insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose)
 select 'lic-acct-1@example.invalid', 'h', now() - interval '1 minute', now() - interval '30 minutes', 'login'
 from generate_series(1, 500) i;
-select is(public.issue_code('lic-acct-4@example.invalid', 'login', repeat('a', 64), 'ip:203.0.113.53', 'send-otp-login') ->> 'refused',
-  'busy', 'past 500 log-in codes emailed to accounts in an hour, no more log-in codes are sent');
+select is(public.issue_code('lic-acct-4@example.invalid', 'login', repeat('a', 64), 'ip:203.0.113.53', 'send-otp-login') ->> 'alert',
+  'busy', 'past 500 log-in codes emailed to accounts in an hour, staff are alerted and log-in codes still go (20261213200900)');
 delete from public.otp_codes;
 
 -- 6. Strangers.

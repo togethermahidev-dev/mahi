@@ -14,6 +14,7 @@
 // Limits: 15 tries a day per email from one network address and 100 from all (takeCodeTry;
 // counted the same with or without an account); 5 per network address per minute and 10 per hour.
 import {
+  codeRequestFrom,
   admin,
   getClientIp,
   INVALID_CODE,
@@ -47,12 +48,15 @@ Deno.serve(async (req: Request) => {
     const db = admin();
 
     const ip = getClientIp(req);
+    // The code of the request send-reset-code answered, else this network's latest (CodeRequest).
+    const by = await codeRequestFrom(body.request_id, ip);
+    if (!by) return json({ error: INVALID_CODE }, 400);
     if (!(await withinIpLimit(db, ip, "reset-password", 5, 10))) {
       return json({ error: "Too many requests. Please try again later." }, 429);
     }
     if (!(await takeCodeTry(db, email, "reset", ip))) return json({ error: TOO_MANY_TRIES }, 429);
 
-    if (!(await tryCode(db, email, code, "reset"))) return json({ error: INVALID_CODE }, 400);
+    if (!(await tryCode(db, email, code, "reset", by))) return json({ error: INVALID_CODE }, 400);
 
     const { data: userId, error: lookupError } = await db.rpc("auth_user_id_by_email", { p_email: email });
     if (lookupError) console.error("[reset-password] lookup failed:", lookupError);

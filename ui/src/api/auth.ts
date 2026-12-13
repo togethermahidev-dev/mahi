@@ -17,6 +17,7 @@ import {
   type DeletionAnswer,
 } from '@/lib/accountDeletion';
 import { functionFailure } from '@/lib/account';
+import { requestIdFor, sendOTP, type OtpPurpose } from '@/lib/otp';
 import { unregisterPushToken } from './push';
 
 const SUPABASE_URL = env.supabaseUrl;
@@ -93,7 +94,7 @@ async function callFunction(
  * deleting; or, after signing in again with Apple or Google, the account id it must still be (so
  * another account is never deleted).
  */
-export type DeletionProof = { code: string } | { userId: string };
+export type DeletionProof = { code: string; requestId?: string | null } | { userId: string };
 
 export interface DeletionResult {
   error: Error | null;
@@ -134,6 +135,7 @@ export async function deleteAccount(
     } = await callFunction('login-with-code', {
       email: me.email.toLowerCase().trim(),
       code: proof.code,
+      ...withRequestId(proof.requestId ?? requestIdFor(me.email.toLowerCase().trim(), 'login')),
     });
     if (codeError) {
       if (codeStatus === 429) {
@@ -229,9 +231,29 @@ export async function saveAppleToken(code: string | null | undefined): Promise<v
   }
 }
 
-/** What the server answers once a code is right: a one-time sign-in token, never emailed. */
+/**
+ * What the server answers once a code is right: a one-time sign-in token, never emailed.
+ * `tokenHash` and `token_hash` are the same value (the second for screens written before).
+ */
 export interface SignInToken {
+  tokenHash: string;
   token_hash: string;
+}
+
+/** The request id field for a code function's body, when there is one. */
+function withRequestId(id: string | null | undefined): { request_id?: string } {
+  return id ? { request_id: id } : {};
+}
+
+/**
+ * Ask for an emailed code (send-otp): resolves the request id the server made for it, which
+ * checking the code needs (review 2026-12-13); throws with the server's words when refused.
+ */
+export async function sendCode(
+  email: string,
+  purpose: OtpPurpose
+): Promise<{ requestId: string | null }> {
+  return sendOTP(email, purpose);
 }
 
 /** The limits' answer (429), in the words the app shows for it. */
@@ -258,14 +280,44 @@ async function signInTokenFrom(name: string, body: Record<string, unknown>): Pro
     const message =
       status === 429
         ? TOO_MANY_TRIES
-        : status === 409
+        : status === 409 && !code
           ? 'This email already has an account. Log in instead.'
           : error.message;
-    throw Object.assign(new Error(message, { cause: error }), code ? { code } : {});
+    // A 409 with no code of its own is an email that already has an account.
+    const refusal = code ?? (status === 409 ? EMAIL_EXISTS : undefined);
+    throw Object.assign(new Error(message, { cause: error }), refusal ? { code: refusal } : {});
   }
   const hash = data?.token_hash;
   if (typeof hash !== 'string' || hash === '') throw new Error('Couldn’t sign you in. Try again.');
-  return { token_hash: hash };
+  return { tokenHash: hash, token_hash: hash };
+}
+
+/** complete-signup's refusal for an email that already has an account: offer to log in. */
+const EMAIL_EXISTS = 'email_exists';
+
+/**
+ * The codes a sign-up refusal can carry: 'username_taken' (pick another username),
+ * 'invalid_username', 'email_exists' (offer to log in instead), 'log_in_needed' (the account is
+ * made; log in to carry on), and the age codes.
+ */
+export type SignUpRefusalCode =
+  | 'username_taken'
+  | 'invalid_username'
+  | 'email_exists'
+  | 'log_in_needed'
+  | 'age_required'
+  | 'under_13'
+  | 'invalid_age';
+
+/** Everything complete-signup needs, the profile included (made in the same call). */
+export interface CompleteSignupInput {
+  email: string;
+  code: string;
+  /** From sendCode; when missing, the last request id sent to this email. */
+  requestId?: string | null;
+  age: number;
+  termsAccepted: boolean;
+  profile: { username: string; firstName: string; lastName: string };
 }
 
 /**
@@ -280,16 +332,36 @@ async function signInTokenFrom(name: string, body: Record<string, unknown>): Pro
  * - age: whole years, as typed; nothing else about it is kept
  * - terms_accepted: the person continued past the Terms line
  */
+export async function completeSignup(input: CompleteSignupInput): Promise<SignInToken>;
+/** The earlier form (no profile): kept so screens written before still work. */
+export async function completeSignup(email: string, code: string, age: number): Promise<SignInToken>;
 export async function completeSignup(
-  email: string,
-  code: string,
-  age: number
+  input: CompleteSignupInput | string,
+  code?: string,
+  age?: number
 ): Promise<SignInToken> {
+  if (typeof input === 'string') {
+    const email = input.toLowerCase().trim();
+    return signInTokenFrom('complete-signup', {
+      email,
+      code,
+      ...withRequestId(requestIdFor(email, 'signup')),
+      age,
+      terms_accepted: true,
+    });
+  }
+  const email = input.email.toLowerCase().trim();
   return signInTokenFrom('complete-signup', {
-    email: email.toLowerCase().trim(),
-    code,
-    age,
-    terms_accepted: true,
+    email,
+    code: input.code,
+    ...withRequestId(input.requestId ?? requestIdFor(email, 'signup')),
+    age: input.age,
+    terms_accepted: input.termsAccepted,
+    profile: {
+      username: input.profile.username,
+      first_name: input.profile.firstName,
+      last_name: input.profile.lastName,
+    },
   });
 }
 
@@ -297,8 +369,22 @@ export async function completeSignup(
  * Log in: the email and the code sent to it (send-otp, purpose 'login'). The answer is a one-time
  * sign-in token, or one error that never says whether the email has an account.
  */
+export async function logInWithCode(input: {
+  email: string;
+  code: string;
+  requestId?: string | null;
+}): Promise<SignInToken> {
+  const email = input.email.toLowerCase().trim();
+  return signInTokenFrom('login-with-code', {
+    email,
+    code: input.code,
+    ...withRequestId(input.requestId ?? requestIdFor(email, 'login')),
+  });
+}
+
+/** The earlier form: the last request id sent to this email is used. */
 export async function loginWithCode(email: string, code: string): Promise<SignInToken> {
-  return signInTokenFrom('login-with-code', { email: email.toLowerCase().trim(), code });
+  return logInWithCode({ email, code });
 }
 
 /**

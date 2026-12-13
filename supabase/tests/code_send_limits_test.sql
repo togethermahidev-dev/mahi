@@ -5,8 +5,9 @@
 -- * issue_code: every check for one code email, and storing the code, in one step: per network
 --   address (5 a minute, 30 an hour), per email (1 a minute, 5 an hour), tries left, and an
 --   overall cap of 500 code emails an hour. The code row exists before the email is sent.
--- * take_code_try: tries count per email AND network address (15 a day), with a ceiling of 100
---   a day per email across every network, so a stranger can't lock someone out for a day
+-- * take_code_try: tries count per email AND network address (10 a day since
+--   20261213200900_code_requests, which dropped the ceiling across networks and counts the per
+--   email limits per network, so a stranger can't lock someone out)
 -- * any error is an error (the server functions answer 429), never a quiet yes
 -- * nobody signed in or out can call any of them
 -- The parallel version (30 calls at once) is supabase/tests/parallel/code_limits.sh.
@@ -65,24 +66,24 @@ select throws_ok($$select public.take_rate_slot('', 'csl-test', 1, 1)$$, '22023'
   'no key is an error, never a yes');
 
 -- 3. issue_code: a good request.
-insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose) values
-  ('csl-a@example.invalid', 'old', now() + interval '5 minutes', now() - interval '5 minutes', 'reset');
+insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose, network_hash) values
+  ('csl-a@example.invalid', 'old', now() + interval '5 minutes', now() - interval '5 minutes', 'reset', encode(sha256(convert_to('ip:198.51.100.10', 'UTF8')), 'hex'));
 select ok(public.issue_code(' CSL-A@example.invalid ', 'reset', repeat('b', 64), 'ip:198.51.100.10', 'send-reset-code') ? 'id',
   'a code is issued');
 select is((select count(*)::int from public.otp_codes
            where email = 'csl-a@example.invalid' and purpose = 'reset' and not used), 1,
-  'only the new code is open (older ones are retired)');
+  'only the new code is open (older ones from the same network are retired)');
 select ok((select code_hash = repeat('b', 64) and expires_at between now() + interval '9 minutes' and now() + interval '11 minutes'
            from public.otp_codes where email = 'csl-a@example.invalid' and not used),
   'the new code keeps only its hash and lasts 10 minutes');
 
 -- Per email: 1 a minute, 5 an hour.
-select is(public.issue_code('csl-a@example.invalid', 'reset', repeat('c', 64), 'ip:198.51.100.11', 'send-reset-code') ->> 'refused',
+select is(public.issue_code('csl-a@example.invalid', 'reset', repeat('c', 64), 'ip:198.51.100.10', 'send-reset-code') ->> 'refused',
   'minute', 'a second code for the same email within a minute is refused');
 select is((select count(*)::int from public.otp_codes where email = 'csl-a@example.invalid'), 2,
   'and stores nothing');
-insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose)
-select 'csl-b@example.invalid', 'h', now() - interval '1 minute', now() - interval '10 minutes', 'signup'
+insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose, network_hash)
+select 'csl-b@example.invalid', 'h', now() - interval '1 minute', now() - interval '10 minutes', 'signup', encode(sha256(convert_to('ip:198.51.100.12', 'UTF8')), 'hex')
 from generate_series(1, 5);
 select is(public.issue_code('csl-b@example.invalid', 'signup', repeat('d', 64), 'ip:198.51.100.12', 'send-otp') ->> 'refused',
   'hour', 'a sixth code for the same email within an hour is refused');
@@ -93,8 +94,8 @@ select ok(public.issue_code('csl-b@example.invalid', 'reset', repeat('d', 64), '
 select ok(public.issue_code('csl-n' || i || '@example.invalid', 'signup', repeat('e', 64), 'ip:198.51.100.20', 'send-otp') ? 'id',
   'address request ' || i || ' goes through')
 from generate_series(1, 4) i;
-select is(public.issue_code('csl-b@example.invalid', 'signup', repeat('e', 64), 'ip:198.51.100.20', 'send-otp') ->> 'refused',
-  'hour', 'a fifth request from the address, refused for its email');
+select ok(public.issue_code('csl-b@example.invalid', 'signup', repeat('e', 64), 'ip:198.51.100.20', 'send-otp') ? 'id',
+  'a fifth request from the address goes through: codes asked from other networks do not count (20261213200900)');
 select is(public.issue_code('csl-n6@example.invalid', 'signup', repeat('e', 64), 'ip:198.51.100.20', 'send-otp') ->> 'refused',
   'network', 'the sixth request from one address in a minute is refused, whatever the email');
 select ok(public.issue_code('csl-n6@example.invalid', 'signup', repeat('e', 64), 'ip:198.51.100.21', 'send-otp') ? 'id',
@@ -104,11 +105,11 @@ select ok(public.issue_code('csl-n6@example.invalid', 'signup', repeat('e', 64),
 insert into public.auth_rate_limits (ip, action, created_at)
 select 'ip:198.51.100.30', 'code-try:reset:' || encode(sha256(convert_to('csl-c@example.invalid', 'UTF8')), 'hex'),
        now() - interval '2 hours'
-from generate_series(1, 14);
+from generate_series(1, 9);
 select is(public.take_code_try('csl-c@example.invalid', 'reset', 'ip:198.51.100.30'), true,
-  'the fifteenth try from one address goes ahead');
+  'the tenth try from one address goes ahead (20261213200900)');
 select is(public.take_code_try('csl-c@example.invalid', 'reset', 'ip:198.51.100.30'), false,
-  'the sixteenth from that address is refused for the day');
+  'the eleventh from that address is refused for the day');
 select is(public.issue_code('csl-c@example.invalid', 'reset', repeat('f', 64), 'ip:198.51.100.30', 'send-reset-code') ->> 'refused',
   'tries', 'and that address cannot ask for another code for that email');
 select is(public.take_code_try('csl-c@example.invalid', 'reset', 'ip:198.51.100.31'), true,
@@ -121,8 +122,8 @@ insert into public.auth_rate_limits (ip, action, created_at)
 select 'ip:198.51.100.' || (40 + i % 10), 'code-try:signup:' || encode(sha256(convert_to('csl-d@example.invalid', 'UTF8')), 'hex'),
        now() - interval '1 hour'
 from generate_series(1, 100) i;
-select is(public.take_code_try('csl-d@example.invalid', 'signup', 'ip:198.51.100.99'), false,
-  'after 100 tries in a day from any networks, nobody can try that email until the day is over');
+select is(public.take_code_try('csl-d@example.invalid', 'signup', 'ip:198.51.100.99'), true,
+  'after 100 tries in a day from other networks, another network can still try (20261213200900)');
 
 -- 5. The overall cap: 500 code emails an hour.
 insert into public.otp_codes (email, code_hash, expires_at, created_at, purpose)

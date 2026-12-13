@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Failed to send email. Please try again." }, 500);
     }
 
-    return json({ sent: true });
+    return json({ sent: true, request_id: stored.requestId });
   } catch (err) {
     console.error("[send-reset-code] error:", err);
     reportProblem("send-reset-code", err);

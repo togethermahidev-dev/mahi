@@ -16,6 +16,7 @@ import {
 
 const now = new Date("2026-12-13T12:00:00Z");
 const IP = "198.51.100.7";
+const RID = "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b";
 
 type Answer = { data?: unknown; error?: unknown };
 
@@ -129,8 +130,15 @@ Deno.test("complete-signup without a password: confirmed account with no passwor
     createUser: { data: { user: { id: "u-new", email: "a@b.co" } }, error: null },
     generateLink: token("u-new"),
   });
-  const r = await completeSignup(db, { email: "A@b.co", code: "123456", age: 30, terms_accepted: true }, IP, now, () => {});
+  const r = await completeSignup(
+    db,
+    { email: "A@b.co", code: "123456", age: 30, terms_accepted: true, request_id: RID },
+    IP,
+    now,
+    () => {},
+  );
   assertEquals(r, { status: 200, body: { token_hash: "hashed-token-1" } });
+  assert(calls.some((c) => c[0] === "eq" && c[1] === "request_id" && c[2] === RID), "only the code of this request");
   assertEquals(rpcNames(), ["take_rate_slot", "take_code_try"]);
   assert(calls.some((c) => c[0] === "eq" && c[1] === "purpose" && c[2] === "signup"), "only a sign-up code finishes a sign-up");
   const attrs = named("createUser")[0][1] as Record<string, unknown>;
@@ -160,6 +168,22 @@ Deno.test("complete-signup with a password (old builds): the old answer, the pas
   assertEquals(r, { status: 200, body: { ok: true, user: { id: "u-old", email: "a@b.co" } } });
   assertEquals((named("createUser")[0][1] as Record<string, unknown>).password, "Secret1!");
   assertEquals(named("generateLink"), []);
+});
+
+Deno.test("complete-signup with no request id (old builds): only a code asked from the same network", async () => {
+  const { db, calls } = fakeDb({ rpc: LIMITS_OK, rows: [{ data: [], error: null }] });
+  const r = await completeSignup(db, { email: "a@b.co", code: "123456", age: 30 }, IP, now, () => {});
+  assertEquals(r.status, 400);
+  const net = await sha256(IP);
+  assert(calls.some((c) => c[0] === "eq" && c[1] === "network_hash" && c[2] === net));
+  assert(!calls.some((c) => c[0] === "eq" && c[1] === "request_id"));
+});
+
+Deno.test("complete-signup: a request id that isn't an id is refused before anything is counted", async () => {
+  const { db, calls } = fakeDb({ rpc: LIMITS_OK });
+  const r = await completeSignup(db, { email: "a@b.co", code: "123456", age: 30, request_id: "x" }, IP, now, () => {});
+  assertEquals(r.status, 400);
+  assertEquals(calls, []);
 });
 
 Deno.test("complete-signup: a wrong or unchecked code makes no account", async () => {
@@ -209,9 +233,9 @@ function sendDeps(sendResult: Promise<boolean> = Promise.resolve(true)) {
 }
 
 Deno.test("send-otp: no purpose is a sign-up code, sent before the answer, as today", async () => {
-  const { db, calls } = fakeDb({ rpc: { issue_code: { data: { id: "r1" }, error: null } } });
+  const { db, calls } = fakeDb({ rpc: { issue_code: { data: { id: "r1", request_id: RID }, error: null } } });
   const { deps, sent, tasks } = sendDeps();
-  assertEquals(await sendCode(db, { email: "A@b.co" }, IP, deps), { status: 200, body: { sent: true } });
+  assertEquals(await sendCode(db, { email: "A@b.co" }, IP, deps), { status: 200, body: { sent: true, request_id: RID } });
   const issue = calls.find((c) => c[0] === "rpc")?.[2] as Record<string, unknown>;
   assertEquals([issue.p_email, issue.p_purpose, issue.p_action], ["a@b.co", "signup", "send-otp"]);
   assertEquals(sent.length, 1);
@@ -221,7 +245,7 @@ Deno.test("send-otp: no purpose is a sign-up code, sent before the answer, as to
 });
 
 Deno.test("send-otp: a sign-up code that could not be sent is forgotten (500), as today", async () => {
-  const { db, calls } = fakeDb({ rpc: { issue_code: { data: { id: "r1" }, error: null } } });
+  const { db, calls } = fakeDb({ rpc: { issue_code: { data: { id: "r1", request_id: RID }, error: null } } });
   const { deps } = sendDeps(Promise.resolve(false));
   assertEquals(await sendCode(db, { email: "a@b.co", purpose: "signup" }, IP, deps), {
     status: 500,
@@ -242,7 +266,7 @@ Deno.test("send-otp: an unknown kind of code or a bad email is refused before an
 Deno.test("send-otp log-in code: the same answer and the same work whether or not the email has an account", async () => {
   const run = async (userId: string | null) => {
     const fake = fakeDb({
-      rpc: { issue_code: { data: { id: "r1" }, error: null }, auth_user_id_by_email: { data: userId, error: null } },
+      rpc: { issue_code: { data: { id: "r1", request_id: RID }, error: null }, auth_user_id_by_email: { data: userId, error: null } },
     });
     const d = sendDeps();
     const reply = await sendCode(fake.db, { email: "a@b.co", purpose: "login" }, IP, d.deps);
@@ -251,7 +275,7 @@ Deno.test("send-otp log-in code: the same answer and the same work whether or no
   };
   const known = await run("u1");
   const unknown = await run(null);
-  assertEquals(known.reply, { status: 200, body: { sent: true } });
+  assertEquals(known.reply, { status: 200, body: { sent: true, request_id: RID } });
   assertEquals(unknown.reply, known.reply, "identical answer");
   // Each code is random, so its hash is left out of the comparison.
   const work = (calls: unknown[][]) => JSON.stringify(calls).replace(/"p_code_hash":"[0-9a-f]{64}"/g, '"p_code_hash":"…"');
@@ -264,10 +288,10 @@ Deno.test("send-otp log-in code: the same answer and the same work whether or no
 
 Deno.test("send-otp log-in code: the answer never waits for the email (so its timing can't tell either)", async () => {
   const { db } = fakeDb({
-    rpc: { issue_code: { data: { id: "r1" }, error: null }, auth_user_id_by_email: { data: "u1", error: null } },
+    rpc: { issue_code: { data: { id: "r1", request_id: RID }, error: null }, auth_user_id_by_email: { data: "u1", error: null } },
   });
   const { deps, tasks } = sendDeps(new Promise<boolean>(() => {})); // an email that never finishes
-  assertEquals(await sendCode(db, { email: "a@b.co", purpose: "login" }, IP, deps), { status: 200, body: { sent: true } });
+  assertEquals(await sendCode(db, { email: "a@b.co", purpose: "login" }, IP, deps), { status: 200, body: { sent: true, request_id: RID } });
   assertEquals(tasks.length, 1, "the email is sent in the background");
 });
 
@@ -286,10 +310,10 @@ Deno.test("send-otp log-in code: a refused limit answers the same with or withou
 
 Deno.test("send-otp log-in code: an email that fails in the background is forgotten and reported", async () => {
   const { db, calls } = fakeDb({
-    rpc: { issue_code: { data: { id: "r9" }, error: null }, auth_user_id_by_email: { data: "u1", error: null } },
+    rpc: { issue_code: { data: { id: "r9", request_id: RID }, error: null }, auth_user_id_by_email: { data: "u1", error: null } },
   });
   const { deps, tasks, reported } = sendDeps(Promise.resolve(false));
-  assertEquals(await sendCode(db, { email: "a@b.co", purpose: "login" }, IP, deps), { status: 200, body: { sent: true } });
+  assertEquals(await sendCode(db, { email: "a@b.co", purpose: "login" }, IP, deps), { status: 200, body: { sent: true, request_id: RID } });
   await Promise.all(tasks);
   assert(calls.some((c) => c[0] === "delete") && calls.some((c) => c[0] === "eq" && c[1] === "id" && c[2] === "r9"));
   assertEquals(reported.length, 1);
@@ -297,7 +321,7 @@ Deno.test("send-otp log-in code: an email that fails in the background is forgot
 
 Deno.test("send-otp log-in code: a failed account lookup is a plain 500, the same for every email", async () => {
   const { db, calls } = fakeDb({
-    rpc: { issue_code: { data: { id: "r1" }, error: null }, auth_user_id_by_email: { data: null, error: { message: "x" } } },
+    rpc: { issue_code: { data: { id: "r1", request_id: RID }, error: null }, auth_user_id_by_email: { data: null, error: { message: "x" } } },
   });
   const { deps, sent, reported } = sendDeps();
   assertEquals(await sendCode(db, { email: "a@b.co", purpose: "login" }, IP, deps), {
@@ -306,6 +330,21 @@ Deno.test("send-otp log-in code: a failed account lookup is a plain 500, the sam
   });
   assertEquals(sent, []);
   assert(calls.some((c) => c[0] === "delete"));
+  assertEquals(reported.length, 1);
+});
+
+Deno.test("send-otp: a staff alert from the limits is reported, and the code still goes", async () => {
+  const { db } = fakeDb({
+    rpc: {
+      issue_code: { data: { id: "r1", request_id: RID, alert: "email" }, error: null },
+      auth_user_id_by_email: { data: "u1", error: null },
+    },
+  });
+  const { deps, reported } = sendDeps();
+  assertEquals(await sendCode(db, { email: "a@b.co", purpose: "login" }, IP, deps), {
+    status: 200,
+    body: { sent: true, request_id: RID },
+  });
   assertEquals(reported.length, 1);
 });
 
@@ -335,7 +374,13 @@ async function logIn(opts: {
     generateLink: opts.generateLink ?? token(opts.userId ?? "u1"),
   });
   const r = reports();
-  const reply = await logInWithCode(fake.db, { email: "A@b.co", code: opts.code ?? "123456" }, IP, now, r.report);
+  const reply = await logInWithCode(
+    fake.db,
+    { email: "A@b.co", code: opts.code ?? "123456", request_id: RID },
+    IP,
+    now,
+    r.report,
+  );
   return { reply, ...fake, reported: r.seen };
 }
 
@@ -349,6 +394,7 @@ Deno.test("login-with-code: the right log-in code for an account answers a one-t
   assertEquals(slot.p_action, "login-with-code");
   assertEquals(tryCount, { p_email: "a@b.co", p_purpose: "login", p_key: IP });
   assert(calls.some((c) => c[0] === "eq" && c[1] === "purpose" && c[2] === "login"), "only a log-in code signs in");
+  assert(calls.some((c) => c[0] === "eq" && c[1] === "request_id" && c[2] === RID), "only the code of this request");
   assert(!calls.some((c) => c[0] === "eq" && c[1] === "purpose" && c[2] === "signup"), "never a sign-up code");
   assertEquals(named("generateLink"), [["generateLink", { type: "magiclink", email: "a@b.co" }]]);
 });
@@ -367,6 +413,15 @@ Deno.test("login-with-code: wrong code, no account, banned account and bad input
     const { db, calls } = fakeDb();
     assertEquals(await logInWithCode(db, body, IP, now, () => {}), GENERIC, JSON.stringify(body));
     assertEquals(calls, [], "nothing counted for input that can't be a code");
+  }
+});
+
+Deno.test("login-with-code: no request id, or one that isn't an id, is the generic answer before anything is counted", async () => {
+  for (const request_id of [undefined, null, "", "r1", 7, RID + "x"]) {
+    const { db, calls } = fakeDb({ rpc: LIMITS_OK });
+    const body = { email: "a@b.co", code: "123456", request_id };
+    assertEquals(await logInWithCode(db, body, IP, now, () => {}), GENERIC, String(request_id));
+    assertEquals(calls, [], "nothing counted or looked up");
   }
 });
 

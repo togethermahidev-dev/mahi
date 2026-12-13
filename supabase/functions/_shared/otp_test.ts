@@ -4,12 +4,14 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
   attemptPatch,
   bearerToken,
+  codeRequestFrom,
   generateCode,
   getClientIp,
   isStrongPassword,
   isValidEmail,
   issueCode,
   MAX_ATTEMPTS,
+  networkHash,
   resetFailureReply,
   setPasswordAndSignOut,
   serverKey,
@@ -20,11 +22,13 @@ import {
   takeCodeTry,
   takeRateSlot,
   TOO_MANY_TRIES,
+  tryCode,
   tryVerifiedCode,
   withinIpLimit,
 } from "./otp.ts";
 
 const now = new Date("2026-09-23T12:00:00Z");
+const RID = "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b";
 
 Deno.test("codes are 6 digits, leading zeros kept", () => {
   for (let i = 0; i < 500; i++) assert(/^\d{6}$/.test(generateCode()));
@@ -197,16 +201,32 @@ Deno.test("sign-up age: no date at all is refused with its own code (a direct ca
 
 Deno.test("checked code: only one inside the five tries is looked up", async () => {
   const { db, calls } = fakeDb([{ data: [], error: null }]);
-  assertEquals(await tryVerifiedCode(db, "a@b.co", "123456"), false);
+  assertEquals(await tryVerifiedCode(db, "a@b.co", "123456", { requestId: RID }), false);
   assertEquals(calls.find((c) => c[0] === "lte"), ["lte", "attempts", MAX_ATTEMPTS]);
   assert(calls.some((c) => c[0] === "eq" && c[1] === "purpose" && c[2] === "signup"));
   assert(calls.some((c) => c[0] === "gt" && c[1] === "verified_at"));
+  assert(calls.some((c) => c[0] === "eq" && c[1] === "request_id" && c[2] === RID), "only the request's own code");
+});
+
+Deno.test("code request: the id the app sends, else (old builds) the caller's network; anything else refuses", async () => {
+  assertEquals(await codeRequestFrom(RID.toUpperCase(), "1.1.1.1"), { requestId: RID });
+  assertEquals(await codeRequestFrom(undefined, "1.1.1.1"), { network: await sha256("1.1.1.1") });
+  assertEquals(await networkHash("1.1.1.1"), await sha256("1.1.1.1"));
+  for (const bad of ["", "r1", 5, {}, RID + "0"]) assertEquals(await codeRequestFrom(bad, "1.1.1.1"), null, String(bad));
+});
+
+Deno.test("open code: a try looks only at its own request's code, or its own network's", async () => {
+  for (const [by, column, value] of [[{ requestId: RID }, "request_id", RID], [{ network: "n1" }, "network_hash", "n1"]] as const) {
+    const { db, calls } = fakeDb([{ data: [], error: null }]);
+    assertEquals(await tryCode(db, "a@b.co", "123456", "login", by), false);
+    assert(calls.some((c) => c[0] === "eq" && c[1] === column && c[2] === value), column);
+  }
 });
 
 Deno.test("checked code: a wrong code counts a try and is refused", async () => {
   const row = { id: "r1", code_hash: await sha256("111111"), attempts: 2 };
   const { db, calls } = fakeDb([{ data: [row], error: null }, { data: [{ id: "r1" }], error: null }]);
-  assertEquals(await tryVerifiedCode(db, "a@b.co", "999999"), false);
+  assertEquals(await tryVerifiedCode(db, "a@b.co", "999999", { requestId: RID }), false);
   assertEquals(calls.find((c) => c[0] === "update"), ["update", { attempts: 3 }]);
   assert(calls.some((c) => c[0] === "eq" && c[1] === "attempts" && c[2] === 2), "only if nobody counted a try since");
 });
@@ -214,7 +234,7 @@ Deno.test("checked code: a wrong code counts a try and is refused", async () => 
 Deno.test("checked code: the right code counts a try and passes", async () => {
   const row = { id: "r1", code_hash: await sha256("111111"), attempts: 1 };
   const { db, calls } = fakeDb([{ data: [row], error: null }, { data: [{ id: "r1" }], error: null }]);
-  assertEquals(await tryVerifiedCode(db, "a@b.co", "111111"), true);
+  assertEquals(await tryVerifiedCode(db, "a@b.co", "111111", { requestId: RID }), true);
   const update = calls.find((c) => c[0] === "update")?.[1] as Record<string, unknown>;
   assertEquals(update.attempts, 2);
   // The stamp hook_require_verified_signup needs (20261008130000_security_followups).
@@ -224,7 +244,7 @@ Deno.test("checked code: the right code counts a try and passes", async () => {
 Deno.test("checked code: the right code loses to a parallel try that was counted first", async () => {
   const row = { id: "r1", code_hash: await sha256("111111"), attempts: 1 };
   const { db } = fakeDb([{ data: [row], error: null }, { data: [], error: null }]);
-  assertEquals(await tryVerifiedCode(db, "a@b.co", "111111"), false);
+  assertEquals(await tryVerifiedCode(db, "a@b.co", "111111", { requestId: RID }), false);
 });
 
 // A stand-in for the database calls: each rpc records its name and arguments and answers with
@@ -283,10 +303,12 @@ Deno.test("code tries: out of tries, or any failure, refuses", async () => {
 });
 
 Deno.test("sending a code: every limit and the stored code in one call; the code's hash only", async () => {
-  const { db, calls } = fakeRpc([{ data: { id: "r1" }, error: null }]);
+  const { db, calls } = fakeRpc([{ data: { id: "r1", request_id: RID, alert: "email" }, error: null }]);
   const issued = await issueCode(db, "a@b.co", "signup", "3.3.3.3", "send-otp");
   assert("code" in issued);
   assertEquals(issued.id, "r1");
+  assertEquals(issued.requestId, RID);
+  assertEquals(issued.alert, "email");
   assert(/^\d{6}$/.test(issued.code));
   assertEquals(calls, [["issue_code", {
     p_email: "a@b.co", p_purpose: "signup", p_code_hash: await sha256(issued.code), p_key: "3.3.3.3", p_action: "send-otp",
@@ -308,7 +330,7 @@ Deno.test("sending a code: each refusal has its own words, all 429", async () =>
 });
 
 Deno.test("sending a code: a failed record, or an answer it can't read, is a 429 and sends nothing", async () => {
-  for (const answer of [{ data: null, error: { message: "record failed" } }, { data: null, error: null }, { data: {}, error: null }]) {
+  for (const answer of [{ data: null, error: { message: "record failed" } }, { data: null, error: null }, { data: {}, error: null }, { data: { id: "r1" }, error: null }]) {
     const { db } = fakeRpc([answer]);
     const issued = await issueCode(db, "a@b.co", "reset", "3.3.3.3", "send-reset-code");
     assert(!("code" in issued), JSON.stringify(answer));

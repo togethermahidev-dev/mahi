@@ -27,7 +27,7 @@ import {
   type DeletionReason,
 } from '@/lib/accountDeletion';
 import { deletionAccount, type DeletionProof } from '@/api/auth';
-import { sendOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
+import { requestIdFor, reusableSentAt, sendOTP, OTP_LENGTH } from '@/lib/otp';
 import { authErrorText } from '@/lib/account';
 import OtpCodeInput from '@/components/OtpCodeInput';
 import { ResendLink, TextButton, useCodeClock } from '@/components/SignInPieces';
@@ -114,6 +114,8 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
   // An email account confirms with a code emailed to it (there is no password).
   const [code, setCode] = useState('');
   const [codeSentAt, setCodeSentAt] = useState<number | null>(null);
+  // The request id of the code sent (send-otp's answer); the server checks the code with it.
+  const [requestId, setRequestId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const clock = useCodeClock(codeSentAt);
@@ -146,9 +148,11 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
     try {
       const sentAt = fresh ? null : await reusableSentAt(email, Date.now(), 'login');
       if (sentAt != null) {
+        setRequestId(requestIdFor(email, 'login'));
         setCodeSentAt(sentAt);
       } else {
-        await sendOTP(email, 'login');
+        const sent = await sendOTP(email, 'login');
+        setRequestId(sent.requestId);
         setCode('');
         setCodeSentAt(Date.now());
       }
@@ -170,7 +174,7 @@ function Sheet({ dark, busy, error, onClose, onDelete }: Omit<DeleteAccountSheet
     if (!reason || !account) return;
     const answer = deletionAnswer(reason, note);
     if (method === 'code') {
-      onDelete(answer, { code });
+      onDelete(answer, { code, requestId });
       return;
     }
     // Apple or Google again gives the fresh sign-in. A build without the library goes on with the

@@ -23,10 +23,20 @@ import {
   completeSignup,
   deleteAccount,
   isLogInNeeded,
+  logInWithCode,
   loginWithCode,
   saveAppleToken,
+  sendCode,
   signInWithToken,
 } from '@/api/auth';
+
+const RID = '6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b';
+const mockRequestIdFor = jest.fn((..._a: unknown[]): string | null => null);
+const mockSendOTP = jest.fn(async (..._a: unknown[]) => ({ requestId: RID }));
+jest.mock('@/lib/otp', () => ({
+  requestIdFor: (...a: unknown[]) => mockRequestIdFor(...a),
+  sendOTP: (...a: unknown[]) => mockSendOTP(...a),
+}));
 
 const fetchMock = jest.fn();
 beforeAll(() => {
@@ -234,6 +244,23 @@ describe('deleteAccount confirms it’s you first', () => {
     const [loginUrl, loginInit] = fetchMock.mock.calls[0];
     expect(loginUrl).toBe('https://x.test/functions/v1/login-with-code');
     expect(JSON.parse(loginInit.body)).toEqual({ email: 'me@x.test', code: '123456' });
+  });
+
+  it('sends the request id of the code: the one given, else the last one sent to the email', async () => {
+    codeThenDelete();
+    sameAccount();
+    await deleteAccount(undefined, { code: '123456', requestId: RID });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      email: 'me@x.test',
+      code: '123456',
+      request_id: RID,
+    });
+    fetchMock.mockReset();
+    codeThenDelete();
+    mockRequestIdFor.mockReturnValueOnce('last-id');
+    await deleteAccount(undefined, { code: '123456' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).request_id).toBe('last-id');
+    expect(mockRequestIdFor).toHaveBeenCalledWith('me@x.test', 'login');
     expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'hash-del', type: 'email' });
     expect(fetchMock).toHaveBeenLastCalledWith(
       'https://x.test/functions/v1/delete-account',
@@ -305,7 +332,7 @@ describe('deleteAccount confirms it’s you first', () => {
 describe('completeSignup', () => {
   it('sends the email, the code, the age and that the terms were agreed: no password', async () => {
     fetchMock.mockResolvedValue(reply(200, { token_hash: 'hash-1' }));
-    expect(await completeSignup('me@x.test', '123456', 25)).toEqual({ token_hash: 'hash-1' });
+    expect(await completeSignup('me@x.test', '123456', 25)).toEqual({ tokenHash: 'hash-1', token_hash: 'hash-1' });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://x.test/functions/v1/complete-signup');
     expect(JSON.parse(init.body)).toEqual({
@@ -375,7 +402,7 @@ describe('the limits (429)', () => {
 describe('loginWithCode', () => {
   it('sends the email and the code, and gets the one-time sign-in token', async () => {
     fetchMock.mockResolvedValue(reply(200, { token_hash: 'hash-2' }));
-    expect(await loginWithCode(' Me@X.test ', '654321')).toEqual({ token_hash: 'hash-2' });
+    expect(await loginWithCode(' Me@X.test ', '654321')).toEqual({ tokenHash: 'hash-2', token_hash: 'hash-2' });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://x.test/functions/v1/login-with-code');
     expect(JSON.parse(init.body)).toEqual({ email: 'me@x.test', code: '654321' });
@@ -384,6 +411,73 @@ describe('loginWithCode', () => {
   it("a refusal is thrown with the server's one answer", async () => {
     fetchMock.mockResolvedValue(reply(400, { error: 'Invalid or expired code.' }));
     await expect(loginWithCode('me@x.test', '000000')).rejects.toThrow('Invalid or expired code.');
+  });
+});
+
+// The API the sign-up screens use (review 2026-12-13): each code belongs to its request, and the
+// profile is made in the same call as the account.
+describe('sendCode', () => {
+  it('asks for a code of the kind given and resolves its request id', async () => {
+    expect(await sendCode('me@x.test', 'login')).toEqual({ requestId: RID });
+    expect(mockSendOTP).toHaveBeenCalledWith('me@x.test', 'login');
+  });
+});
+
+describe('logInWithCode', () => {
+  it('sends the email, the code and the request id, and resolves the token', async () => {
+    fetchMock.mockResolvedValue(reply(200, { token_hash: 'hash-3' }));
+    expect(await logInWithCode({ email: ' Me@X.test ', code: '654321', requestId: RID })).toEqual(
+      expect.objectContaining({ tokenHash: 'hash-3' })
+    );
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      email: 'me@x.test',
+      code: '654321',
+      request_id: RID,
+    });
+  });
+
+  it('the old loginWithCode sends the last request id sent to that email', async () => {
+    fetchMock.mockResolvedValue(reply(200, { token_hash: 'hash-4' }));
+    mockRequestIdFor.mockReturnValueOnce(RID);
+    expect(await loginWithCode('me@x.test', '654321')).toEqual(
+      expect.objectContaining({ token_hash: 'hash-4' })
+    );
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).request_id).toBe(RID);
+  });
+});
+
+describe('completeSignup with the profile', () => {
+  const input = {
+    email: ' Me@X.test ',
+    code: '123456',
+    requestId: RID,
+    age: 25,
+    termsAccepted: true,
+    profile: { username: 'sam_lee', firstName: 'Sam', lastName: 'Lee' },
+  };
+
+  it('sends the code, its request id, the age, the terms and the profile; resolves the token', async () => {
+    fetchMock.mockResolvedValue(reply(200, { token_hash: 'hash-5' }));
+    expect(await completeSignup(input)).toEqual(expect.objectContaining({ tokenHash: 'hash-5' }));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      email: 'me@x.test',
+      code: '123456',
+      request_id: RID,
+      age: 25,
+      terms_accepted: true,
+      profile: { username: 'sam_lee', first_name: 'Sam', last_name: 'Lee' },
+    });
+  });
+
+  it('a taken username and an email with an account each carry their own code', async () => {
+    fetchMock.mockResolvedValueOnce(reply(409, { code: 'username_taken', error: 'Taken' }));
+    expect(await completeSignup(input).catch((e: { code?: string }) => e.code)).toBe(
+      'username_taken'
+    );
+    fetchMock.mockResolvedValueOnce(reply(409, { error: 'Conflict' }));
+    expect(await completeSignup(input).catch((e: { code?: string }) => e.code)).toBe(
+      'email_exists'
+    );
   });
 });
 

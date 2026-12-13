@@ -14,9 +14,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Reanimated from 'react-native-reanimated';
 import { posthog } from '@/lib/posthog';
-import { sendOTP, clearOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
+import { clearOTP, requestIdFor, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
 import { sanitiseOtp } from '@/lib/otpCode';
-import { loginWithCode, signInWithToken } from '@/api/auth';
+import { logInWithCode, sendCode as askForCode, signInWithToken } from '@/api/auth';
 import OtpCodeInput from '@/components/OtpCodeInput';
 import KeyboardInset from '@/components/KeyboardInset';
 import {
@@ -62,8 +62,9 @@ type Screen = 'email' | 'hold' | 'code' | 'tick';
  * all): "What's your email?" → "Hold tight…" while the code is emailed (send-otp, for log-in) →
  * the code, its digits dropping in as Mahi-blue tiles → login-with-code checks it and answers with
  * a one-time token → a tick pops → the token is traded for the session. Nothing on screen says
- * whether the email has an account: an unknown email gets the same code screen, and its code just
- * never works.
+ * whether the email has an account: an unknown email gets the same code screen, which says plainly
+ * that a code comes only if there's a Mahi account for the email. The code is checked with the
+ * request id send-otp answered (review 2026-12-13), so nobody else can use it up.
  */
 export default function LoginSheet({
   visible,
@@ -87,6 +88,8 @@ export default function LoginSheet({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [codeSentAt, setCodeSentAt] = useState<number | null>(null);
+  // The request id of the code on screen (send-otp's answer); checking the code needs it.
+  const [requestId, setRequestId] = useState<string | null>(null);
   const clock = useCodeClock(screen === 'code' ? codeSentAt : null);
   const fieldRef = useRef<TextInputInstance>(null);
   // "Hold tight…" ends once the code has gone and the picture has left, whichever is last.
@@ -121,13 +124,15 @@ export default function LoginSheet({
       // The code already sent still works: back to it (asking again so soon is refused).
       const sentAt = await reusableSentAt(address, Date.now(), 'login');
       if (sentAt != null) {
+        setRequestId(requestIdFor(address, 'login'));
         setCodeSentAt(sentAt);
         setScreen('code');
         return;
       }
       hold.current = { sent: false, heroGone: false };
       setScreen('hold');
-      await sendOTP(address, 'login');
+      const sent = await askForCode(address, 'login');
+      setRequestId(sent.requestId);
       posthog.capture('login_otp_sent');
       setOtp('');
       setHeldToken(null);
@@ -182,7 +187,7 @@ export default function LoginSheet({
     setLoading(true);
     let token: string;
     try {
-      ({ token_hash: token } = await loginWithCode(email.trim(), code));
+      ({ tokenHash: token } = await logInWithCode({ email: email.trim(), code, requestId }));
     } catch (e: any) {
       posthog.capture('login_failed', { error: e?.message });
       reportAuthError(e, 'login', 'login_with_code');
@@ -209,7 +214,8 @@ export default function LoginSheet({
     setError('');
     setLoading(true);
     try {
-      await sendOTP(email.trim(), 'login');
+      const sent = await askForCode(email.trim(), 'login');
+      setRequestId(sent.requestId);
       setOtp('');
       setHeldToken(null);
       setCodeSentAt(Date.now());
@@ -308,6 +314,9 @@ export default function LoginSheet({
     code: (
       <>
         <CodeQuestion email={email.trim()} colour={text} />
+        <Text style={[stepText.note, { color: muted }]}>
+          If there’s a Mahi account for this email, a code is on its way.
+        </Text>
         <OtpCodeInput
           ref={fieldRef}
           value={otp}

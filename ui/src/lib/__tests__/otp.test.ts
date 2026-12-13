@@ -3,7 +3,7 @@
  * when the code went, and a one-way fingerprint of the email it went to. The email itself never
  * sits in plain phone storage, where it would outlive the sign-up and go into backups.
  */
-import { emailHash, getOTPState, reusableSentAt, sendOTP } from '@/lib/otp';
+import { emailHash, getOTPState, requestIdFor, reusableSentAt, sendOTP, verifyOTP } from '@/lib/otp';
 import { CODE_TTL_MS } from '@/lib/otpCode';
 
 const plain = new Map<string, string>();
@@ -22,6 +22,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('@/lib/env', () => ({ env: { supabaseUrl: 'https://x.supabase.co' } }));
 
 const NOW = Date.UTC(2026, 11, 13, 12, 0, 0);
+const RID = '6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b';
 const MIN = 60 * 1000;
 
 beforeEach(() => {
@@ -29,7 +30,7 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockReturnValue(NOW);
   (globalThis as { fetch?: unknown }).fetch = jest.fn(async () => ({
     ok: true,
-    json: async () => ({}),
+    json: async () => ({ sent: true, request_id: RID }),
   }));
 });
 
@@ -107,4 +108,32 @@ it('deletes a damaged record', async () => {
   plain.set('@mahi:otp_state', '{not json');
   expect(await getOTPState(NOW)).toBeNull();
   expect(plain.size).toBe(0);
+});
+
+// Each code belongs to the request that asked for it (review 2026-12-13, H1): send-otp answers a
+// request id, and checking the code sends it back. It is kept in memory only, never on the phone.
+it('hands back the request id send-otp answers, and keeps it out of phone storage', async () => {
+  expect(await sendOTP('Sam@example.com', 'login')).toEqual({ requestId: RID });
+  expect([...plain.values()].join()).not.toContain(RID);
+  expect(requestIdFor(' sam@EXAMPLE.com', 'login')).toBe(RID);
+  expect(requestIdFor('sam@example.com', 'signup')).toBeNull();
+  expect(requestIdFor('jo@example.com', 'login')).toBeNull();
+});
+
+it('checks a sign-up code with its request id: the one given, else the last one sent to that email', async () => {
+  const fetchMock = globalThis.fetch as jest.Mock;
+  await sendOTP('sam@example.com');
+  await verifyOTP('Sam@example.com', '123456');
+  await verifyOTP('sam@example.com', '123456', 'other-id');
+  const bodies = fetchMock.mock.calls.slice(1).map(([, init]) => JSON.parse(init.body));
+  expect(bodies).toEqual([
+    { email: 'sam@example.com', code: '123456', request_id: RID },
+    { email: 'sam@example.com', code: '123456', request_id: 'other-id' },
+  ]);
+});
+
+it('never offers to reuse a log-in code whose request id this app run does not hold', async () => {
+  (globalThis.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, json: async () => ({ sent: true }) });
+  await sendOTP('sam@example.com', 'login');
+  expect(await reusableSentAt('sam@example.com', NOW + MIN, 'login')).toBeNull();
 });

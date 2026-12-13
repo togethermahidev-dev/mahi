@@ -32,6 +32,22 @@ export interface OTPState {
  */
 export type OtpPurpose = 'signup' | 'login';
 
+/**
+ * The request id send-otp answered for the last code this app run asked for (review 2026-12-13):
+ * a code works only with the id of the request that asked for it, so nobody else can guess at or
+ * use up the person's code. Kept in memory only, never on the phone: it is worth nothing once
+ * the code runs out, and an app that restarts simply asks for a new code.
+ */
+let lastRequest: { email: string; purpose: OtpPurpose; requestId: string } | null = null;
+
+/** The request id of the last code of this kind sent to this email in this app run, or null. */
+export function requestIdFor(email: string, purpose: OtpPurpose): string | null {
+  const e = email.toLowerCase().trim();
+  return lastRequest && lastRequest.email === e && lastRequest.purpose === purpose
+    ? lastRequest.requestId
+    : null;
+}
+
 /** The one-way fingerprint kept in place of the email (case and spaces ignored). */
 export function emailHash(email: string): Promise<string> {
   return digestStringAsync(CryptoDigestAlgorithm.SHA256, email.toLowerCase().trim());
@@ -43,7 +59,10 @@ export function emailHash(email: string): Promise<string> {
  * The client only tracks the send timestamp for cooldown purposes —
  * it never sees or stores the code.
  */
-export async function sendOTP(email: string, purpose: OtpPurpose = 'signup'): Promise<void> {
+export async function sendOTP(
+  email: string,
+  purpose: OtpPurpose = 'signup'
+): Promise<{ requestId: string | null }> {
   const normalizedEmail = email.toLowerCase().trim();
 
   // Call send-otp Edge Function — it generates the code server-side.
@@ -61,6 +80,11 @@ export async function sendOTP(email: string, purpose: OtpPurpose = 'signup'): Pr
     );
   }
 
+  const answer = (await res.json().catch(() => ({}))) as { request_id?: unknown };
+  const requestId =
+    typeof answer.request_id === 'string' && answer.request_id ? answer.request_id : null;
+  lastRequest = requestId ? { email: normalizedEmail, purpose, requestId } : null;
+
   // Store only the send timestamp and the email's fingerprint, for cooldown purposes.
   const state: OTPState = {
     emailHash: await emailHash(normalizedEmail),
@@ -68,17 +92,25 @@ export async function sendOTP(email: string, purpose: OtpPurpose = 'signup'): Pr
     purpose,
   };
   await AsyncStorage.setItem(OTP_KEY, JSON.stringify(state));
+  return { requestId };
 }
 
 /**
- * Check a typed code on the server (verify-otp). Throws with the server's
- * message when the code is wrong or expired; 5 wrong tries spend the code.
+ * Check a typed sign-up code on the server (verify-otp), with its request id: the one given, else
+ * the last one sent to this email. Throws with the server's message when the code is wrong or
+ * expired; 5 wrong tries spend the code.
  */
-export async function verifyOTP(email: string, code: string): Promise<void> {
+export async function verifyOTP(
+  email: string,
+  code: string,
+  requestId?: string | null
+): Promise<void> {
+  const normalizedEmail = email.toLowerCase().trim();
+  const id = requestId ?? requestIdFor(normalizedEmail, 'signup');
   const res = await fetch(`${SUPABASE_URL}/functions/v1/verify-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.toLowerCase().trim(), code }),
+    body: JSON.stringify({ email: normalizedEmail, code, ...(id ? { request_id: id } : {}) }),
   });
 
   if (!res.ok) {
@@ -129,6 +161,8 @@ export async function reusableSentAt(
 ): Promise<number | null> {
   const state = await getOTPState(now);
   if (!state || state.purpose !== purpose) return null;
+  // A log-in code can only be checked with its request id, which lives in memory only.
+  if (purpose === 'login' && !requestIdFor(email, 'login')) return null;
   return reusableCode(state, await emailHash(email), now) ? state.sentAt : null;
 }
 
