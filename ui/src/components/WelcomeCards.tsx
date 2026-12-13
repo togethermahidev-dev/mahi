@@ -65,9 +65,15 @@ function CardIllustration({ icon, color }: { icon: WelcomeCard['icon']; color: s
 export default function WelcomeCards({
   userId,
   onSettled,
+  skip = false,
 }: {
   userId: string;
   onSettled?: (settled: boolean) => void;
+  /**
+   * The account has just been through the setup screens, whose last one said the rules: the cards
+   * count as seen and never open (two "Get started" buttons in a row is one too many).
+   */
+  skip?: boolean;
 }): React.JSX.Element | null {
   const [visible, setVisible] = useState(false);
   // Whether "seen" has been read for this account yet.
@@ -83,6 +89,11 @@ export default function WelcomeCards({
 
   useEffect(() => {
     let cancelled = false;
+    if (skip) {
+      AsyncStorage.setItem(welcomeSeenKey(userId), '1').catch(() => {});
+      setChecked(true);
+      return;
+    }
     AsyncStorage.getItem(welcomeSeenKey(userId))
       .then((seen) => {
         if (cancelled) return;
@@ -95,7 +106,7 @@ export default function WelcomeCards({
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, skip]);
 
   const settled = checked && !visible;
   useEffect(() => {

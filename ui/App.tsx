@@ -171,6 +171,8 @@ function App(): React.JSX.Element {
   // owed is read once while the splash is up, so no blank page shows before the intro.
   const [setupRead, setSetupRead] = useState(false);
   const [setupDone, setSetupDone] = useState(false);
+  // The setup screens were shown this time: their last one said the rules, so no welcome cards.
+  const [justSetUp, setJustSetUp] = useState(false);
   // Onboarding, in order (owner, 2026-10-09): setup screens (when owed) → intro animation →
   // welcome cards → public or private → turn on notifications (switch `push-core`) → camera. Each
   // page opens once the one before is out of the way, and says when it is settled itself.
@@ -315,6 +317,7 @@ function App(): React.JSX.Element {
       setShowCamera(false);
       setIntroDone(false);
       setSetupDone(false);
+      setJustSetUp(false);
       setWelcomeSettled(false);
       setPrivacySettled(false);
       setPushSettled(false);
@@ -354,11 +357,15 @@ function App(): React.JSX.Element {
   const inSetup =
     !!session && signUpStep === 'app' && !setupDone && setupStepNow(session.user.id) != null;
   // Each setup screen moves the tracker itself (until the tracker knows the setup's names, a cast).
+  const socialAccount = provider != null;
   const onSetupStep = useCallback(
-    (step: SetupStep) => trackOnboarding(step as OnboardingStage),
-    []
+    (step: SetupStep) => trackOnboarding(step as OnboardingStage, socialAccount),
+    [socialAccount]
   );
-  const finishSetupScreens = useCallback(() => setSetupDone(true), []);
+  const finishSetupScreens = useCallback((shown: boolean) => {
+    setSetupDone(true);
+    setJustSetUp(shown);
+  }, []);
   // The lock-screen and Dynamic Island onboarding tracker follows the pages after sign-up too (the
   // sign-up screens move it themselves) and ends with the first post (useOnboardingActivity.ts).
   const postedBefore = useUserStore((s) => s.profile?.has_posted_before ?? null);
@@ -483,7 +490,11 @@ function App(): React.JSX.Element {
         {showCamera && <ObserveReady />}
         {introDone && (
           <>
-            <WelcomeCards userId={session.user.id} onSettled={setWelcomeSettled} />
+            <WelcomeCards
+              userId={session.user.id}
+              onSettled={setWelcomeSettled}
+              skip={justSetUp}
+            />
             <PrivacyChoiceStep after={welcomeSettled} onSettled={setPrivacySettled} />
             <PushPrimer after={welcomeSettled && privacySettled} onSettled={setPushSettled} />
             <AccountStanding userId={session.user.id} />

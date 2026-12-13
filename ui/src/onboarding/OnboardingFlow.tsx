@@ -31,8 +31,11 @@ const SCREENS: Record<SetupStep, React.ComponentType<SetupStepProps>> = {
 
 interface Props {
   userId: string;
-  /** Called once: straight away when this account owes no setup, else after the last screen. */
-  onFinished: () => void;
+  /**
+   * Called once: straight away when this account owes no setup (`shown` false), else after the
+   * last screen (`shown` true).
+   */
+  onFinished: (shown: boolean) => void;
   /** Each screen as it opens (the lock-screen tracker follows it). */
   onStep?: (step: SetupStep) => void;
 }
@@ -47,11 +50,11 @@ export default function OnboardingFlow({ userId, onFinished, onStep }: Props): R
       .then((saved) => {
         if (!live) return;
         if (saved) setStep(saved);
-        else onFinished();
+        else onFinished(false);
       })
       .catch((err) => {
         reportError(err, { flow: 'setup', action: 'load' });
-        if (live) onFinished();
+        if (live) onFinished(false);
       });
     return () => {
       live = false;
@@ -74,7 +77,7 @@ export default function OnboardingFlow({ userId, onFinished, onStep }: Props): R
     }
     finishSetup(userId)
       .catch((err) => reportError(err, { flow: 'setup', action: 'finish' }))
-      .finally(onFinished);
+      .finally(() => onFinished(true));
   }, [step, userId, onFinished]);
 
   if (!step) return <View style={[styles.root, { backgroundColor: bg }]} />;
