@@ -11,8 +11,8 @@
 // says the password was not changed but every phone was logged out; a failed sign-out after the
 // change says the password changed but other devices may still be signed in. A wrong code, an expired one, and an email without an
 // account all get the same answer.
-// Limits: 15 wrong tries per email in 24 hours (TRIES_PER_DAY; counted the same with or without
-// an account); 5 per network address per minute and 10 per hour.
+// Limits: 15 tries a day per email from one network address and 100 from all (takeCodeTry;
+// counted the same with or without an account); 5 per network address per minute and 10 per hour.
 import {
   admin,
   getClientIp,
@@ -21,9 +21,9 @@ import {
   isValidEmail,
   json,
   normalizeEmail,
-  outOfTriesToday,
   resetFailureReply,
   setPasswordAndSignOut,
+  takeCodeTry,
   TOO_MANY_TRIES,
   tryCode,
   withinIpLimit,
@@ -46,10 +46,11 @@ Deno.serve(async (req: Request) => {
     const email = normalizeEmail(rawEmail);
     const db = admin();
 
-    if (!(await withinIpLimit(db, getClientIp(req), "reset-password", 5, 10))) {
+    const ip = getClientIp(req);
+    if (!(await withinIpLimit(db, ip, "reset-password", 5, 10))) {
       return json({ error: "Too many requests. Please try again later." }, 429);
     }
-    if (await outOfTriesToday(db, email, "reset")) return json({ error: TOO_MANY_TRIES }, 429);
+    if (!(await takeCodeTry(db, email, "reset", ip))) return json({ error: TOO_MANY_TRIES }, 429);
 
     if (!(await tryCode(db, email, code, "reset"))) return json({ error: INVALID_CODE }, 400);
 

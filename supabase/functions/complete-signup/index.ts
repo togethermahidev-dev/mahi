@@ -10,8 +10,9 @@
 // which keeps the public sign-up endpoint closed (20261008130000_security_followups). Deploy this
 // right after that migration: it writes the new otp_codes.signup_claimed_at column.
 // The password must pass the same rule as reset-password before the code is tried, so a weak
-// password does not use up a try. Limits: none once the email is out of sign-up tries for the day
-// (TRIES_PER_DAY); 5 per network address per minute and 10 per hour.
+// password does not use up a try. Limits: none once this network address is out of sign-up tries
+// on the email for the day, or every network is (takeCodeTry); 5 per network address per minute
+// and 10 per hour.
 // Age: no date of birth, under 13, or a date that isn't real or is in the future, is refused before
 // the code is tried (code "date_of_birth_required" / "under_13" / "invalid_date_of_birth";
 // signupAgeProblem). The date is only checked
@@ -27,9 +28,9 @@ import {
   isValidEmail,
   json,
   normalizeEmail,
-  outOfTriesToday,
   signupAgeProblem,
   signupUserAttributes,
+  takeCodeTry,
   TOO_MANY_TRIES,
   tryVerifiedCode,
   withinIpLimit,
@@ -54,10 +55,11 @@ Deno.serve(async (req: Request) => {
     const email = normalizeEmail(rawEmail);
     const db = admin();
 
-    if (!(await withinIpLimit(db, getClientIp(req), "complete-signup", 5, 10))) {
+    const ip = getClientIp(req);
+    if (!(await withinIpLimit(db, ip, "complete-signup", 5, 10))) {
       return json({ error: "Too many requests. Please try again later." }, 429);
     }
-    if (await outOfTriesToday(db, email, "signup")) return json({ error: TOO_MANY_TRIES }, 429);
+    if (!(await takeCodeTry(db, email, "signup", ip))) return json({ error: TOO_MANY_TRIES }, 429);
 
     if (!(await tryVerifiedCode(db, email, code))) {
       return json({ error: "Your code has expired. Go back and ask for a new one." }, 400);

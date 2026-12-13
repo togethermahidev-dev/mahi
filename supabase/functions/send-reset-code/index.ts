@@ -4,21 +4,12 @@
 // same answer AND the same work (a code is stored and emailed either way, so even the response
 // time is the same); the email's words make sense with or without an account. reset-password
 // only changes a password for an account that exists.
-// Limits as send-otp: 1 code per email per minute and 5 per hour, none after 15 wrong tries in
-// 24 hours (reset codes only; counted the same with or without an account, so the limit doesn't
-// tell either); 5 per network address per minute and 30 per hour. Stores only the code's hash (purpose 'reset').
+// Limits as send-otp (issue_code, one database call): reset codes are counted apart from sign-up
+// codes, and the same with or without an account, so the limit doesn't tell either. Stores only
+// the code's hash (purpose 'reset').
 // Secrets: RESEND_API_KEY, plus the built-in SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
 import { codeEmailHtml, sendEmail } from "../_shared/email.ts";
-import {
-  admin,
-  emailLimitMessage,
-  getClientIp,
-  isValidEmail,
-  json,
-  normalizeEmail,
-  storeNewCode,
-  withinIpLimit,
-} from "../_shared/otp.ts";
+import { admin, getClientIp, isValidEmail, issueCode, json, normalizeEmail } from "../_shared/otp.ts";
 import { readJsonBody } from "../_shared/body.ts";
 import { reportProblem } from "../_shared/problems.ts";
 
@@ -33,14 +24,12 @@ Deno.serve(async (req: Request) => {
     const email = normalizeEmail(rawEmail);
     const db = admin();
 
-    if (!(await withinIpLimit(db, getClientIp(req), "send-reset-code", 5, 30))) {
-      return json({ error: "Too many requests. Please try again later." }, 429);
+    // Every limit, and the stored code, in one database call before anything is sent.
+    const stored = await issueCode(db, email, "reset", getClientIp(req), "send-reset-code");
+    if (!("code" in stored)) {
+      if (stored.refused === "busy") reportProblem("send-reset-code", new Error("the hourly cap on code emails was reached"));
+      return json({ error: stored.error }, stored.status);
     }
-    const limited = await emailLimitMessage(db, email, "reset");
-    if (limited) return json({ error: limited }, 429);
-
-    const stored = await storeNewCode(db, email, "reset");
-    if (!stored) return json({ error: "Failed to send code. Please try again." }, 500);
 
     const sent = await sendEmail(
       email,

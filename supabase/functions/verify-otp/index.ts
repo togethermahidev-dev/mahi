@@ -4,8 +4,8 @@
 // match the code is spent and stamped verified_at, which complete-signup and
 // hook_require_verified_signup accept for 30 minutes. Five wrong tries spend the code. Every
 // failure returns the same message, so it cannot be used to learn which emails have codes.
-// Limits: 15 wrong tries per email in 24 hours (TRIES_PER_DAY); 5 per network address per minute
-// and 10 per hour.
+// Limits: 15 tries a day per email from one network address and 100 from all (takeCodeTry);
+// 5 per network address per minute and 10 per hour.
 import {
   admin,
   getClientIp,
@@ -13,7 +13,7 @@ import {
   isValidEmail,
   json,
   normalizeEmail,
-  outOfTriesToday,
+  takeCodeTry,
   TOO_MANY_TRIES,
   tryCode,
   withinIpLimit,
@@ -34,10 +34,11 @@ Deno.serve(async (req: Request) => {
     const email = normalizeEmail(rawEmail);
     const db = admin();
 
-    if (!(await withinIpLimit(db, getClientIp(req), "verify-otp", 5, 10))) {
+    const ip = getClientIp(req);
+    if (!(await withinIpLimit(db, ip, "verify-otp", 5, 10))) {
       return json({ error: "Too many requests. Please try again later." }, 429);
     }
-    if (await outOfTriesToday(db, email, "signup")) return json({ error: TOO_MANY_TRIES }, 429);
+    if (!(await takeCodeTry(db, email, "signup", ip))) return json({ error: TOO_MANY_TRIES }, 429);
 
     if (!(await tryCode(db, email, code, "signup"))) return json({ error: INVALID_CODE }, 400);
     return json({ verified: true });

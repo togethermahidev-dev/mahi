@@ -1,21 +1,14 @@
 // send-otp — makes a 6-digit sign-up code, stores only its hash, emails the code via Resend.
 //
 // Body: { email }. A `code` sent by old app builds is ignored; the server always makes the code.
-// Limits: 1 code per email per minute and 5 per hour, and none once the email has made 15 wrong
-// tries in the last 24 hours (TRIES_PER_DAY); 5 per network address per minute and 30 per hour. A new code retires the older ones, so verify-otp only ever sees the latest.
+// Limits (issue_code, one database call, one caller at a time: 20261213200000_code_send_limits):
+// 5 per network address per minute and 30 per hour; none once this address has made 15 tries on
+// the email today, or every network 100; 1 code per email per minute and 5 per hour; 500 code
+// emails an hour overall. A new code retires the older ones, so verify-otp only ever sees the latest.
 // Only sign-up codes (purpose 'signup') count here; reset codes are send-reset-code's.
 // Secrets: RESEND_API_KEY, plus the built-in SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
 import { codeEmailHtml, sendEmail } from "../_shared/email.ts";
-import {
-  admin,
-  emailLimitMessage,
-  getClientIp,
-  isValidEmail,
-  json,
-  normalizeEmail,
-  storeNewCode,
-  withinIpLimit,
-} from "../_shared/otp.ts";
+import { admin, getClientIp, isValidEmail, issueCode, json, normalizeEmail } from "../_shared/otp.ts";
 import { readJsonBody } from "../_shared/body.ts";
 import { reportProblem } from "../_shared/problems.ts";
 
@@ -30,14 +23,12 @@ Deno.serve(async (req: Request) => {
     const email = normalizeEmail(rawEmail);
     const db = admin();
 
-    if (!(await withinIpLimit(db, getClientIp(req), "send-otp", 5, 30))) {
-      return json({ error: "Too many requests. Please try again later." }, 429);
+    // Every limit, and the stored code, in one database call before anything is sent.
+    const stored = await issueCode(db, email, "signup", getClientIp(req), "send-otp");
+    if (!("code" in stored)) {
+      if (stored.refused === "busy") reportProblem("send-otp", new Error("the hourly cap on code emails was reached"));
+      return json({ error: stored.error }, stored.status);
     }
-    const limited = await emailLimitMessage(db, email, "signup");
-    if (limited) return json({ error: limited }, 429);
-
-    const stored = await storeNewCode(db, email, "signup");
-    if (!stored) return json({ error: "Failed to send code. Please try again." }, 500);
 
     const sent = await sendEmail(
       email,

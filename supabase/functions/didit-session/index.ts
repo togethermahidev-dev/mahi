@@ -4,7 +4,10 @@
 // No body. The caller is whoever the Authorization token belongs to (checked with the auth
 // server, not just decoded). Steps:
 //   1. already approved → { alreadyApproved: true } (no new paid session)
-//   2. more than MAX_SESSIONS_PER_DAY sessions in 24 hours → 429
+//   2. takes one of the account's MAX_SESSIONS_PER_DAY slots for 24 hours BEFORE the paid call
+//      (take_rate_slot: counted and recorded in one database call, one caller at a time, so a
+//      burst can't start more; 20261213200000_code_send_limits) → 429 when none is left; a slot
+//      stays used even if Didit then refuses
 //   3. POST https://verification.didit.me/v3/session/ with x-api-key, the workflow and
 //      vendor_data = the user id
 //   4. store a 'pending' row (record_identity_verification, event time epoch, so every webhook
@@ -12,7 +15,7 @@
 // The app opens Didit's native screens with the token. The result arrives at didit-webhook.
 // Deploy WITH JWT verification (the default). Secrets: DIDIT_API_KEY, DIDIT_WORKFLOW_ID, plus the
 // built-in SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.
-import { admin, bearerToken, json } from "../_shared/otp.ts";
+import { admin, bearerToken, json, takeRateSlot } from "../_shared/otp.ts";
 import { DIDIT_SESSION_URL, MAX_SESSIONS_PER_DAY, sessionRequestBody } from "../_shared/didit.ts";
 import { reportProblem } from "../_shared/problems.ts";
 
@@ -39,7 +42,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: rows, error: readError } = await db
       .from("identity_verifications")
-      .select("status, created_at")
+      .select("status")
       .eq("user_id", userId);
     if (readError) {
       console.error("[didit-session] read failed:", readError);
@@ -47,9 +50,7 @@ Deno.serve(async (req: Request) => {
     }
     if ((rows ?? []).some((r) => r.status === "approved")) return json({ alreadyApproved: true });
 
-    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    const recent = (rows ?? []).filter((r) => new Date(r.created_at).getTime() > dayAgo).length;
-    if (recent >= MAX_SESSIONS_PER_DAY) {
+    if (!(await takeRateSlot(db, `user:${userId}`, "didit-session", { perDay: MAX_SESSIONS_PER_DAY }))) {
       return json({ error: "Too many tries today. Please try again tomorrow." }, 429);
     }
 

@@ -155,11 +155,16 @@ case "${1:-}" in
         | $L -d mahi_test >/dev/null 2>"$DATA/err" || { echo "FAILED: $f"; cat "$DATA/err"; exit 1; }
     done
     echo "migrations: $(ls supabase/migrations/*.sql | wc -l | tr -d ' ') applied"
+    # The parallel checks (supabase/tests/parallel/*.sh) open many connections at once and commit
+    # their rows, so they run last, and only here, never on the live database.
     files=("$@")
-    [ ${#files[@]} -eq 0 ] && files=(supabase/tests/*.sql)
+    [ ${#files[@]} -eq 0 ] && files=(supabase/tests/*.sql supabase/tests/parallel/*.sh)
     failed=0
     for f in "${files[@]}"; do
-      out=$($L -d mahi_test -A -t -f "$f" 2>&1) || failed=1
+      case "$f" in
+        *.sh) out=$(PSQL="$L -d mahi_test" bash "$f" 2>&1) || failed=1 ;;
+        *) out=$($L -d mahi_test -A -t -f "$f" 2>&1) || failed=1 ;;
+      esac
       echo "== $f"
       echo "$out"
       echo "$out" | grep -qE '^not ok|Looks like you failed|ERROR' && failed=1

@@ -4,23 +4,23 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import {
   attemptPatch,
   bearerToken,
-  emailLimitMessage,
   generateCode,
   getClientIp,
   isStrongPassword,
   isValidEmail,
+  issueCode,
   MAX_ATTEMPTS,
-  outOfTriesToday,
   resetFailureReply,
   setPasswordAndSignOut,
   serverKey,
   sha256,
   signupAgeProblem,
   signupUserAttributes,
+  takeCodeTry,
+  takeRateSlot,
   TOO_MANY_TRIES,
-  TRIES_PER_DAY,
-  triesUsedUp,
   tryVerifiedCode,
+  withinIpLimit,
 } from "./otp.ts";
 
 const now = new Date("2026-09-23T12:00:00Z");
@@ -194,45 +194,93 @@ Deno.test("checked code: the right code loses to a parallel try that was counted
   assertEquals(await tryVerifiedCode(db, "a@b.co", "111111"), false);
 });
 
-Deno.test("daily cap: wrong tries add up across codes, refused from the fifteenth", () => {
-  assertEquals(TRIES_PER_DAY, 15);
-  assert(!triesUsedUp([]));
-  assert(!triesUsedUp([{ attempts: 5 }, { attempts: 5 }, { attempts: 4 }]));
-  assert(triesUsedUp([{ attempts: 5 }, { attempts: 5 }, { attempts: 5 }]));
-  assert(triesUsedUp([{ attempts: 5 }, { attempts: 5 }, { attempts: 3 }, { attempts: 2 }]));
+// A stand-in for the database calls: each rpc records its name and arguments and answers with
+// the next queued result.
+function fakeRpc(results: unknown[]) {
+  const calls: [string, Record<string, unknown>][] = [];
+  const db = {
+    rpc: (fn: string, args: Record<string, unknown>) => {
+      calls.push([fn, args]);
+      return Promise.resolve(results.shift());
+    },
+  } as unknown as SupabaseClient;
+  return { db, calls };
+}
+
+Deno.test("address limit: counted and recorded in one database call (take_rate_slot)", async () => {
+  const { db, calls } = fakeRpc([{ data: true, error: null }]);
+  assertEquals(await withinIpLimit(db, "1.1.1.1", "verify-otp", 5, 10), true);
+  assertEquals(calls, [["take_rate_slot", {
+    p_key: "1.1.1.1", p_action: "verify-otp", p_per_minute: 5, p_per_hour: 10, p_per_day: null,
+  }]]);
 });
 
-Deno.test("daily cap: counts only this email's never-verified codes of this kind from the last 24 hours", async () => {
-  const { db, calls } = fakeDb([{ data: [{ attempts: 5 }, { attempts: 5 }, { attempts: 5 }], error: null }]);
-  const before = Date.now();
-  assertEquals(await outOfTriesToday(db, "a@b.co", "reset"), true);
-  assertEquals(calls.find((c) => c[0] === "select"), ["select", "attempts"]);
-  assert(calls.some((c) => c[0] === "eq" && c[1] === "email" && c[2] === "a@b.co"));
-  assert(calls.some((c) => c[0] === "eq" && c[1] === "purpose" && c[2] === "reset"));
-  assert(calls.some((c) => c[0] === "is" && c[1] === "verified_at" && c[2] === null), "right tries stamp verified_at");
-  const since = calls.find((c) => c[0] === "gte" && c[1] === "created_at")?.[2] as string;
-  assert(Math.abs(before - Date.parse(since) - 24 * 3_600_000) < 5_000, "the last 24 hours");
+Deno.test("address limit: a full slot is refused", async () => {
+  const { db } = fakeRpc([{ data: false, error: null }]);
+  assertEquals(await withinIpLimit(db, "1.1.1.1", "verify-otp", 5, 10), false);
 });
 
-Deno.test("daily cap: under the cap, tries go ahead", async () => {
-  const { db } = fakeDb([{ data: [{ attempts: 4 }], error: null }]);
-  assertEquals(await outOfTriesToday(db, "a@b.co", "signup"), false);
+Deno.test("address limit: a failed record or count refuses, never lets through", async () => {
+  for (const answer of [{ data: null, error: { message: "boom" } }, { data: null, error: null }, { data: "yes", error: null }]) {
+    const { db } = fakeRpc([answer]);
+    assertEquals(await withinIpLimit(db, "1.1.1.1", "send-otp", 5, 30), false, JSON.stringify(answer));
+  }
 });
 
-Deno.test("daily cap: refuses when the lookup fails", async () => {
-  const { db } = fakeDb([{ data: null, error: { message: "boom" } }]);
-  assertEquals(await outOfTriesToday(db, "a@b.co", "signup"), true);
+Deno.test("day limit per account: one call, the day limit only", async () => {
+  const { db, calls } = fakeRpc([{ data: true, error: null }]);
+  assertEquals(await takeRateSlot(db, "user:u1", "didit-session", { perDay: 5 }), true);
+  assertEquals(calls[0], ["take_rate_slot", {
+    p_key: "user:u1", p_action: "didit-session", p_per_minute: null, p_per_hour: null, p_per_day: 5,
+  }]);
 });
 
-Deno.test("sending a code: refused for the day once the email is out of tries", async () => {
-  const { db } = fakeDb([{ data: [{ attempts: 5 }, { attempts: 5 }, { attempts: 5 }], error: null }]);
-  assertEquals(await emailLimitMessage(db, "a@b.co", "signup"), TOO_MANY_TRIES);
+Deno.test("code tries: one call per try, per email and address (take_code_try)", async () => {
+  const { db, calls } = fakeRpc([{ data: true, error: null }]);
+  assertEquals(await takeCodeTry(db, "a@b.co", "reset", "2.2.2.2"), true);
+  assertEquals(calls, [["take_code_try", { p_email: "a@b.co", p_purpose: "reset", p_key: "2.2.2.2" }]]);
+});
+
+Deno.test("code tries: out of tries, or any failure, refuses", async () => {
+  for (const answer of [{ data: false, error: null }, { data: null, error: { message: "boom" } }]) {
+    const { db } = fakeRpc([answer]);
+    assertEquals(await takeCodeTry(db, "a@b.co", "signup", "2.2.2.2"), false);
+  }
   assertEquals(TOO_MANY_TRIES, "Too many tries. Please try again tomorrow.");
 });
 
-Deno.test("sending a code: with tries left, the minute and hour limits still apply", async () => {
-  const { db } = fakeDb([{ data: [], error: null }, { count: 1 }]);
-  assertEquals(await emailLimitMessage(db, "a@b.co", "reset"), "Please wait a minute before asking for another code.");
+Deno.test("sending a code: every limit and the stored code in one call; the code's hash only", async () => {
+  const { db, calls } = fakeRpc([{ data: { id: "r1" }, error: null }]);
+  const issued = await issueCode(db, "a@b.co", "signup", "3.3.3.3", "send-otp");
+  assert("code" in issued);
+  assertEquals(issued.id, "r1");
+  assert(/^\d{6}$/.test(issued.code));
+  assertEquals(calls, [["issue_code", {
+    p_email: "a@b.co", p_purpose: "signup", p_code_hash: await sha256(issued.code), p_key: "3.3.3.3", p_action: "send-otp",
+  }]]);
+});
+
+Deno.test("sending a code: each refusal has its own words, all 429", async () => {
+  const words: Record<string, string> = {
+    network: "Too many requests. Please try again later.",
+    tries: TOO_MANY_TRIES,
+    minute: "Please wait a minute before asking for another code.",
+    hour: "Too many codes requested. Please try again later.",
+    busy: "We can't send codes right now. Please try again in a few minutes.",
+  };
+  for (const [refused, error] of Object.entries(words)) {
+    const { db } = fakeRpc([{ data: { refused }, error: null }]);
+    assertEquals(await issueCode(db, "a@b.co", "reset", "3.3.3.3", "send-reset-code"), { status: 429, refused, error });
+  }
+});
+
+Deno.test("sending a code: a failed record, or an answer it can't read, is a 429 and sends nothing", async () => {
+  for (const answer of [{ data: null, error: { message: "record failed" } }, { data: null, error: null }, { data: {}, error: null }]) {
+    const { db } = fakeRpc([answer]);
+    const issued = await issueCode(db, "a@b.co", "reset", "3.3.3.3", "send-reset-code");
+    assert(!("code" in issued), JSON.stringify(answer));
+    assertEquals(issued.status, 429);
+  }
 });
 
 function fakeAdmin(updateError: unknown, rpcErrors: unknown[] = []) {

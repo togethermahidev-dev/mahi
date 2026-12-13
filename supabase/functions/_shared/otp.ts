@@ -4,6 +4,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 
 export const MAX_ATTEMPTS = 5;
+// How long a code works; issue_code (20261213200000_code_send_limits) stores the same 10 minutes.
 export const CODE_TTL_MS = 10 * 60 * 1000;
 // complete-signup and hook_require_verified_signup both allow 30 minutes after verify-otp.
 export const VERIFIED_WINDOW_MS = 30 * 60 * 1000;
@@ -12,9 +13,9 @@ export const VERIFIED_WINDOW_MS = 30 * 60 * 1000;
 // sign-up endpoint, which can't set app_metadata, stays closed even inside the 30 minutes.
 export const SIGNUP_VIA = "complete-signup";
 export const INVALID_CODE = "Invalid or expired code";
-// Wrong tries one email may make per kind of code over the last 24 hours, across all its codes.
-// Five tries a code and five codes an hour alone allowed ~600 guesses a day (review 2026-10-15).
-export const TRIES_PER_DAY = 15;
+// Tries a day per email: 15 from one network address, 100 from all (take_code_try,
+// 20261213200000_code_send_limits). Five tries a code and five codes an hour alone allowed ~600
+// guesses a day (review 2026-10-15).
 export const TOO_MANY_TRIES = "Too many tries. Please try again tomorrow.";
 
 // The server's key: the new secret key when the runtime has one (SUPABASE_SECRET_KEYS, a JSON
@@ -97,78 +98,87 @@ export function getClientIp(req: Request): string {
   return hops.at(-1) ?? "unknown";
 }
 
-// Per-address limit backed by public.auth_rate_limits. Fails closed if the lookup errors.
-export async function withinIpLimit(
+// Every limit below is counted and recorded in ONE database call, one caller at a time
+// (migration 20261213200000_code_send_limits), so a burst of parallel requests can't all slip
+// under it (lesson S-026). Any error, or an answer that isn't a plain yes, refuses.
+
+// A per-address (or per-account) limit backed by public.auth_rate_limits (take_rate_slot).
+// A null limit is not checked. Nothing is recorded when it refuses.
+export async function takeRateSlot(
+  db: SupabaseClient,
+  key: string,
+  action: string,
+  limits: { perMinute?: number; perHour?: number; perDay?: number },
+): Promise<boolean> {
+  const { data, error } = await db.rpc("take_rate_slot", {
+    p_key: key,
+    p_action: action,
+    p_per_minute: limits.perMinute ?? null,
+    p_per_hour: limits.perHour ?? null,
+    p_per_day: limits.perDay ?? null,
+  });
+  if (error) console.error("[rate-limit] failed (refusing):", error);
+  return !error && data === true;
+}
+
+// Per network address: so many a minute and an hour for one action.
+export function withinIpLimit(
   db: SupabaseClient,
   ip: string,
   action: string,
   perMinute: number,
   perHour: number,
 ): Promise<boolean> {
-  for (const [ms, max] of [[60_000, perMinute], [3_600_000, perHour]]) {
-    const { count, error } = await db.from("auth_rate_limits").select("id", { count: "exact", head: true })
-      .eq("ip", ip).eq("action", action).gte("created_at", new Date(Date.now() - ms).toISOString());
-    if (error) {
-      console.error("[rate-limit] lookup failed:", error);
-      return false;
-    }
-    if ((count ?? 0) >= max) return false;
-  }
-  const { error } = await db.from("auth_rate_limits").insert({ ip, action });
-  if (error) console.error("[rate-limit] record failed (allowing):", error);
-  return true;
+  return takeRateSlot(db, ip, action, { perMinute, perHour });
 }
 
-// Every try on a code that was never verified was a wrong one: a right try stamps verified_at.
-export function triesUsedUp(rows: { attempts: number }[]): boolean {
-  return rows.reduce((sum, row) => sum + row.attempts, 0) >= TRIES_PER_DAY;
+// One try at a code, counted before the code is checked (take_code_try): 15 a day per email from
+// one network address, 100 a day per email from every network together. So a stranger guessing
+// at someone's email locks out only their own network, and the guesses a day on one email stay
+// bounded. False = out of tries (answer TOO_MANY_TRIES) or the count failed.
+export async function takeCodeTry(db: SupabaseClient, email: string, purpose: CodePurpose, ip: string) {
+  const { data, error } = await db.rpc("take_code_try", { p_email: email, p_purpose: purpose, p_key: ip });
+  if (error) console.error("[otp] try count failed (refusing):", error);
+  return !error && data === true;
 }
 
-// The daily cap on wrong tries, checked before a code is sent (emailLimitMessage) and before one
-// is tried. Codes are stored for any email, account or not, so the answer says nothing about
-// whether an account exists. Fails closed if the lookup errors.
-export async function outOfTriesToday(db: SupabaseClient, email: string, purpose: CodePurpose) {
-  const { data, error } = await db.from("otp_codes").select("attempts")
-    .eq("email", email).eq("purpose", purpose).is("verified_at", null)
-    .gte("created_at", new Date(Date.now() - 24 * 3_600_000).toISOString());
-  if (error) {
-    console.error("[otp] daily tries lookup failed:", error);
-    return true;
-  }
-  return triesUsedUp(data ?? []);
-}
+// What each refusal from issue_code says to the person.
+const SEND_REFUSALS: Record<string, string> = {
+  network: "Too many requests. Please try again later.",
+  tries: TOO_MANY_TRIES,
+  minute: "Please wait a minute before asking for another code.",
+  hour: "Too many codes requested. Please try again later.",
+  busy: "We can't send codes right now. Please try again in a few minutes.",
+};
 
-// Per-email send limits for one kind of code: none once out of tries for the day, then 1 a
-// minute, 5 an hour. The message, or null.
-export async function emailLimitMessage(db: SupabaseClient, email: string, purpose: CodePurpose) {
-  if (await outOfTriesToday(db, email, purpose)) return TOO_MANY_TRIES;
-  for (const [ms, max, message] of [
-    [60_000, 1, "Please wait a minute before asking for another code."],
-    [3_600_000, 5, "Too many codes requested. Please try again later."],
-  ] as const) {
-    const { count } = await db.from("otp_codes").select("id", { count: "exact", head: true })
-      .eq("email", email).eq("purpose", purpose).gte("created_at", new Date(Date.now() - ms).toISOString());
-    if ((count ?? 0) >= max) return message;
-  }
-  return null;
-}
-
-// Retires the email's open codes of this kind and stores a new one (hash only). The row id and
-// the code to email, or null if it could not be stored.
-export async function storeNewCode(db: SupabaseClient, email: string, purpose: CodePurpose) {
-  await db.from("otp_codes").update({ used: true }).eq("email", email).eq("purpose", purpose).eq("used", false);
+// Makes a code and stores its hash only if every limit allows (issue_code, one database call):
+// per network address 5 a minute and 30 an hour, the tries left (takeCodeTry's), per email 1 a
+// minute and 5 an hour for this kind of code, and 500 code emails an hour overall. The email's
+// older open codes of this kind are retired. The row exists before the email is sent, so the
+// slot is taken first. The row id and the code to email, or a 429 refusal ("busy" means the
+// overall cap was reached: worth telling staff).
+export async function issueCode(
+  db: SupabaseClient,
+  email: string,
+  purpose: CodePurpose,
+  ip: string,
+  action: string,
+): Promise<{ id: string; code: string } | { status: 429; refused: string; error: string }> {
   const code = generateCode();
-  const { data: row, error } = await db.from("otp_codes").insert({
-    email,
-    purpose,
-    code_hash: await sha256(code),
-    expires_at: new Date(Date.now() + CODE_TTL_MS).toISOString(),
-  }).select("id").single();
-  if (error || !row) {
-    console.error("[otp] store failed:", error);
-    return null;
+  const { data, error } = await db.rpc("issue_code", {
+    p_email: email,
+    p_purpose: purpose,
+    p_code_hash: await sha256(code),
+    p_key: ip,
+    p_action: action,
+  });
+  const answer = (data ?? {}) as { id?: unknown; refused?: unknown };
+  if (!error && typeof answer.id === "string" && answer.id) return { id: answer.id, code };
+  if (!error && typeof answer.refused === "string" && answer.refused in SEND_REFUSALS) {
+    return { status: 429, refused: answer.refused, error: SEND_REFUSALS[answer.refused] };
   }
-  return { id: row.id as string, code };
+  console.error("[otp] issue_code failed (refusing):", error ?? "no answer");
+  return { status: 429, refused: "error", error: SEND_REFUSALS.network };
 }
 
 // One try at the email's latest open code of this kind: looks it up and writes the attempt in one
