@@ -12,7 +12,7 @@
  * The footer says "Continue without following" until someone is followed, then "Continue".
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import { lookUpContacts } from '@/lib/contactLook';
@@ -31,6 +31,7 @@ import {
   matesAccess,
   matesFooterLabel,
   matesView,
+  matesWayOut,
   mightKnowAccounts,
   type MightKnowRow,
 } from '@/lib/mightKnow';
@@ -42,6 +43,10 @@ import { useFollowStore } from '@/store/followStore';
 import { useToastStore } from '@/store/toastStore';
 import { useAppTheme, themeColors } from '@/hooks/useAppTheme';
 import Avatar from '@/components/Avatar';
+import { MahiCardActions } from '@/components/MahiCard';
+import NativeButton from '@/components/NativeButton';
+import { useCardInvite } from '@/hooks/useCardInvite';
+import { linkLabel } from '@/lib/inviteLink';
 import ListState from '@/components/ListState';
 import { TYPOGRAPHY } from '@/constants/typography';
 import {
@@ -212,7 +217,24 @@ export default function MatesStep({ userId, onDone }: SetupStepProps): React.JSX
       </Reanimated.View>
     );
   } else {
-    body = <Text style={[styles.empty, { color: muted }]}>{MATES_EMPTY[view]}</Text>;
+    const way = matesWayOut(view, access);
+    body = (
+      <View style={styles.emptyArea}>
+        <Text style={[styles.empty, { color: muted }]}>{MATES_EMPTY[view]}</Text>
+        {way.link ? <LinkWayOut dark={dark} muted={muted} /> : null}
+        {way.settings ? (
+          <NativeButton
+            label="Open Settings"
+            dark={dark}
+            onPress={() =>
+              Linking.openSettings().catch((err) =>
+                reportError(err, { flow: 'setup', action: 'openSettings', level: 'warning' })
+              )
+            }
+          />
+        ) : null}
+      </View>
+    );
   }
 
   return (
@@ -222,6 +244,28 @@ export default function MatesStep({ userId, onDone }: SetupStepProps): React.JSX
     >
       {body}
     </StepScreen>
+  );
+}
+
+/**
+ * Your invite link under an empty list (nobody found, or contacts off): the blue pill that reads
+ * it, then Share and Copy link. Loaded only when shown.
+ */
+function LinkWayOut({ dark, muted }: { dark: boolean; muted: string }) {
+  const invite = useCardInvite();
+  return (
+    <View style={styles.wayOut}>
+      {invite.url ? (
+        <View style={styles.linkPill}>
+          <Text style={styles.linkPillText} numberOfLines={1}>
+            {linkLabel(invite.url)}
+          </Text>
+        </View>
+      ) : invite.failed ? null : (
+        <ActivityIndicator color={muted} accessibilityLabel="Making your link" />
+      )}
+      <MahiCardActions link={invite.link} dark={dark} />
+    </View>
   );
 }
 
@@ -313,5 +357,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: SPACE.s32,
   },
+  emptyArea: { alignItems: 'center', gap: SPACE.s24 },
+  wayOut: { alignItems: 'center', gap: SPACE.s12, paddingHorizontal: SPACE.s20 },
+  linkPill: {
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.r50,
+    paddingHorizontal: SPACE.s16,
+    paddingVertical: SPACE.s12,
+  },
+  linkPillText: { ...TYPOGRAPHY.bodyStrong, color: COLORS.inkDeep },
   pressed: { opacity: ALPHA.a70 },
 });

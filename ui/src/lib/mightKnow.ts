@@ -90,3 +90,15 @@ export const MATES_EMPTY = {
   nobody: 'None of your contacts are on Mahi yet. Your share link brings them in.',
   refused: 'Mahi can’t see your contacts, so there’s nobody to show here yet.',
 } as const;
+
+/**
+ * No dead end: with nobody to show, your invite link (Share and Copy link) sits under the line;
+ * with contacts refused, Open Settings too, so they can be turned on there.
+ */
+export function matesWayOut(
+  view: MatesView,
+  access: ContactsAccess | null
+): { link: boolean; settings: boolean } {
+  const empty = view === 'nobody' || view === 'refused';
+  return { link: empty, settings: view === 'refused' && access === 'denied' };
+}

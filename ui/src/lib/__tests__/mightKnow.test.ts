@@ -10,6 +10,7 @@ import {
   matesAccess,
   matesFooterLabel,
   matesView,
+  matesWayOut,
   mightKnowAccounts,
 } from '../mightKnow';
 import type { DeviceContact, MatchedAccount } from '../contactMatch';
@@ -110,5 +111,20 @@ describe('the contacts permission, as this screen reads it', () => {
     expect(matesAccess({ answer: 'allowed', canAskAgain: true })).toBe('granted');
     expect(matesAccess({ answer: 'refused', canAskAgain: true })).toBe('denied');
     expect(matesAccess({ answer: 'unasked', canAskAgain: true })).toBe('ask');
+  });
+});
+
+describe('matesWayOut', () => {
+  it('offers your link when nobody was found or contacts are off', () => {
+    expect(matesWayOut('nobody', 'granted')).toEqual({ link: true, settings: false });
+    expect(matesWayOut('refused', 'denied')).toEqual({ link: true, settings: true });
+  });
+  it('offers Settings only when contacts were refused', () => {
+    expect(matesWayOut('refused', 'ask')).toEqual({ link: true, settings: false });
+  });
+  it('adds nothing to a list, a wait or an error', () => {
+    for (const view of ['list', 'loading', 'error'] as const) {
+      expect(matesWayOut(view, 'granted')).toEqual({ link: false, settings: false });
+    }
   });
 });
