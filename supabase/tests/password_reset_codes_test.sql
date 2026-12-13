@@ -24,7 +24,7 @@ select is((select purpose from public.otp_codes where email = 'plain@example.inv
 select throws_ok(
   $$insert into public.otp_codes (email, code_hash, expires_at, purpose)
     values ('odd@example.invalid', 'x', now(), 'other')$$,
-  '23514', null, 'only sign-up and reset codes can be stored');
+  '23514', null, 'only sign-up, reset and log-in codes can be stored (log-in since 20261213200800)');
 
 insert into public.otp_codes (email, code_hash, expires_at, used, verified_at, purpose, signup_claimed_at) values
   ('reset-only@example.invalid', 'x', now() + interval '10 minutes', true, now() - interval '1 minute', 'reset', now()),
