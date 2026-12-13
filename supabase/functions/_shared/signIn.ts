@@ -335,7 +335,7 @@ async function insertProfile(
 // always needed; a sign-up code never counts), with the same limits as checking a sign-up code:
 // 5 a minute and 10 an hour per network address, 10 tries a day per email from one address (other
 // networks never count), five tries a code. On a
-// match, the account is looked up; none, or a ban that hasn't ended, gets the same answer as a
+// match, the account is looked up; none, or a ban that hasn't ended (banned_until, or profiles.is_banned, which is how staff ban), gets the same answer as a
 // wrong code, and so does input that can't be a code. Limits refuse alike, account or not (429).
 // A 500 comes only from a server fault, reported without the email.
 export async function logInWithCode(
@@ -367,6 +367,15 @@ export async function logInWithCode(
     return reply(500, { error: SOMETHING_WRONG });
   }
   if (isBanned(found.user, now)) return failed;
+  // Staff bans and suspensions set profiles.is_banned (Auth's banned_until is never set by them).
+  // Unreadable refuses; no profile yet (an account still on its setup screens) is no ban.
+  const { data: profile, error: profileError } = await db.from("profiles").select("is_banned").eq("id", userId)
+    .maybeSingle();
+  if (profileError) {
+    report(new Error("ban check for a log-in failed"));
+    return reply(500, { error: SOMETHING_WRONG });
+  }
+  if ((profile as { is_banned?: unknown } | null)?.is_banned !== false && profile !== null) return failed;
 
   const tokenHash = await signInToken(db, userId, email);
   if (!tokenHash) {

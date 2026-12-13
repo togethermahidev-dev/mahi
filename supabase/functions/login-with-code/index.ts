@@ -1,12 +1,14 @@
 // login-with-code — logs in to an existing account with the emailed log-in code (there are no
 // passwords any more, owner 2026-12-13).
 //
-// Body: { email, code }. The code comes from send-otp with purpose 'login'.
+// Body: { email, code, request_id }. The code and request_id come from send-otp with purpose
+// 'login'; the code is tried only with its own request (20261213200900_code_requests).
 // One try at the latest open LOG-IN code for the email (a sign-up or reset code never counts), with
 // the same limits as checking a sign-up code: five tries a code (one atomic update per try),
 // 15 tries a day per email from one network address and 100 from all (takeCodeTry, purpose
 // 'login'), and 5 per network address per minute and 10 per hour (action 'login-with-code').
-// On a match: the account for the email, unless it is banned (Auth's banned_until still ahead).
+// On a match: the account for the email, unless it is banned (banned_until still ahead, or
+// profiles.is_banned, which staff bans set).
 // Answer: { token_hash }, a one-time sign-in token from the admin magic-link call
 // (auth.admin.generateLink type 'magiclink'), which never sends an email. The app trades it for the
 // session at once with:

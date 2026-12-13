@@ -451,6 +451,7 @@ async function logIn(opts: {
   bannedUntil?: string;
   generateLink?: Answer;
   tryLimit?: boolean;
+  profileBan?: Answer;
 }) {
   const row = { id: "l1", code_hash: await sha256("123456"), attempts: 0 };
   const fake = fakeDb({
@@ -459,7 +460,11 @@ async function logIn(opts: {
       take_code_try: { data: opts.tryLimit ?? true, error: null },
       auth_user_id_by_email: { data: opts.userId === undefined ? "u1" : opts.userId, error: null },
     },
-    rows: [{ data: [row], error: null }, { data: [{ id: "l1" }], error: null }],
+    rows: [
+      { data: [row], error: null },
+      { data: [{ id: "l1" }], error: null },
+      opts.profileBan ?? { data: { is_banned: false }, error: null },
+    ],
     getUserById: { data: { user: { id: opts.userId ?? "u1", banned_until: opts.bannedUntil } }, error: null },
     generateLink: opts.generateLink ?? token(opts.userId ?? "u1"),
   });
@@ -513,6 +518,18 @@ Deno.test("login-with-code: no request id, or one that isn't an id, is the gener
     assertEquals(await logInWithCode(db, body, IP, now, () => {}), GENERIC, String(request_id));
     assertEquals(calls, [], "nothing counted or looked up");
   }
+});
+
+Deno.test("login-with-code: a ban on the profile (how staff ban) gets the one generic answer", async () => {
+  const banned = await logIn({ profileBan: { data: { is_banned: true }, error: null } });
+  assertEquals(banned.reply, GENERIC);
+  assertEquals(banned.named("generateLink"), []);
+  assert(banned.calls.some((c) => c[0] === "from" && c[1] === "profiles"));
+  const unreadable = await logIn({ profileBan: { data: null, error: { message: "down" } } });
+  assertEquals(unreadable.reply.status, 500, "a ban that can't be read never lets anyone in");
+  assertEquals(unreadable.named("generateLink"), []);
+  const noProfile = await logIn({ profileBan: { data: null, error: null } });
+  assertEquals(noProfile.reply.status, 200, "an account still setting up its profile can log in");
 });
 
 Deno.test("login-with-code: a ban that has ended does not stop a log-in", async () => {
