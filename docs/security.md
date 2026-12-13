@@ -142,8 +142,8 @@ means "trusted": always ask what a stranger with a fresh account could read or w
   fallback (builds without the keychain module keep nothing). Deleted when the account is made, when
   sign-up is closed, as soon as the account is made, when anyone signs in, after a day (on the next read),
   and unread on a fresh install (the keychain outlives a deleted app). An Apple or Google one reopens only for its account.
-  The password is kept because the account can't be made without it; the checked code counts only
-  while complete-signup still accepts it (30 minutes), else the password screen and a new code come first.
+  No password is kept: since 2026-12-13 accounts have none. Only the answers typed so far, and the
+  checked code while complete-signup still accepts it (30 minutes); after that a new code comes first.
 - Show only what the server returned. Never build a photo address from a stored path yourself;
   ask the server for a signed URL.
 

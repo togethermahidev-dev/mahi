@@ -35,7 +35,7 @@ const isAfterSignUp = (stage: string) => (AFTER_SIGN_UP as readonly string[]).in
 /** One hour from the last time Mahi was opened, like Bump's. */
 export const ONBOARDING_CLOCK_MS = 60 * 60 * 1000;
 
-/** Every stage, in order. Apple and Google accounts have no email, password or code screens. */
+/** Every stage, in order. Apple and Google accounts have no email or code screens. */
 export function onboardingStages(social: boolean): OnboardingStage[] {
   // A step that is both a sign-up screen and a setup step is listed once, as the setup step.
   return [...signUpSteps(social).filter((s) => !isAfterSignUp(s)), ...AFTER_SIGN_UP];
