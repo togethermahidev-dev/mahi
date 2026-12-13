@@ -564,3 +564,35 @@ export function CheckIcon({ size, color }: IconProps) {
     </Svg>
   );
 }
+
+function ThumbsUpDrawing({ size, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"
+        stroke={color}
+        strokeWidth={STROKE.s2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** Sign-up's "Hold tight…" picture: the phone's own thumbs up, else the drawing. */
+export function ThumbsUpIcon(props: IconProps) {
+  return (
+    <NativeIcon icon="thumbsUp" {...props}>
+      <ThumbsUpDrawing {...props} />
+    </NativeIcon>
+  );
+}
+
+/** The tick on the right code: the phone's own, else the drawn tick. */
+export function TickIcon(props: IconProps) {
+  return (
+    <NativeIcon icon="tick" {...props}>
+      <CheckIcon {...props} />
+    </NativeIcon>
+  );
+}

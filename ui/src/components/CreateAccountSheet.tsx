@@ -13,58 +13,54 @@ import {
   Keyboard,
   Linking,
   useWindowDimensions,
+  type KeyboardTypeOptions,
   type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
+import Reanimated, { useReducedMotion } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
 import { sendOTP, verifyOTP, clearOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
-import { sanitiseOtp, codeTimes } from '@/lib/otpCode';
-import { completeSignup } from '@/api/auth';
+import { sanitiseOtp } from '@/lib/otpCode';
+import { completeSignup, signInWithToken } from '@/api/auth';
 import OtpCodeInput from '@/components/OtpCodeInput';
 import KeyboardInset, { useKeyboardOpen } from '@/components/KeyboardInset';
+import {
+  CodeQuestion,
+  HoldTight,
+  ResendLink,
+  TextButton,
+  TickTile,
+  stepText,
+  useCodeClock,
+} from '@/components/SignInPieces';
 import { useFeedStore, useInviteStore, useSignUpStore, useTagStore, useUserStore } from '@/store';
 import { getProfile } from '@/api';
 import { invitePreviewLine, typedInvite } from '@/lib/inviteLink';
 import { appleName } from '@/lib/appleSignIn';
 import { useAuthStore } from '@/store/authStore';
+import { authErrorText, displayNameProblem, MIN_AGE, usernameProblem } from '@/lib/account';
 import {
-  getPasswordStrength,
-  MIN_PASSWORD_LENGTH,
-  PASSWORD_HINT,
-  PASSWORD_RULES,
-  type Strength,
-} from '@/lib/password';
-import {
-  authErrorText,
-  dateOfBirthIso,
-  dateOfBirthProblem,
-  displayNameProblem,
-  MIN_AGE,
-  usernameProblem,
-  WEAK_PASSWORD_MESSAGE,
-} from '@/lib/account';
-import {
-  dobDigits,
-  dobFromDigits,
-  dobShown,
-  isFullDob,
+  ageProblem,
+  isFullAge,
   signUpSteps,
   stepAfter,
   stepBefore,
-  typedDob,
+  stepKeyboard,
+  typedAge,
   ukLocal,
   ukNumber,
   type SignUpStep,
 } from '@/lib/signUpSteps';
 import { endOnboarding, trackOnboarding } from '@/lib/onboardingTracker';
 import { clearSignUp, loadSignUp, resumeAt, saveSignUp } from '@/lib/signUpResume';
+import { markSetupOwed } from '@/lib/setupSteps';
+import { stepEntering, stepExiting } from '@/onboarding/motion';
 import { sitePageUrl } from '@/lib/mahiLinks';
 import { reportAuthError } from '@/lib/authReport';
 import { Sentry, reportError } from '@/lib/sentry';
 import { posthog } from '@/lib/posthog';
 import { env } from '@/lib/env';
-import { FIELD_TEXT, GLYPH, LETTERING, STEP_FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
+import { GLYPH, LETTERING, TYPOGRAPHY } from '@/constants/typography';
 import {
   COLORS,
   ALPHA,
@@ -72,6 +68,7 @@ import {
   OFFSET,
   RADIUS,
   SIGN_UP_STICKER,
+  SIGN_UP_TILES,
   SIZE,
   SPACE,
   SPRING,
@@ -94,27 +91,13 @@ const GOALS = [
 ];
 const HIT_SLOP = { top: OFFSET.o8, bottom: OFFSET.o8, left: OFFSET.o8, right: OFFSET.o8 };
 
-/** A small text button under a screen's answer. */
-function TextButton({
-  label,
-  colour,
-  onPress,
-}: {
-  label: string;
-  colour: string;
-  onPress: () => void;
-}): React.JSX.Element {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
-      accessibilityRole="button"
-      hitSlop={HIT_SLOP}
-    >
-      <Text style={[styles.textButtonLabel, { color: colour }]}>{label}</Text>
-    </Pressable>
-  );
-}
+/** The phone's keyboard for each typing screen (signUpSteps.stepKeyboard). */
+const KEYBOARD_TYPE: Record<'letters' | 'number' | 'phone' | 'email', KeyboardTypeOptions> = {
+  letters: 'default',
+  number: 'number-pad',
+  phone: 'phone-pad',
+  email: 'email-address',
+};
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 interface Props {
@@ -122,24 +105,32 @@ interface Props {
   onDismiss: () => void;
   onAuthComplete: () => void;
   /**
-   * Set for a new Apple or Google account (already signed in, no profile yet): sign-up starts at
-   * the name screen, skips email, password and code, and saves the profile for this account.
-   * Closing it signs out (the caller does that in onDismiss).
+   * Set for a new Apple or Google account (already signed in, no profile yet): sign-up skips the
+   * email and the code, and its last screen saves the profile for this account. Closing it signs
+   * out (the caller does that in onDismiss).
    */
   socialUserId?: string;
   /** Which one made that account, for the sign-up count. */
   socialProvider?: 'apple' | 'google' | null;
 }
 
+/** "Hold tight…" is on screen: whether the code has gone, and whether the picture has left. */
+type Holding = { sent: boolean; heroGone: boolean };
+
 // ─── Component ───────────────────────────────────────────────────────────────
 /**
- * Sign-up, one question per full screen, like Bump's (owner, 2026-12-13: "full screen step views
- * where the field is not boxes and also auto selected for them to type"). A small question, the
- * answer huge and centred with no box, selected as the screen opens so the keyboard is up. The
- * keyboard's return key moves on; the code and the date of birth move on by themselves once
- * complete; only the number, goals and last screens have a button. A MAHI sticker drifts between
- * screens. The order is src/lib/signUpSteps.ts; the lock-screen tracker follows each screen
- * (onboardingTracker.ts).
+ * Sign-up, one question per full screen, like Bump's (owner, 2026-12-13): a small question, the
+ * answer huge and centred with no box, its field selected as the screen opens so the keyboard is
+ * up, the keyboard's type changing with the screen. Each question leaves upward as the next rises
+ * in (onboarding/motion.ts). The order is src/lib/signUpSteps.ts: name, username, display name,
+ * age, phone number, goals, email, then the emailed code. No password (owner, 2026-12-13).
+ *
+ * The return key moves on; the age moves on by itself after two digits; only the number and goals
+ * screens have a button. After the email: "Hold tight…" while the code is emailed, then the code
+ * screen, whose typed or filled-in digits drop in as Mahi-blue tiles. The right code makes the
+ * account (complete-signup, then its one-time token for the session), a tick pops, the profile is
+ * saved and the setup screens are owed (setupSteps.ts). A MAHI sticker drifts between screens.
+ * The lock-screen tracker follows each screen (onboardingTracker.ts).
  */
 export default function CreateAccountSheet({
   visible,
@@ -169,17 +160,16 @@ export default function CreateAccountSheet({
 
   // ── UI state (local) ───────────────────────────────────────────────────────
   const [step, setStep] = useState<SignUpStep>(firstStep);
-  // The screen for typing an invite code, opened from the email screen (not one of the steps).
+  // The screen for typing an invite code, opened from the first screen (not one of the steps).
   const [typingInvite, setTypingInvite] = useState(false);
   const atStart = step === firstStep && !typingInvite;
   // An invite the app was opened with, or one typed in. Claimed after sign-up.
   const invitePreview = useInviteStore((s) => s.preview);
   const pendingInvite = useInviteStore((s) => s.pendingToken);
   const inviteChecked = useInviteStore((s) => s.previewChecked);
-  // The invite the card on the first screen has said (email, or name for Apple and Google): who
-  // sent it and that you'll follow each other. Creating the account with it shown is the yes to
-  // it, so it's claimed once the profile is saved. Any other invite is asked about after sign-up
-  // (InviteConfirmSheet).
+  // The invite the card on the first screen has said: who sent it and that you'll follow each
+  // other. Creating the account with it shown is the yes to it, so it's claimed once the profile is
+  // saved. Any other invite is asked about after sign-up (InviteConfirmSheet).
   const inviteOnCard = invitePreview?.open && atStart ? pendingInvite : null;
   const shownInvite = useRef<string | null>(null);
   useEffect(() => {
@@ -188,29 +178,29 @@ export default function CreateAccountSheet({
   const [codeInput, setCodeInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
-  // The code, in one field; the digits are drawn from it
+  // The code, in one field; the tiles are drawn from it
   const [otp, setOtp] = useState('');
-  // Code verified on the code screen — complete-signup checks it again before creating the account.
+  // The code verify-otp passed, and when: complete-signup checks it again as it makes the account.
   const [enteredCode, setEnteredCode] = useState('');
   const [codeAt, setCodeAt] = useState<number | null>(null);
+  // "Hold tight…" while the code is emailed, and the tick on the right code.
+  const [holding, setHolding] = useState<Holding | null>(null);
+  const [ticking, setTicking] = useState(false);
+  const tickGone = useRef<(() => void) | null>(null);
   // A sign-up left half-way reopens where it was (signUpResume.ts). Nothing shows until it's been
   // looked for, so the first screen never swaps for the saved one.
   const [ready, setReady] = useState(false);
   const lookedFor = useRef(false);
-  // The saved screen, when its code had run out: gone back to once a new code is checked.
-  const resumeThen = useRef<SignUpStep | null>(null);
   // The account is made: nothing more is saved.
   const finished = useRef(false);
   // The field of the screen on show (the first one on the name screen).
   const fieldRef = useRef<TextInputInstance>(null);
   const lastNameRef = useRef<TextInputInstance>(null);
 
-  // Code screen — countdown timer & resend cooldown
-  const [secondsLeft, setSecondsLeft] = useState(600);
-  const [resendReady, setResendReady] = useState(false);
+  // Code screen: when the code went (the countdown to a new one runs from it)
   const [codeSentAt, setCodeSentAt] = useState<number | null>(null);
+  const clock = useCodeClock(step === 'code' ? codeSentAt : null);
 
   // Username screen — availability
   const [usernameStatus, setUsernameStatus] = useState<
@@ -226,17 +216,14 @@ export default function CreateAccountSheet({
 
   // ── Zustand form state ─────────────────────────────────────────────────────
   const {
-    email,
-    password,
     firstName,
     lastName,
-    dobDD,
-    dobMM,
-    dobYYYY,
-    contactNumber,
     username,
     displayName,
+    age,
+    contactNumber,
     fitnessGoals,
+    email,
     setField,
     toggleGoal,
     reset: resetForm,
@@ -257,8 +244,8 @@ export default function CreateAccountSheet({
   // ── A sign-up left half-way reopens at its screen ──────────────────────────
   // (owner, 2026-12-13: the lock-screen card and the Dynamic Island open Mahi "at the onboarding
   // step they were in"; so does opening Mahi again). The code screen reopens only while its code
-  // still works; past the code, a code that's run out reopens the password screen first, with the
-  // field empty (the typed password is kept only while a code still counts).
+  // still works (or with a checked code the account can still be made with); otherwise the email
+  // screen, where Next sends a new code.
   useEffect(() => {
     if (!visible || lookedFor.current) return;
     lookedFor.current = true;
@@ -266,22 +253,18 @@ export default function CreateAccountSheet({
     void (async () => {
       try {
         const saved = await loadSignUp();
-        const sentAt = saved && !social ? await reusableSentAt(saved.form.email, Date.now()) : null;
+        const sentAt =
+          saved && !social ? await reusableSentAt(saved.form.email, Date.now(), 'signup') : null;
         if (!live) return;
         const at = saved ? resumeAt(saved, socialUserId ?? null, Date.now(), sentAt) : null;
         if (saved && at) {
-          // The password goes back only while its code still counts; otherwise the field is
-          // empty and the stored copy is replaced at the save below.
-          useSignUpStore.setState({
-            ...saved.form,
-            password: at.keepPassword ? saved.password : '',
-          });
+          useSignUpStore.setState({ ...saved.form });
           if (at.keepCode) {
             setEnteredCode(saved.code);
+            setOtp(saved.code);
             setCodeAt(saved.codeAt);
           }
           if (at.step === 'code') setCodeSentAt(sentAt);
-          resumeThen.current = at.then;
           setStep(at.step);
         } else if (saved) {
           void clearSignUp();
@@ -311,18 +294,15 @@ export default function CreateAccountSheet({
         userId: socialUserId ?? null,
         savedAt: Date.now(),
         form: {
-          email: f.email,
           firstName: f.firstName,
           lastName: f.lastName,
-          dobDD: f.dobDD,
-          dobMM: f.dobMM,
-          dobYYYY: f.dobYYYY,
-          contactNumber: f.contactNumber,
           username: f.username,
           displayName: f.displayName,
+          age: f.age,
+          contactNumber: f.contactNumber,
           fitnessGoals: f.fitnessGoals,
+          email: f.email,
         },
-        password: social ? '' : f.password,
         code: enteredCode,
         codeAt,
       });
@@ -336,33 +316,36 @@ export default function CreateAccountSheet({
 
   // ── Each screen opens with its field selected, so the keyboard is ready ────
   // (autoFocus on each field does the same as it appears; this also covers coming back to a
-  // screen). The goals screen has no field: the keyboard goes away there.
+  // screen). Goals, "Hold tight…" and the tick have no field: the keyboard goes away there.
+  const noField = holding != null || ticking || (stepKeyboard(step) === 'none' && !typingInvite);
   useEffect(() => {
     if (!visible || !ready) return;
-    if ((step === 'goals' || step === 'accountable') && !typingInvite) Keyboard.dismiss();
+    if (noField) Keyboard.dismiss();
     else fieldRef.current?.focus();
-  }, [visible, ready, step, typingInvite]);
+  }, [visible, ready, step, typingInvite, noField]);
 
   // ── The lock-screen tracker follows each screen ───────────────────────────
   useEffect(() => {
     if (visible && ready) trackOnboarding(step, social);
   }, [visible, ready, step, social]);
 
-  // ── Countdown timer (runs from when the current code was sent) ────────────
-  useEffect(() => {
-    if (step !== 'code' || codeSentAt === null) return;
-    const { secondsLeft: left, resendInMs } = codeTimes(codeSentAt, Date.now());
-    setSecondsLeft(left);
-    setResendReady(resendInMs === 0);
-    const countdown = setInterval(() => {
-      setSecondsLeft(codeTimes(codeSentAt, Date.now()).secondsLeft);
-    }, 1000);
-    const resendTimer = setTimeout(() => setResendReady(true), resendInMs);
-    return () => {
-      clearInterval(countdown);
-      clearTimeout(resendTimer);
-    };
-  }, [step, codeSentAt]);
+  // ── "Hold tight…" gives way to the code once the email has gone and the picture has left ──
+  const holdRef = useRef<Holding | null>(null);
+  const setHold = (next: Holding | null) => {
+    holdRef.current = next;
+    setHolding(next);
+  };
+  const holdPartDone = (part: keyof Holding) => {
+    const was = holdRef.current;
+    if (!was) return;
+    const now = { ...was, [part]: true };
+    if (now.sent && now.heroGone) {
+      setHold(null);
+      setStep('code');
+    } else {
+      setHold(now);
+    }
+  };
 
   // ── Username availability (real query against profiles table) ─────────────
   useEffect(() => {
@@ -390,11 +373,11 @@ export default function CreateAccountSheet({
       if (nextWhenChecked.current) {
         nextWhenChecked.current = false;
         if (status !== 'taken') {
-          setStep((s) => (s === 'username' ? (stepAfter(signUpSteps(false), s) ?? s) : s));
+          setStep((s) => (s === 'username' ? (stepAfter(steps, s) ?? s) : s));
         }
       }
     }, 500);
-  }, [username]);
+  }, [username, steps]);
 
   // ── Email-exists check (debounced, non-blocking UX hint) ──────────────────
   useEffect(() => {
@@ -419,28 +402,20 @@ export default function CreateAccountSheet({
     }, 700);
   }, [email]);
 
-  // ── OTP input handler ──────────────────────────────────────────────────────
-  // Typed, pasted or autofilled: once the whole code is in, check it (pass the
-  // code directly to avoid stale state).
-  const handleOtpChange = (raw: string) => {
-    const code = sanitiseOtp(raw, OTP_LENGTH);
-    setOtp(code);
-    if (code.length === OTP_LENGTH) checkCode(code);
-  };
-
   // ── Reset everything on close ──────────────────────────────────────────────
   const handleDismiss = useCallback(() => {
     setStep(firstStep);
     setTypingInvite(false);
     setError('');
     setLoading(false);
-    setShowPassword(false);
     setOtp('');
     setEnteredCode('');
     setCodeAt(null);
+    holdRef.current = null;
+    setHolding(null);
+    setTicking(false);
     setUsernameStatus('idle');
     nextWhenChecked.current = false;
-    resumeThen.current = null;
     setEmailExists(false);
     // Closed: nothing is kept to reopen, and the lock-screen tracker ends. (An Apple or Google
     // sign-up stays on its first screen while the sign-out finishes, never a blank one.)
@@ -452,17 +427,91 @@ export default function CreateAccountSheet({
     onDismiss();
   }, [onDismiss, resetForm, firstStep, social]);
 
+  // What's wrong with the username, or null (checked on its screen and again at the end).
+  const usernameStepProblem = (): string | null => {
+    if (!username.trim()) return 'Username is required.';
+    const problem = usernameProblem(username);
+    if (problem) return problem;
+    return usernameStatus === 'taken' ? 'That username is already taken.' : null;
+  };
+
+  // Everything the account needs, checked once more before it is made.
+  const answersProblem = (): string | null =>
+    (!firstName.trim() || !lastName.trim() ? 'First and last name are required.' : null) ??
+    usernameStepProblem() ??
+    displayNameProblem(displayName) ??
+    ageProblem(age) ??
+    (fitnessGoals.length === 0 ? 'Select at least one fitness goal.' : null);
+
+  // ── Saving the profile: the account exists and is signed in ───────────────
+  const saveProfile = async (userId: string) => {
+    // The setup screens after sign-up are owed to this account, marked before the app moves on.
+    await markSetupOwed(userId).catch((e) =>
+      reportError(e, { flow: 'signup', action: 'markSetupOwed', level: 'warning' })
+    );
+
+    // The invite the card showed is said yes to before the profile exists, so the claim (which
+    // waits for the profile) goes ahead as soon as it's saved.
+    if (shownInvite.current) useInviteStore.getState().confirm(shownInvite.current);
+
+    // auth.uid() is set via RLS. The number is moved into profile_private by the database and may
+    // be empty.
+    const { error: profileError } = await supabase.from('profiles').insert({
+      id: userId,
+      username: username.trim().toLowerCase(),
+      display_name: displayName.trim() || null,
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      contact_number: ukNumber(contactNumber),
+      fitness_goals: fitnessGoals.length > 0 ? fitnessGoals : null,
+    });
+    if (profileError)
+      throw new Error('Profile save failed: ' + profileError.message, { cause: profileError });
+
+    // Signing in already started loading the profile, before it existed. Load it again now it's
+    // saved, so the camera and the invite claim (which waits for it) can go ahead.
+    const { data: savedProfile, error: reloadError } = await getProfile(userId);
+    if (reloadError) {
+      reportError(reloadError, { flow: 'signup', action: 'reloadProfile' });
+    } else if (savedProfile) {
+      useUserStore.getState().setProfile(savedProfile);
+      useFeedStore.getState().sync(true);
+      useTagStore.getState().syncOpenTags();
+    }
+
+    // Track completed sign-up — fitness_goals is used in PostHog dashboards. `joined_via` splits
+    // the two paths (Maximus, 2026-10-07): an invite from a mate, or downloaded alone.
+    const joinedVia = useInviteStore.getState().pendingToken ? 'invite' : 'self';
+    posthog.capture('signup_completed', {
+      fitness_goals: fitnessGoals,
+      joined_via: joinedVia,
+      method: social ? (socialProvider ?? 'apple') : 'email',
+      $set_once: { joined_via: joinedVia },
+    });
+    Sentry.addBreadcrumb({ category: 'signup', message: 'Account created', level: 'info' });
+    // Email: the code is spent. Apple or Google: the form held this account's details, so it's
+    // cleared. Nothing is kept to reopen.
+    finished.current = true;
+    await clearSignUp();
+    if (social) resetForm();
+    else await clearOTP();
+
+    // onAuthStateChange in App.tsx moves the app on; onAuthComplete plays the exit.
+    onAuthComplete();
+  };
+
   // ── Moving between screens ─────────────────────────────────────────────────
   const forward = () => {
     const next = stepAfter(steps, step);
-    if (!next) return;
     setError('');
-    setStep(next);
+    if (next) setStep(next);
+    // An Apple or Google account's last screen saves the profile.
+    else if (social) void finishSocial();
   };
 
   // Back one screen; on the first, close (an Apple or Google account signs out there).
   const handleBack = () => {
-    if (loading) return;
+    if (loading || holding || ticking) return;
     setError('');
     if (typingInvite) {
       setTypingInvite(false);
@@ -475,19 +524,10 @@ export default function CreateAccountSheet({
 
   // ── Step handlers ──────────────────────────────────────────────────────────
 
-  // Password → code: send the code
+  // Email → "Hold tight…" → code: send the code
   const sendCode = async () => {
     if (!email.trim()) {
       setError('Email is required.');
-      return;
-    }
-    if (!password.trim()) {
-      setError('Password is required.');
-      return;
-    }
-    // One rule, said the same way as the hint under the field.
-    if (password.length < MIN_PASSWORD_LENGTH || getPasswordStrength(password) === 'low') {
-      setError(WEAK_PASSWORD_MESSAGE);
       return;
     }
     setError('');
@@ -496,19 +536,24 @@ export default function CreateAccountSheet({
       // Back then Next (or closing and reopening) with the same email: the code already sent
       // still works, so go back to it. Asking again inside a minute is refused by the server
       // and would leave the user stuck here; after that it would cancel the code they have.
-      const sentAt = await reusableSentAt(email, Date.now());
+      const sentAt = await reusableSentAt(email, Date.now(), 'signup');
       if (sentAt != null) {
         posthog.capture('signup_otp_reused');
         setCodeSentAt(sentAt);
         setStep('code');
         return;
       }
-      await sendOTP(email.trim());
+      setHold({ sent: false, heroGone: false });
+      await sendOTP(email.trim(), 'signup');
       Sentry.addBreadcrumb({ category: 'signup', message: 'OTP sent', level: 'info' });
       posthog.capture('signup_otp_sent');
       setCodeSentAt(Date.now());
-      setStep('code');
+      setOtp('');
+      setEnteredCode('');
+      setCodeAt(null);
+      holdPartDone('sent');
     } catch (e: any) {
+      setHold(null);
       reportAuthError(e, 'signup', 'send_otp');
       setError(authErrorText(e?.message, 'send-code'));
     } finally {
@@ -516,16 +561,58 @@ export default function CreateAccountSheet({
     }
   };
 
-  // Code → name: the server checks the code now (verify-otp); complete-signup checks it again on
-  // the last screen before creating the account. codeOverride used by auto-advance (avoids stale
-  // otp state after setOtp).
-  const checkCode = async (codeOverride?: string) => {
-    const code = codeOverride ?? otp;
-    if (code.length < OTP_LENGTH) {
-      setError(`Enter the ${OTP_LENGTH}-digit code.`);
+  // The tick pops; resolves once it has left (or after its time, should the motion not report).
+  const showTick = (): Promise<void> =>
+    new Promise((resolve) => {
+      const fallback = setTimeout(
+        () => resolve(),
+        SIGN_UP_TILES.tickHoldMs + SIGN_UP_TILES.leaveMs + SIGN_UP_TILES.leaveMs
+      );
+      tickGone.current = () => {
+        clearTimeout(fallback);
+        resolve();
+      };
+      setTicking(true);
+    });
+
+  // A checked code makes the account: complete-signup answers with a one-time token, traded for
+  // the session; then the profile is saved. A failure stays on the code screen with Try again
+  // (the checked code still counts for 30 minutes).
+  const finishSignUp = async (code: string) => {
+    const problem = answersProblem();
+    if (problem) {
+      setError(problem);
       return;
     }
+    setError('');
+    setLoading(true);
+    const tickLeft = showTick();
+    try {
+      const { token_hash } = await completeSignup(email.trim().toLowerCase(), code, Number(age));
+      // The account exists: the saved sign-up and code have done their job.
+      finished.current = true;
+      await clearSignUp();
+      await tickLeft;
+      const { userId } = await signInWithToken(token_hash);
+      await saveProfile(userId);
+    } catch (e: any) {
+      setTicking(false);
+      reportAuthError(e, 'signup', 'create_account');
+      setError(authErrorText(e?.message, 'create'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // The whole code is in: the server checks it (verify-otp), then the account is made with it.
+  const checkCode = async (code: string) => {
     if (loading) return;
+    // Anything wrong with the answers is said before the code is used up.
+    const problem = answersProblem();
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setError('');
     setLoading(true);
     try {
@@ -535,30 +622,42 @@ export default function CreateAccountSheet({
       setCodeAt(Date.now());
       Sentry.addBreadcrumb({ category: 'signup', message: 'OTP verified', level: 'info' });
       posthog.capture('signup_otp_verified');
-      // Reopened after the saved code ran out: back to the screen it was left on.
-      setStep(resumeThen.current ?? 'name');
-      resumeThen.current = null;
     } catch (e: any) {
       posthog.capture('signup_otp_rejected');
       reportAuthError(e, 'signup', 'verify_otp');
       setError(authErrorText(e?.message, 'check-code'));
       setOtp('');
-      fieldRef.current?.focus();
-    } finally {
       setLoading(false);
+      fieldRef.current?.focus();
+      return;
     }
+    await finishSignUp(code);
   };
 
-  // Resend OTP
+  // Typed, pasted or filled in from Mail: once the whole code is in, check it.
+  const handleOtpChange = (raw: string) => {
+    const code = sanitiseOtp(raw, OTP_LENGTH);
+    setOtp(code);
+    setError('');
+    if (enteredCode) {
+      setEnteredCode('');
+      setCodeAt(null);
+    }
+    if (code.length === OTP_LENGTH) void checkCode(code);
+  };
+
+  // A new code, once the countdown allows
   const handleResend = async () => {
-    if (!resendReady) return;
+    if (loading || clock.resendInMs > 0) return;
     setError('');
     setLoading(true);
     try {
-      await sendOTP(email.trim());
+      await sendOTP(email.trim(), 'signup');
       setOtp('');
       setEnteredCode('');
+      setCodeAt(null);
       setCodeSentAt(Date.now());
+      fieldRef.current?.focus();
     } catch (e: any) {
       reportAuthError(e, 'signup', 'resend_otp');
       setError(authErrorText(e?.message, 'send-code'));
@@ -567,41 +666,42 @@ export default function CreateAccountSheet({
     }
   };
 
-  // What's wrong with the username, or null (checked on its screen and again at the end).
-  const usernameStepProblem = (): string | null => {
-    if (!username.trim()) return 'Username is required.';
-    const problem = usernameProblem(username);
-    if (problem) return problem;
-    return usernameStatus === 'taken' ? 'That username is already taken.' : null;
+  // An Apple or Google account: the last screen saves the profile (the account exists already).
+  const finishSocial = async () => {
+    if (!socialUserId || loading) return;
+    const problem = answersProblem();
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    // Still checking: the username screen's note says so; wait for it.
+    if (usernameStatus === 'checking') return;
+    setError('');
+    setLoading(true);
+    try {
+      await saveProfile(socialUserId);
+    } catch (e: any) {
+      reportAuthError(e, 'signup', 'create_account');
+      setError(authErrorText(e?.message, 'create'));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // The button under every screen: check this screen's answer, then move on.
+  // The return key, or the button under the screen: check this screen's answer, then move on.
   const handleNext = () => {
-    if (loading) return;
+    if (loading || holding || ticking) return;
     if (typingInvite) {
       setTypingInvite(false);
       return;
     }
     setError('');
     switch (step) {
-      case 'email':
-        if (!email.trim()) return setError('Email is required.');
-        return forward();
-      case 'password':
-        return void sendCode();
-      case 'code':
-        return void checkCode();
       case 'name':
         if (!firstName.trim() || !lastName.trim()) {
           return setError('First and last name are required.');
         }
         return forward();
-      case 'birthday': {
-        // 13 or older; complete-signup checks it again.
-        const problem = dateOfBirthProblem({ dd: dobDD, mm: dobMM, yyyy: dobYYYY });
-        if (problem) return setError(problem);
-        return forward();
-      }
       case 'username': {
         const problem = usernameStepProblem();
         if (problem) return setError(problem);
@@ -617,11 +717,21 @@ export default function CreateAccountSheet({
         if (problem) return setError(problem);
         return forward();
       }
+      case 'age': {
+        // 13 or older; complete-signup checks it again.
+        const problem = ageProblem(age);
+        if (problem) return setError(problem);
+        return forward();
+      }
       case 'goals':
         if (fitnessGoals.length === 0) return setError('Select at least one fitness goal.');
         return forward();
-      case 'accountable':
-        return void handleCreateAccount();
+      case 'email':
+        return void sendCode();
+      case 'code':
+        if (enteredCode) return void finishSignUp(enteredCode);
+        if (otp.length === OTP_LENGTH) return void checkCode(otp);
+        return setError(`Enter the ${OTP_LENGTH}-digit code.`);
       default:
         // The number is optional.
         return forward();
@@ -635,153 +745,36 @@ export default function CreateAccountSheet({
     );
   };
 
-  // Last screen: create the account
-  const handleCreateAccount = async () => {
-    const nameProblem = usernameStepProblem() ?? displayNameProblem(displayName);
-    if (nameProblem) {
-      setError(nameProblem);
-      return;
-    }
-    // Still checking: the username screen's note says so; wait for it.
-    if (usernameStatus === 'checking') return;
-    if (fitnessGoals.length === 0) {
-      setError('Select at least one fitness goal.');
-      return;
-    }
-    if (!social && enteredCode.length < OTP_LENGTH) {
-      setError('Go back and enter the code from your email again.');
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      const dob = dateOfBirthIso({ dd: dobDD, mm: dobMM, yyyy: dobYYYY });
-      let userId: string;
-      if (socialUserId) {
-        // Signed in with Apple or Google already: only the profile is left to save.
-        userId = socialUserId;
-      } else {
-        // 1. Create the confirmed auth user server-side. complete-signup only
-        //    does so for a code verify-otp accepted in the last 30 minutes; an
-        //    expired one surfaces here as the thrown error message.
-        await completeSignup(email.trim().toLowerCase(), password, enteredCode, dob);
-        // The account exists: the saved password and code have done their job.
-        finished.current = true;
-        await clearSignUp();
-
-        // 2. Sign in to obtain a session
-        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-          email: email.trim().toLowerCase(),
-          password,
-        });
-        if (signInError || !signInData.session) {
-          throw new Error(signInError?.message ?? 'Sign in failed.');
-        }
-        userId = signInData.session.user.id;
-      }
-
-      // The invite the card showed is said yes to before the profile exists, so the claim (which
-      // waits for the profile) goes ahead as soon as it's saved.
-      if (shownInvite.current) useInviteStore.getState().confirm(shownInvite.current);
-
-      // 3. Insert profile row (auth.uid() is now set via RLS). The date of birth and number are
-      //    moved into profile_private by the database; the number may be empty.
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: userId,
-        username: username.trim().toLowerCase(),
-        display_name: displayName.trim() || null,
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
-        date_of_birth: dob,
-        contact_number: ukNumber(contactNumber),
-        fitness_goals: fitnessGoals.length > 0 ? fitnessGoals : null,
-      });
-      if (profileError)
-        throw new Error('Profile save failed: ' + profileError.message, { cause: profileError });
-
-      // Signing in (step 2) already started loading the profile, before it existed. Load it again
-      // now it's saved, so the camera and the invite claim (which waits for it) can go ahead.
-      const { data: savedProfile, error: reloadError } = await getProfile(userId);
-      if (reloadError) {
-        reportError(reloadError, { flow: 'signup', action: 'reloadProfile' });
-      } else if (savedProfile) {
-        useUserStore.getState().setProfile(savedProfile);
-        useFeedStore.getState().sync(true);
-        useTagStore.getState().syncOpenTags();
-      }
-
-      // 4. Track completed sign-up — fitness_goals is used in PostHog dashboards. `joined_via`
-      //    splits the two paths (Maximus, 2026-10-07): an invite from a mate, or downloaded alone.
-      const joinedVia = useInviteStore.getState().pendingToken ? 'invite' : 'self';
-      posthog.capture('signup_completed', {
-        fitness_goals: fitnessGoals,
-        joined_via: joinedVia,
-        method: social ? (socialProvider ?? 'apple') : 'email',
-        $set_once: { joined_via: joinedVia },
-      });
-      Sentry.addBreadcrumb({ category: 'signup', message: 'Account created', level: 'info' });
-      // Email: the code is spent. Apple or Google: the form held this account's details, so it's
-      // cleared. Nothing is kept to reopen.
-      finished.current = true;
-      await clearSignUp();
-      if (social) resetForm();
-      else await clearOTP();
-
-      // 5. onAuthStateChange in App.tsx fires from signInWithPassword above,
-      //    switching to CameraScreen. onAuthComplete triggers the exit animation.
-      onAuthComplete();
-    } catch (e: any) {
-      reportAuthError(e, 'signup', 'create_account');
-      setError(authErrorText(e?.message, 'create'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // ── Derived values ────────────────────────────────────────────────────────
-  const strength = getPasswordStrength(password);
-  const strengthColour = strength === 'high' ? green : strength === 'medium' ? amber : red;
-  const strengthLabel = strength === 'high' ? 'High' : strength === 'medium' ? 'Medium' : 'Low';
-
   const atIndex = email.indexOf('@');
   const showPills = atIndex !== -1 && email.slice(atIndex + 1).length <= 1;
   const localPart = atIndex !== -1 ? email.slice(0, atIndex + 1) : email + '@';
 
-  // The date of birth is typed on the number pad and shown as DD / MM / YYYY; a whole valid date
-  // moves on by itself (the number pad has no return key).
-  const dob = dobDigits({ dd: dobDD, mm: dobMM, yyyy: dobYYYY });
-  const setDob = (typed: string) => {
-    const digits = typedDob(typed);
-    const parts = dobFromDigits(digits);
-    setField('dobDD', parts.dd);
-    setField('dobMM', parts.mm);
-    setField('dobYYYY', parts.yyyy);
+  // The age is typed on the number pad; two digits move on by themselves (no return key there).
+  const setAgeTyped = (typed: string) => {
+    const digits = typedAge(typed);
+    setField('age', digits);
     setError('');
-    if (!isFullDob(digits)) return;
-    const problem = dateOfBirthProblem(parts);
+    if (!isFullAge(digits)) return;
+    const problem = ageProblem(digits);
     if (problem) setError(problem);
     else forward();
   };
 
-  const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-  const secs = String(secondsLeft % 60).padStart(2, '0');
-
-  // Only these screens have a button: the number pad has no return key, and goals and the last
-  // screen have no field. Everywhere else the keyboard's return key moves on.
-  // The date of birth gets one too once it's whole (come back to, or reopened): typing moves on
-  // only as the last digit goes in.
+  // Only these screens have a button: the number pad has no return key, and goals has no field.
+  // The age gets one too once it's whole (come back to, or reopened): typing moves on only as the
+  // second digit goes in. Everywhere else the keyboard's return key moves on.
+  const lastStep = stepAfter(steps, step) == null;
   const hasButton =
     !typingInvite &&
-    (step === 'number' ||
-      step === 'goals' ||
-      step === 'accountable' ||
-      (step === 'birthday' && isFullDob(dob)));
-  const buttonLabel =
-    step === 'accountable'
-      ? 'Create account'
-      : step === 'number' && !contactNumber.trim()
-        ? 'Skip'
-        : 'Next';
+    holding == null &&
+    !ticking &&
+    (step === 'number' || step === 'goals' || (step === 'age' && isFullAge(age)));
+  const buttonLabel = lastStep
+    ? 'Create account'
+    : step === 'number' && !contactNumber.trim()
+      ? 'Skip'
+      : 'Next';
   // An invite from a link is still loading: no "Got an invite code?" until it has.
   const inviteLoading = !!pendingInvite && !codeInput && !inviteChecked;
 
@@ -808,21 +801,27 @@ export default function CreateAccountSheet({
   // ── Pieces every screen uses ───────────────────────────────────────────────
   // The question: small and centred, read out as the screen's heading.
   const question = (title: string) => (
-    <Text style={[styles.question, { color: text }]} accessibilityRole="header">
+    <Text style={[stepText.question, { color: text }]} accessibilityRole="header">
       {title}
     </Text>
   );
   // A short line under the answer.
   const note = (line: string, colour: string = muted) => (
-    <Text style={[styles.note, { color: colour }]}>{line}</Text>
+    <Text style={[stepText.note, { color: colour }]}>{line}</Text>
   );
 
-  // A screen's field: huge centred text on the page, no box, selected as the screen opens.
+  // A screen's field: huge centred text on the page, no box, selected as the screen opens, with
+  // the screen's own keyboard.
+  const keyboardFor = (s: SignUpStep): KeyboardTypeOptions => {
+    const kind = stepKeyboard(s);
+    return kind === 'none' || kind === 'code' ? 'default' : KEYBOARD_TYPE[kind];
+  };
   const field = {
-    style: [styles.field, { color: text }],
+    style: [stepText.field, { color: text }],
     placeholderTextColor: muted,
     selectionColor: COLORS.accent,
     keyboardAppearance: dark ? ('dark' as const) : ('light' as const),
+    keyboardType: keyboardFor(step),
     autoFocus: true,
     // Return moves on without closing the keyboard, so it stays up for the next screen.
     submitBehavior: 'submit' as const,
@@ -842,6 +841,30 @@ export default function CreateAccountSheet({
     </View>
   ) : null;
 
+  // The agreement: under the email, the last thing typed before the account is made (Apple and
+  // Google: on their first screen).
+  const terms = (
+    <Text style={[styles.termsNote, { color: muted }]}>
+      By continuing you agree to the{' '}
+      <Text
+        style={[styles.termsLink, { color: text }]}
+        onPress={() => openSitePage('terms')}
+        accessibilityRole="link"
+      >
+        Terms
+      </Text>{' '}
+      and{' '}
+      <Text
+        style={[styles.termsLink, { color: text }]}
+        onPress={() => openSitePage('privacy')}
+        accessibilityRole="link"
+      >
+        Privacy policy
+      </Text>
+      .
+    </Text>
+  );
+
   // ── The screens ────────────────────────────────────────────────────────────
   const inviteScreen = (
     <>
@@ -849,6 +872,7 @@ export default function CreateAccountSheet({
       <TextInput
         ref={fieldRef}
         {...field}
+        keyboardType="default"
         value={codeInput}
         onChangeText={(v) => {
           // A code, or a whole invite link pasted in.
@@ -872,151 +896,24 @@ export default function CreateAccountSheet({
     </>
   );
 
+  const holdScreen = (
+    <>
+      {question('Hold tight, we’re just checking it’s you…')}
+      {holding && !holding.heroGone ? (
+        <HoldTight onGone={() => holdPartDone('heroGone')} />
+      ) : (
+        <ActivityIndicator color={text} />
+      )}
+    </>
+  );
+
+  const tickScreen = <TickTile onGone={() => tickGone.current?.()} />;
+
   const screens: Record<SignUpStep, React.ReactNode> = {
-    email: (
-      <>
-        {inviteCard}
-        {question('What’s your email?')}
-        <TextInput
-          ref={fieldRef}
-          {...field}
-          value={email}
-          onChangeText={(v) => {
-            setField('email', v);
-            setError('');
-          }}
-          placeholder="you@email.com"
-          keyboardType="email-address"
-          textContentType="username"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="next"
-          accessibilityLabel="Email"
-        />
-        {/* Email domain suggestion pills */}
-        {showPills && (
-          <View style={styles.pillRow}>
-            {DOMAINS.map((domain) => (
-              <Pressable
-                key={domain}
-                style={({ pressed }) => [
-                  styles.pill,
-                  { borderColor: text },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => setField('email', localPart + domain)}
-                accessibilityRole="button"
-                accessibilityLabel={`Use @${domain}`}
-              >
-                <Text style={[styles.pillText, { color: text }]}>@{domain}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        {/* Email-exists hint (non-blocking) */}
-        {emailExists && note('Looks like you have an account — try logging in.', amber)}
-        {/* An invite typed in: its own screen, back here with return or the arrow */}
-        {!invitePreview && !inviteLoading ? (
-          <TextButton
-            label={codeInput ? 'Change the invite code' : 'Got an invite code?'}
-            colour={text}
-            onPress={() => {
-              setError('');
-              setTypingInvite(true);
-            }}
-          />
-        ) : null}
-      </>
-    ),
-    password: (
-      <>
-        {question('Make a password')}
-        {/* The email again, out of sight, so the phone saves the password with it (the email is
-            on the screen before). */}
-        <TextInput
-          value={email}
-          editable={false}
-          textContentType="username"
-          autoComplete="email"
-          style={styles.hiddenField}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-        <TextInput
-          ref={fieldRef}
-          {...field}
-          value={password}
-          onChangeText={(v) => {
-            setField('password', v);
-            setError('');
-          }}
-          placeholder="Password"
-          secureTextEntry={!showPassword}
-          textContentType="newPassword"
-          autoComplete="new-password"
-          passwordRules={PASSWORD_RULES}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="next"
-          accessibilityLabel="Password"
-        />
-        {/* The rule, from the start, so the hint and the check agree */}
-        {note(PASSWORD_HINT)}
-        {password.length > 0 && (
-          <View style={styles.strengthRow}>
-            {(['low', 'medium', 'high'] as Strength[]).map((lvl) => {
-              const levels: Record<Strength, number> = { low: 1, medium: 2, high: 3 };
-              const active = levels[strength!] >= levels[lvl];
-              return (
-                <View
-                  key={lvl}
-                  style={[
-                    styles.strengthSegment,
-                    { backgroundColor: active ? strengthColour : inputBg },
-                  ]}
-                />
-              );
-            })}
-            <Text style={[styles.strengthLabel, { color: strengthColour }]}>{strengthLabel}</Text>
-          </View>
-        )}
-        <TextButton
-          label={showPassword ? 'Hide password' : 'Show password'}
-          colour={text}
-          onPress={() => setShowPassword((p) => !p)}
-        />
-      </>
-    ),
-    code: (
-      <>
-        {question('Enter the code')}
-        <OtpCodeInput
-          ref={fieldRef}
-          value={otp}
-          onChange={handleOtpChange}
-          length={OTP_LENGTH}
-          textColor={text}
-          boxColor={muted}
-          autoFocus
-          bare
-        />
-        {note(`Sent to ${email}`)}
-        {note(
-          secondsLeft > 0 ? `Expires in ${mins}:${secs}` : 'Code expired — please resend',
-          secondsLeft < 60 ? red : muted
-        )}
-        {resendReady ? (
-          <TextButton label="Resend code" colour={text} onPress={handleResend} />
-        ) : (
-          note('Resend available in 1 min')
-        )}
-      </>
-    ),
     name: (
       <>
-        {/* Apple and Google accounts skip the email screen, so the invite is said here instead. */}
-        {social ? inviteCard : null}
+        {/* The first screen says the invite the app was opened with. */}
+        {inviteCard}
         {question('What’s your name?')}
         <TextInput
           ref={fieldRef}
@@ -1041,50 +938,26 @@ export default function CreateAccountSheet({
           textContentType="familyName"
           autoComplete="family-name"
           autoCapitalize="words"
-          returnKeyType="next"
+          returnKeyType="done"
           accessibilityLabel="Last name"
         />
-      </>
-    ),
-    birthday: (
-      <>
-        {question('When’s your birthday?')}
-        <TextInput
-          ref={fieldRef}
-          {...field}
-          value={dobShown(dob)}
-          onChangeText={setDob}
-          placeholder="DD / MM / YYYY"
-          keyboardType="number-pad"
-          accessibilityLabel="Date of birth: day, month, year"
-        />
-        {/* Why it's asked: 13 or older (store review for 1.0.0). Nothing in the app shows it. */}
-        {note(
-          `You need to be ${MIN_AGE} or older. We use it to keep Mahi safe and never show it on your profile.`
-        )}
-      </>
-    ),
-    number: (
-      <>
-        {question('What’s your phone number?')}
-        {/* "+44" stays in front, like Bump's; only the rest is kept (Mahi is UK only, #275). */}
-        <TextInput
-          ref={fieldRef}
-          {...field}
-          value={contactNumber ? `+44 ${contactNumber}` : ''}
-          onChangeText={(v) => setField('contactNumber', ukLocal(v))}
-          placeholder="+44 7400 123456"
-          keyboardType="phone-pad"
-          textContentType="telephoneNumber"
-          autoComplete="tel"
-          accessibilityLabel="Phone number, optional"
-        />
-        {note('Optional. We use it to keep Mahi safe and never show it on your profile.')}
+        {/* An invite typed in: its own screen, back here with return or the arrow */}
+        {!invitePreview && !inviteLoading ? (
+          <TextButton
+            label={codeInput ? 'Change the invite code' : 'Got an invite code?'}
+            colour={text}
+            onPress={() => {
+              setError('');
+              setTypingInvite(true);
+            }}
+          />
+        ) : null}
+        {social ? terms : null}
       </>
     ),
     username: (
       <>
-        {question('Pick a username')}
+        {question('Pick your username')}
         {/* The @ stays in front while there's a name. */}
         <TextInput
           ref={fieldRef}
@@ -1095,7 +968,7 @@ export default function CreateAccountSheet({
             setUsernameStatus('idle');
           }}
           placeholder="@janesmith"
-          // The @handle is not the login, so keep iOS from offering saved passwords here.
+          // The @handle is not the login, so keep iOS from offering saved accounts here.
           textContentType="none"
           autoComplete="off"
           autoCapitalize="none"
@@ -1126,6 +999,39 @@ export default function CreateAccountSheet({
         />
         {note('Optional. It’s the name on your profile; leave it and your first name shows.')}
         {displayName.trim() ? null : <TextButton label="Skip" colour={text} onPress={handleNext} />}
+      </>
+    ),
+    age: (
+      <>
+        {question('How old are you?')}
+        <TextInput
+          ref={fieldRef}
+          {...field}
+          value={age}
+          onChangeText={setAgeTyped}
+          placeholder="21"
+          maxLength={2}
+          accessibilityLabel="Your age"
+        />
+        {/* Why it's asked: 13 or older (store review for 1.0.0). Nothing in the app shows it. */}
+        {note(`You need to be ${MIN_AGE} or older. We never show it on your profile.`)}
+      </>
+    ),
+    number: (
+      <>
+        {question('What’s your phone number?')}
+        {/* "+44" stays in front, like Bump's; only the rest is kept (Mahi is UK only, #275). */}
+        <TextInput
+          ref={fieldRef}
+          {...field}
+          value={contactNumber ? `+44 ${contactNumber}` : ''}
+          onChangeText={(v) => setField('contactNumber', ukLocal(v))}
+          placeholder="+44 7400 123456"
+          textContentType="telephoneNumber"
+          autoComplete="tel"
+          accessibilityLabel="Phone number, optional"
+        />
+        {note('Optional. We use it to keep Mahi safe and never show it on your profile.')}
       </>
     ),
     goals: (
@@ -1170,28 +1076,90 @@ export default function CreateAccountSheet({
         </View>
       </>
     ),
-    // Owner, 2026-12-13: no rest days asked; explain that doing your Mahi holds you accountable.
-    // The same rules as the welcome cards (60 hours; a miss sends the points back to 0).
-    accountable: (
+    email: (
       <>
-        {question('Have you done your Mahi today?')}
-        <Text style={[styles.statement, { color: text }]}>
-          Doing your Mahi holds you accountable.
-        </Text>
-        <View style={styles.rules}>
-          {[
-            'Post a workout and tag a friend.',
-            'When a friend tags you, you have 60 hours to post yours.',
-            'Post in time and earn a point. Miss it and your points go back to 0.',
-          ].map((line) => (
-            <Text key={line} style={[styles.rule, { color: muted }]}>
-              {line}
-            </Text>
-          ))}
-        </View>
+        {question('What’s your email?')}
+        <TextInput
+          ref={fieldRef}
+          {...field}
+          value={email}
+          onChangeText={(v) => {
+            setField('email', v);
+            setError('');
+          }}
+          placeholder="you@email.com"
+          // The phone offers your own addresses above the keyboard.
+          textContentType="emailAddress"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="next"
+          accessibilityLabel="Email"
+        />
+        {/* Email domain suggestion pills */}
+        {showPills && (
+          <View style={styles.pillRow}>
+            {DOMAINS.map((domain) => (
+              <Pressable
+                key={domain}
+                style={({ pressed }) => [
+                  styles.pill,
+                  { borderColor: text },
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => setField('email', localPart + domain)}
+                accessibilityRole="button"
+                accessibilityLabel={`Use @${domain}`}
+              >
+                <Text style={[styles.pillText, { color: text }]}>@{domain}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {/* Email-exists hint (non-blocking) */}
+        {emailExists && note('Looks like you have an account — try logging in.', amber)}
+        {terms}
+      </>
+    ),
+    code: (
+      <>
+        <CodeQuestion email={email.trim()} colour={text} />
+        <OtpCodeInput
+          ref={fieldRef}
+          value={otp}
+          onChange={handleOtpChange}
+          length={OTP_LENGTH}
+          textColor={text}
+          autoFocus
+        />
+        {/* A checked code the account wasn't made with yet (no connection, say): finish with it. */}
+        {enteredCode && !loading ? (
+          <TextButton
+            label="Try again"
+            colour={text}
+            onPress={() => void finishSignUp(enteredCode)}
+          />
+        ) : (
+          <ResendLink
+            resendInMs={clock.resendInMs}
+            expired={codeSentAt != null && clock.secondsLeft === 0}
+            colour={text}
+            muted={muted}
+            onPress={() => void handleResend()}
+          />
+        )}
       </>
     ),
   };
+
+  const screenKey = holding ? 'hold' : ticking ? 'tick' : typingInvite ? 'invite' : step;
+  const screen = holding
+    ? holdScreen
+    : ticking
+      ? tickScreen
+      : typingInvite
+        ? inviteScreen
+        : screens[step];
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -1212,7 +1180,7 @@ export default function CreateAccountSheet({
               pressed && styles.pressed,
             ]}
             onPress={handleBack}
-            disabled={loading}
+            disabled={loading || holding != null || ticking}
             accessibilityRole="button"
             accessibilityLabel={atStart ? (social ? 'Cancel' : 'Close') : 'Back'}
             hitSlop={HIT_SLOP}
@@ -1225,19 +1193,31 @@ export default function CreateAccountSheet({
           <ScrollView
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
-            // The keyboard stays up: every screen but goals and the last is typed.
+            // The keyboard stays up: every screen but goals is typed.
             keyboardDismissMode="none"
             automaticallyAdjustKeyboardInsets
             showsVerticalScrollIndicator={false}
           >
-            {!ready ? null : typingInvite ? inviteScreen : screens[step]}
+            {/* Each question leaves upward as the next rises in. */}
+            {ready ? (
+              <Reanimated.View
+                key={screenKey}
+                entering={stepEntering}
+                exiting={stepExiting}
+                style={styles.screen}
+              >
+                {screen}
+              </Reanimated.View>
+            ) : null}
             {error !== '' && (
-              <Text style={[styles.note, { color: red }]} accessibilityLiveRegion="polite">
+              <Text style={[stepText.note, { color: red }]} accessibilityLiveRegion="polite">
                 {error}
               </Text>
             )}
             {/* Sending or checking after the return key: there's no button to show it on. */}
-            {loading && !hasButton ? <ActivityIndicator color={text} /> : null}
+            {loading && !hasButton && !holding && !ticking ? (
+              <ActivityIndicator color={text} />
+            ) : null}
           </ScrollView>
 
           {/* Decoration only: taps go through it and screen readers skip it. */}
@@ -1254,50 +1234,26 @@ export default function CreateAccountSheet({
           </Animated.View>
         </View>
 
-        {/* Just above the keyboard: the agreement on the first screen, and the button where there is one */}
-        {ready && (atStart || hasButton) ? (
+        {/* Just above the keyboard: the button where there is one */}
+        {ready && hasButton ? (
           <SafeAreaView edges={keyboardOpen ? [] : ['bottom']} style={styles.footer}>
-            {/* The agreement, on the first screen of every way in (email, Apple, Google). */}
-            {atStart ? (
-              <Text style={[styles.termsNote, { color: muted }]}>
-                By continuing you agree to the{' '}
-                <Text
-                  style={[styles.termsLink, { color: text }]}
-                  onPress={() => openSitePage('terms')}
-                  accessibilityRole="link"
-                >
-                  Terms
-                </Text>{' '}
-                and{' '}
-                <Text
-                  style={[styles.termsLink, { color: text }]}
-                  onPress={() => openSitePage('privacy')}
-                  accessibilityRole="link"
-                >
-                  Privacy policy
-                </Text>
-                .
-              </Text>
-            ) : null}
-            {hasButton ? (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.navBtn,
-                  { backgroundColor: text, opacity: loading ? ALPHA.a60 : 1 },
-                  pressed && styles.pressedStrong,
-                ]}
-                onPress={handleNext}
-                disabled={loading}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: loading, busy: loading }}
-              >
-                {loading ? (
-                  <ActivityIndicator color={bg} />
-                ) : (
-                  <Text style={[styles.navBtnText, { color: bg }]}>{buttonLabel}</Text>
-                )}
-              </Pressable>
-            ) : null}
+            <Pressable
+              style={({ pressed }) => [
+                styles.navBtn,
+                { backgroundColor: text, opacity: loading ? ALPHA.a60 : 1 },
+                pressed && styles.pressedStrong,
+              ]}
+              onPress={handleNext}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: loading, busy: loading }}
+            >
+              {loading ? (
+                <ActivityIndicator color={bg} />
+              ) : (
+                <Text style={[styles.navBtnText, { color: bg }]}>{buttonLabel}</Text>
+              )}
+            </Pressable>
           </SafeAreaView>
         ) : null}
         <KeyboardInset />
@@ -1327,19 +1283,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.s24,
     gap: SPACE.s16,
   },
-  // Like Bump's: the question small and centred, the answer huge and centred.
-  question: { ...TYPOGRAPHY.h3, textAlign: 'center' },
-  field: { ...STEP_FIELD_TEXT, textAlign: 'center', paddingVertical: SPACE.s4 },
-  note: { ...TYPOGRAPHY.small, textAlign: 'center' },
-  textButton: { alignSelf: 'center' },
-  textButtonLabel: { ...TYPOGRAPHY.bodyStrong, textAlign: 'center' },
-  hiddenField: {
-    ...FIELD_TEXT,
-    position: 'absolute',
-    width: SIZE.z1,
-    height: SIZE.z1,
-    opacity: ALPHA.a01,
-  },
+  screen: { gap: SPACE.s16 },
 
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.s8 },
   pill: {
@@ -1349,10 +1293,6 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.s8,
   },
   pillText: { ...TYPOGRAPHY.labelStrong },
-
-  strengthRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.s6 },
-  strengthSegment: { flex: 1, height: SIZE.z4, borderRadius: RADIUS.r2 },
-  strengthLabel: { ...TYPOGRAPHY.captionMedium, marginLeft: SPACE.s4 },
 
   inviteCard: {
     borderRadius: RADIUS.r14,
@@ -1366,10 +1306,6 @@ const styles = StyleSheet.create({
   goalsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.s10 },
   goalPill: { borderRadius: RADIUS.r50, paddingHorizontal: SPACE.s18, paddingVertical: SPACE.s12 },
   goalText: { ...TYPOGRAPHY.filterLabel },
-
-  statement: { ...TYPOGRAPHY.display, textAlign: 'center' },
-  rules: { gap: SPACE.s12, marginTop: SPACE.s8 },
-  rule: { ...TYPOGRAPHY.bodyLarge, textAlign: 'center' },
 
   // The MAHI sticker: drifts between spots near the question (SIGN_UP_STICKER).
   sticker: {

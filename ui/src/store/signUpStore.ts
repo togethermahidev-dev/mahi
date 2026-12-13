@@ -1,20 +1,16 @@
 import { create } from 'zustand';
 
+/** The sign-up answers, screen by screen (src/lib/signUpSteps.ts). No password: there is none. */
 interface SignUpFormState {
-  // View 1
-  email: string;
-  password: string;
-  // View 3
   firstName: string;
   lastName: string;
-  dobDD: string;
-  dobMM: string;
-  dobYYYY: string;
-  contactNumber: string;
-  // View 4
   username: string;
   displayName: string;
+  /** Whole years, as typed (two digits at most). */
+  age: string;
+  contactNumber: string;
   fitnessGoals: string[];
+  email: string;
   // Actions
   setField: <K extends keyof Omit<SignUpFormState, 'setField' | 'toggleGoal' | 'reset'>>(
     key: K,
@@ -25,17 +21,14 @@ interface SignUpFormState {
 }
 
 const initialState = {
-  email: '',
-  password: '',
   firstName: '',
   lastName: '',
-  dobDD: '',
-  dobMM: '',
-  dobYYYY: '',
-  contactNumber: '',
   username: '',
   displayName: '',
+  age: '',
+  contactNumber: '',
   fitnessGoals: [] as string[],
+  email: '',
 };
 
 export const useSignUpStore = create<SignUpFormState>((set) => ({

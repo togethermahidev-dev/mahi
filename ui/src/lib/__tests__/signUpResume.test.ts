@@ -51,23 +51,20 @@ const MIN = 60 * 1000;
 
 function saved(over: Partial<import('@/lib/signUpResume').SavedSignUp> = {}) {
   return {
-    step: 'username' as const,
+    step: 'code' as import('@/lib/signUpSteps').SignUpStep,
     social: false,
     userId: null as string | null,
     savedAt: NOW - 5 * MIN,
     form: {
-      email: 'sam@example.com',
       firstName: 'Sam',
       lastName: 'Lee',
-      dobDD: '01',
-      dobMM: '02',
-      dobYYYY: '2000',
-      contactNumber: '7700900123',
       username: 'samlee',
       displayName: '',
+      age: '27',
+      contactNumber: '7700900123',
       fitnessGoals: ['strength'],
+      email: 'sam@example.com',
     },
-    password: 'a-long-Passw0rd!',
     code: '123456',
     codeAt: NOW - 5 * MIN,
     ...over,
@@ -83,75 +80,34 @@ beforeEach(() => {
 describe('resumeAt', () => {
   const { resumeAt } = load();
 
-  it('reopens at the saved screen while the checked code still works', () => {
-    expect(resumeAt(saved(), null, NOW, null)).toEqual({
-      step: 'username',
-      then: null,
-      keepCode: true,
-      keepPassword: true,
-    });
+  it('reopens at the saved screen, with the typed answers', () => {
+    for (const step of ['name', 'username', 'age', 'goals', 'email'] as const) {
+      expect(resumeAt(saved({ step, code: '', codeAt: null }), null, NOW, null)).toEqual({
+        step,
+        keepCode: false,
+      });
+    }
   });
 
-  it('asks for a new code once the checked one is too old, then goes back to the saved screen', () => {
+  // The code is the last screen: a checked code whose account wasn't made yet (no connection, say)
+  // is kept while complete-signup still accepts it, so it can be finished without a new email.
+  it('keeps a checked code while the account can still be made with it', () => {
+    expect(resumeAt(saved(), null, NOW, null)).toEqual({ step: 'code', keepCode: true });
     expect(resumeAt(saved({ codeAt: NOW - 28 * MIN }), null, NOW, null)).toEqual({
-      step: 'password',
-      then: 'username',
-      keepCode: false,
-      keepPassword: false,
-    });
-    expect(resumeAt(saved({ code: '', codeAt: null }), null, NOW, null)).toEqual({
-      step: 'password',
-      then: 'username',
-      keepCode: false,
-      keepPassword: false,
-    });
-  });
-
-  it('reopens the code screen only while the sent code can still be used', () => {
-    expect(resumeAt(saved({ step: 'code' }), null, NOW, NOW - MIN)).toEqual({
-      step: 'code',
-      then: null,
-      keepCode: false,
-      keepPassword: true,
-    });
-    expect(resumeAt(saved({ step: 'code' }), null, NOW, null)).toEqual({
-      step: 'password',
-      then: null,
-      keepCode: false,
-      keepPassword: false,
-    });
-    // A code that still works is no use without the password that goes with it.
-    expect(resumeAt(saved({ step: 'code', password: '' }), null, NOW, NOW - MIN)?.step).toBe(
-      'password'
-    );
-  });
-
-  it('reopens the email and password screens as they were, with the password field empty', () => {
-    expect(resumeAt(saved({ step: 'email' }), null, NOW, null)).toMatchObject({
       step: 'email',
-      keepPassword: false,
+      keepCode: false,
     });
-    expect(resumeAt(saved({ step: 'password' }), null, NOW, NOW - MIN)).toMatchObject({
-      step: 'password',
-      keepPassword: false,
-    });
+  });
+
+  it('reopens the code screen only while the sent code can still be used, else the email', () => {
+    const waiting = saved({ code: '', codeAt: null });
+    expect(resumeAt(waiting, null, NOW, NOW - MIN)).toEqual({ step: 'code', keepCode: false });
+    expect(resumeAt(waiting, null, NOW, null)).toEqual({ step: 'email', keepCode: false });
   });
 
   it('keeps an Apple or Google sign-up at its saved screen, for that account only', () => {
-    const s = saved({
-      social: true,
-      userId: 'apple-1',
-      step: 'goals',
-      password: '',
-      code: '',
-      codeAt: null,
-    });
-    expect(resumeAt(s, 'apple-1', NOW, null)).toEqual({
-      step: 'goals',
-      then: null,
-      keepCode: false,
-      keepPassword: false,
-    });
+    const s = saved({ social: true, userId: 'apple-1', step: 'goals', code: '', codeAt: null });
+    expect(resumeAt(s, 'apple-1', NOW, null)).toEqual({ step: 'goals', keepCode: false });
     // Another Apple or Google account on the same phone never gets the first one's answers.
     expect(resumeAt(s, 'apple-2', NOW, null)).toBeNull();
     expect(resumeAt(s, null, NOW, null)).toBeNull();
@@ -161,7 +117,9 @@ describe('resumeAt', () => {
     expect(resumeAt(saved({ savedAt: NOW - 25 * 60 * MIN }), null, NOW, null)).toBeNull();
     expect(resumeAt(saved(), 'apple-1', NOW, null)).toBeNull();
     expect(resumeAt(saved({ step: 'email' }), 'apple-1', NOW, null)).toBeNull();
-    expect(resumeAt(saved({ step: 'rest' as never }), null, NOW, null)).toBeNull();
+    for (const gone of ['password', 'birthday', 'accountable', 'rest']) {
+      expect(resumeAt(saved({ step: gone as never }), null, NOW, null)).toBeNull();
+    }
   });
 });
 
@@ -171,13 +129,52 @@ describe('saving on the phone', () => {
     await m.saveSignUp(saved());
     expect(await m.loadSignUp()).toEqual(saved());
     for (const v of plain.values()) {
-      expect(v).not.toContain('Passw0rd');
       expect(v).not.toContain('samlee');
+      expect(v).not.toContain('sam@example.com');
     }
     const { setItemAsync } = jest.requireMock('expo-secure-store');
     expect(setItemAsync.mock.calls[0][2]).toEqual({
       keychainAccessible: 'whenUnlockedThisDeviceOnly',
     });
+  });
+
+  // No password at all (owner, 2026-12-13): nothing called a password is ever written.
+  it('keeps no password at all', async () => {
+    const m = load();
+    await m.saveSignUp({ ...saved(), password: 'a-long-Passw0rd!' } as never);
+    const kept = [...secure.values()].join();
+    expect(kept).not.toMatch(/password/i);
+    expect(kept).not.toContain('Passw0rd');
+  });
+
+  it('deletes, unread, a sign-up saved by the version that kept a password', async () => {
+    const m = load();
+    const old = {
+      step: 'username',
+      social: false,
+      userId: null,
+      savedAt: NOW - MIN,
+      form: {
+        email: 'sam@example.com',
+        firstName: 'Sam',
+        lastName: 'Lee',
+        dobDD: '01',
+        dobMM: '02',
+        dobYYYY: '2000',
+        contactNumber: '',
+        username: 'samlee',
+        displayName: '',
+        fitnessGoals: [],
+      },
+      password: 'a-long-Passw0rd!',
+      code: '123456',
+      codeAt: NOW - MIN,
+    };
+    secure.set('mahi.signup', JSON.stringify(old));
+    plain.set('@mahi:signup_saved', '1');
+    expect(await m.loadSignUp(NOW)).toBeNull();
+    expect(secure.size).toBe(0);
+    expect(plain.size).toBe(0);
   });
 
   it('saves nothing on builds without the keychain module', async () => {
@@ -206,7 +203,7 @@ describe('saving on the phone', () => {
     expect(await m.loadSignUp()).toBeNull();
   });
 
-  it('deletes a saved sign-up once it is a day old, the password with it', async () => {
+  it('deletes a saved sign-up once it is a day old', async () => {
     const m = load();
     await m.saveSignUp(saved({ savedAt: NOW - 25 * 60 * MIN }));
     expect(await m.loadSignUp(NOW)).toBeNull();
@@ -214,47 +211,32 @@ describe('saving on the phone', () => {
     expect(plain.size).toBe(0);
   });
 
-  it('reopens an email sign-up only once an email was typed', async () => {
+  // The email comes near the end now: an email sign-up reopens once anything was typed.
+  it('reopens an email sign-up only once something was typed', async () => {
     const m = load();
-    await m.saveSignUp(saved({ step: 'email', form: { ...saved().form, email: '' } }));
+    const empty = { ...saved().form, firstName: '', lastName: '', username: '', age: '', email: '' };
+    await m.saveSignUp(saved({ step: 'name', form: empty, code: '', codeAt: null }));
     expect(await m.hasSavedEmailSignUp(NOW)).toBe(false);
-    await m.saveSignUp(saved({ step: 'email' }));
+    await m.saveSignUp(
+      saved({ step: 'name', form: { ...empty, firstName: 'Sam' }, code: '', codeAt: null })
+    );
     expect(await m.hasSavedEmailSignUp(NOW)).toBe(true);
   });
 
-  // The password is kept only while the emailed code still counts (S-126): "Show password" on a
-  // reopened sign-up must never show a password typed long ago.
-  it('never keeps the password on the email or password screen: no code needs it yet', async () => {
+  it('never keeps a code away from the code screen', async () => {
     const m = load();
-    for (const step of ['email', 'password'] as const) {
-      await m.saveSignUp(saved({ step, savedAt: NOW }));
-      expect([...secure.values()].join()).not.toContain('Passw0rd');
-      expect((await m.loadSignUp(NOW))?.password).toBe('');
-    }
+    await m.saveSignUp(saved({ step: 'email', savedAt: NOW }));
+    expect([...secure.values()].join()).not.toContain('123456');
+    expect(await m.loadSignUp(NOW)).toMatchObject({ code: '', codeAt: null });
   });
 
-  it('keeps the password while the checked code still counts', async () => {
+  it('keeps the checked code while it still counts, and deletes it once it has run out', async () => {
     const m = load();
     await m.saveSignUp(saved());
-    expect((await m.loadSignUp(NOW))?.password).toBe('a-long-Passw0rd!');
-    await m.saveSignUp(saved({ step: 'code', savedAt: NOW - 2 * MIN, code: '', codeAt: null }));
-    expect((await m.loadSignUp(NOW))?.password).toBe('a-long-Passw0rd!');
-  });
-
-  it('deletes the stored password and code once the checked code has run out, keeping the rest', async () => {
-    const m = load();
+    expect((await m.loadSignUp(NOW))?.code).toBe('123456');
     await m.saveSignUp(saved({ codeAt: NOW - 26 * MIN }));
-    const back = await m.loadSignUp(NOW);
-    expect(back).toEqual(saved({ codeAt: null, code: '', password: '' }));
-    expect([...secure.values()].join()).not.toContain('Passw0rd');
+    expect(await m.loadSignUp(NOW)).toEqual(saved({ codeAt: null, code: '' }));
     expect([...secure.values()].join()).not.toContain('123456');
-  });
-
-  it('deletes the stored password once the code waiting on the code screen has run out', async () => {
-    const m = load();
-    await m.saveSignUp(saved({ step: 'code', savedAt: NOW - 11 * MIN, code: '', codeAt: null }));
-    expect((await m.loadSignUp(NOW))?.password).toBe('');
-    expect([...secure.values()].join()).not.toContain('Passw0rd');
   });
 
   it('ignores a damaged saved sign-up', async () => {
@@ -275,7 +257,7 @@ describe('signing in drops what is no longer needed', () => {
 
   it("drops another account's Apple or Google sign-up, keeps this account's until its profile exists", async () => {
     const m = load();
-    const social = saved({ social: true, userId: 'apple-1', password: '', code: '', codeAt: null });
+    const social = saved({ social: true, userId: 'apple-1', step: 'goals', code: '', codeAt: null });
     await m.saveSignUp(social);
     await m.dropSavedSignUp({ userId: 'apple-1', hasProfile: false });
     expect(await m.loadSignUp(NOW)).toEqual(social);

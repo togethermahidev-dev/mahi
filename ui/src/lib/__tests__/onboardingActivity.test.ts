@@ -50,13 +50,14 @@ describe('the onboarding tracker', () => {
   it('only a sign-up screen starts it; the setup steps and pages after only move a running one on', () => {
     expect(startsOnboarding('email')).toBe(true);
     expect(startsOnboarding('name')).toBe(true);
+    expect(startsOnboarding('code')).toBe(true);
     for (const stage of AFTER_SIGN_UP) expect(startsOnboarding(stage)).toBe(false);
     for (const stage of SETUP_STEPS) expect(startsOnboarding(stage)).toBe(false);
   });
 
   it('fills the bar by the screens already done', () => {
     const stages = onboardingStages(false);
-    expect(onboardingProgress('email', false)).toBe(0);
+    expect(onboardingProgress('name', false)).toBe(0);
     expect(onboardingProgress('firstPost', false)).toBe((stages.length - 1) / stages.length);
     expect(onboardingProgress('name', true)).toBe(0);
     expect(onboardingProgress('welcome', true)).toBeGreaterThan(onboardingProgress('goals', true));
@@ -74,7 +75,7 @@ describe('the onboarding tracker', () => {
   it('counts down one hour from now', () => {
     expect(ONBOARDING_CLOCK_MS).toBe(60 * 60 * 1000);
     const now = Date.UTC(2026, 11, 13, 9, 16);
-    expect(onboardingView('password', false, now)).toEqual({
+    expect(onboardingView('username', false, now)).toEqual({
       line: 'You need to finish signing up to see your feed.',
       progress: 1 / onboardingStages(false).length,
       endsAt: now + ONBOARDING_CLOCK_MS,
@@ -88,9 +89,9 @@ describe('what the onboarding Live Activity is sent', () => {
   const now = Date.UTC(2026, 11, 13, 9, 16);
 
   it('carries the line, how full the bar is and the hour, counted from now', () => {
-    const p = onboardingActivityProps('birthday', false, now);
-    expect(p).toMatchObject(onboardingView('birthday', false, now));
-    expect(p.progress).toBe(onboardingProgress('birthday', false));
+    const p = onboardingActivityProps('age', false, now);
+    expect(p).toMatchObject(onboardingView('age', false, now));
+    expect(p.progress).toBe(onboardingProgress('age', false));
     expect(p.start).toBe(now);
     expect(p.endsAt - p.start).toBe(ONBOARDING_CLOCK_MS);
   });

@@ -11,20 +11,18 @@
  * and when anyone signs in (an Apple or Google sign-up stays only for its own account, until its
  * profile exists).
  *
- * The password is kept with it only while the emailed code still counts, because the account
- * can't be made without both: the code waiting on the code screen (10 minutes from sending), or the
- * checked code while complete-signup still accepts it (30 minutes from the check). Never on the
- * email or password screen, where no code needs it yet. Once the code has run out, the stored
- * password and code are deleted on the next read, and the sign-up reopens on the password screen
- * with the field empty ("Show password" never shows one typed long ago); once a new code is
- * checked it goes back to the screen it was left on. Tested in
+ * What is kept: the screen, the typed answers, and on the code screen (the last one) the code
+ * verify-otp passed and when, while complete-signup still accepts it (30 minutes from the check),
+ * so an account that couldn't be made (no connection, say) can be finished without a new email.
+ * No password, ever: there is none (owner, 2026-12-13). The code screen reopens only while its
+ * code still works; otherwise the email screen, where Next sends a new one. A sign-up saved by an
+ * older version (which kept a password) is deleted unread. Tested in
  * src/lib/__tests__/signUpResume.test.ts.
  */
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reportError } from '@/lib/sentry';
-import { CODE_TTL_MS } from '@/lib/otpCode';
 import { signUpSteps, type SignUpStep } from '@/lib/signUpSteps';
 
 /** A saved sign-up is kept for a day after its last change. */
@@ -34,29 +32,28 @@ const CODE_VALID_MS = 30 * 60 * 1000;
 /** …so a resumed sign-up keeps the code only with at least 5 of them left to finish in. */
 const CODE_FINISH_MS = 5 * 60 * 1000;
 
+/** The typed answers, as the sign-up form holds them. */
 export interface SignUpForm {
-  email: string;
   firstName: string;
   lastName: string;
-  dobDD: string;
-  dobMM: string;
-  dobYYYY: string;
-  contactNumber: string;
   username: string;
   displayName: string;
+  /** Whole years, as typed (two digits at most). */
+  age: string;
+  contactNumber: string;
   fitnessGoals: string[];
+  email: string;
 }
 
 export interface SavedSignUp {
   step: SignUpStep;
-  /** An Apple or Google account (no email, password or code screens)… */
+  /** An Apple or Google account (no email or code screens)… */
   social: boolean;
   /** …and which one: an Apple or Google sign-up reopens only for that account. Null for email. */
   userId: string | null;
   savedAt: number;
   form: SignUpForm;
-  password: string;
-  /** The code checked on the code screen, and when. */
+  /** The code verify-otp passed on the code screen, and when; '' and null until then. */
   code: string;
   codeAt: number | null;
 }
@@ -64,42 +61,49 @@ export interface SavedSignUp {
 export interface ResumeAt {
   /** The screen to open. */
   step: SignUpStep;
-  /** Where to go once a new code is checked, when the old one could no longer be used. */
-  then: SignUpStep | null;
-  /** Whether the saved checked code still counts. */
+  /** Whether the saved checked code still counts (the account can be made with it). */
   keepCode: boolean;
-  /** Whether the saved password goes back in its field (only while a code still counts). */
-  keepPassword: boolean;
 }
 
-/**
- * Whether a saved password still has a code to go with it: the code waiting on the code screen
- * (sent before the sign-up was saved there, so gone 10 minutes after), or the checked code while
- * there is time left to finish. Never for Apple or Google, or on the email or password screen.
- */
-export function passwordCounts(saved: SavedSignUp, now: number): boolean {
-  if (saved.social || saved.step === 'email' || saved.step === 'password') return false;
-  if (saved.step === 'code') return now - saved.savedAt < CODE_TTL_MS;
-  return checkedCodeWorks(saved, now);
-}
-
+/** The checked code is on the code screen and complete-signup will still take it. */
 function checkedCodeWorks(saved: SavedSignUp, now: number): boolean {
   return (
-    saved.code !== '' && saved.codeAt != null && now - saved.codeAt < CODE_VALID_MS - CODE_FINISH_MS
+    !saved.social &&
+    saved.step === 'code' &&
+    saved.code !== '' &&
+    saved.codeAt != null &&
+    now - saved.codeAt < CODE_VALID_MS - CODE_FINISH_MS
   );
 }
 
-/** What is kept in the keychain: no password or checked code once they no longer count. */
+/** What is kept in the keychain: these fields only, and no checked code once it no longer counts. */
 function keptPart(saved: SavedSignUp, now: number): SavedSignUp {
-  if (passwordCounts(saved, now)) return saved;
-  if (saved.password === '' && saved.code === '' && saved.codeAt === null) return saved;
-  return { ...saved, password: '', code: '', codeAt: null };
+  const f = saved.form;
+  const works = checkedCodeWorks(saved, now);
+  return {
+    step: saved.step,
+    social: saved.social,
+    userId: saved.userId,
+    savedAt: saved.savedAt,
+    form: {
+      firstName: f.firstName,
+      lastName: f.lastName,
+      username: f.username,
+      displayName: f.displayName,
+      age: f.age,
+      contactNumber: f.contactNumber,
+      fitnessGoals: [...f.fitnessGoals],
+      email: f.email,
+    },
+    code: works ? saved.code : '',
+    codeAt: works ? saved.codeAt : null,
+  };
 }
 
 /**
  * Where a saved sign-up reopens, or null to start again. `userId`: the Apple or Google account the
  * sign-up is for (null for email). `sentAt` is when the code waiting on the code screen was sent,
- * if it can still be used (otpCode.reusableCode).
+ * if it can still be used (otp.reusableSentAt).
  */
 export function resumeAt(
   saved: SavedSignUp,
@@ -113,16 +117,9 @@ export function resumeAt(
     return null;
   }
   if (now - saved.savedAt > SIGN_UP_KEEP_MS) return null;
-  const at = { step: saved.step, then: null, keepCode: false, keepPassword: false };
-  if (social || saved.step === 'email' || saved.step === 'password') return at;
-  if (saved.step === 'code') {
-    return sentAt != null && saved.password !== ''
-      ? { ...at, keepPassword: true }
-      : { ...at, step: 'password' };
-  }
-  return saved.password !== '' && checkedCodeWorks(saved, now)
-    ? { ...at, keepCode: true, keepPassword: true }
-    : { ...at, step: 'password', then: saved.step };
+  if (saved.step !== 'code') return { step: saved.step, keepCode: false };
+  if (checkedCodeWorks(saved, now)) return { step: 'code', keepCode: true };
+  return { step: sentAt != null ? 'code' : 'email', keepCode: false };
 }
 
 // ─── The keychain ────────────────────────────────────────────────────────────
@@ -159,37 +156,35 @@ const text = (v: unknown): v is string => typeof v === 'string';
 
 function parse(raw: string): SavedSignUp | null {
   try {
-    const v = JSON.parse(raw) as Partial<SavedSignUp> | null;
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
     const f = v?.form as Partial<SignUpForm> | undefined;
     if (!v || !text(v.step) || typeof v.social !== 'boolean' || typeof v.savedAt !== 'number') {
       return null;
     }
+    // Saved by the version that kept a password: deleted unread.
+    if ('password' in v) return null;
     if (v.userId !== null && !text(v.userId)) return null;
-    if (!text(v.password) || !text(v.code) || (v.codeAt !== null && typeof v.codeAt !== 'number')) {
-      return null;
-    }
+    if (!text(v.code) || (v.codeAt !== null && typeof v.codeAt !== 'number')) return null;
     const fields = [
-      f?.email,
       f?.firstName,
       f?.lastName,
-      f?.dobDD,
-      f?.dobMM,
-      f?.dobYYYY,
-      f?.contactNumber,
       f?.username,
       f?.displayName,
+      f?.age,
+      f?.contactNumber,
+      f?.email,
     ];
     if (!fields.every(text) || !Array.isArray(f?.fitnessGoals) || !f.fitnessGoals.every(text)) {
       return null;
     }
-    return v as SavedSignUp;
+    return v as unknown as SavedSignUp;
   } catch {
     return null;
   }
 }
 
 /**
- * Saves the sign-up as it stands, the password only while a code still counts (nothing on builds
+ * Saves the sign-up as it stands, the checked code only while it still counts (nothing on builds
  * without the keychain).
  */
 export async function saveSignUp(saved: SavedSignUp): Promise<void> {
@@ -204,9 +199,9 @@ export async function saveSignUp(saved: SavedSignUp): Promise<void> {
 }
 
 /**
- * The saved sign-up, or null (none, damaged, a day old, or left by a deleted copy of the app; the
- * last three are deleted here). A password and code that no longer count are deleted from it here
- * too, so a password is never kept past its code.
+ * The saved sign-up, or null (none, damaged, a day old, saved by an older version, or left by a
+ * deleted copy of the app; all but the first are deleted here). A checked code that no longer
+ * counts is deleted from it here too.
  */
 export async function loadSignUp(now: number = Date.now()): Promise<SavedSignUp | null> {
   const s = loadSecureStore();
@@ -220,7 +215,7 @@ export async function loadSignUp(now: number = Date.now()): Promise<SavedSignUp 
       return null;
     }
     const kept = keptPart(saved, now);
-    if (kept !== saved) await s.setItemAsync(KEY, JSON.stringify(kept), options(s));
+    if (kept.code !== saved.code) await s.setItemAsync(KEY, JSON.stringify(kept), options(s));
     return kept;
   } catch (e) {
     reportError(e, { flow: 'signup', action: 'loadProgress', level: 'warning' });
@@ -240,12 +235,14 @@ export async function clearSignUp(): Promise<void> {
 }
 
 /**
- * Whether an email sign-up was left half-way in the last day, with an email typed (the welcome
+ * Whether an email sign-up was left half-way in the last day with something typed (the welcome
  * screen reopens it).
  */
 export async function hasSavedEmailSignUp(now: number): Promise<boolean> {
   const saved = await loadSignUp(now);
-  return saved != null && !saved.social && saved.form.email.trim() !== '';
+  if (saved == null || saved.social) return false;
+  const f = saved.form;
+  return [f.firstName, f.lastName, f.username, f.age, f.email].some((v) => v.trim() !== '');
 }
 
 /**

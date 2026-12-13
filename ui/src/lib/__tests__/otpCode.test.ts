@@ -3,6 +3,7 @@ import {
   reusableCode,
   codeTimes,
   currentBox,
+  resendLine,
   CODE_TTL_MS,
   RESEND_AFTER_MS,
 } from '../otpCode';
@@ -89,5 +90,18 @@ describe('currentBox', () => {
 
   it('is no box when the field is not selected', () => {
     expect(currentBox({ typed: 3, length: 6, focused: false })).toBe(-1);
+  });
+});
+
+// Like Bump's: "You can ask for a new code in 20 seconds", then the link to send one.
+describe('resendLine', () => {
+  it('counts the whole seconds left until a new code can be asked for', () => {
+    expect(resendLine(RESEND_AFTER_MS)).toBe('You can ask for a new code in 60 seconds');
+    expect(resendLine(19_200)).toBe('You can ask for a new code in 20 seconds');
+    expect(resendLine(900)).toBe('You can ask for a new code in 1 second');
+  });
+
+  it('says nothing once a new code can be asked for', () => {
+    expect(resendLine(0)).toBeNull();
   });
 });

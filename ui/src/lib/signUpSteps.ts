@@ -1,36 +1,38 @@
 /**
- * The sign-up screens, one question each (owner, 2026-12-13: "full screen step views where the
- * field is not boxes and also auto selected for them to type"). CreateAccountSheet draws them;
- * the order and the typed date of birth live here so they can be tested.
+ * The sign-up screens, one question each, like Bump's (owner, 2026-12-13: name, username, age,
+ * email, then the emailed code; no password). The account is made at the code. CreateAccountSheet
+ * draws them; the order and the typed answers' rules live here so they can be tested.
+ *
+ * The display name, the optional phone number and the goals stay in sign-up for now: nothing in
+ * the profile or Settings can set them later, and contact matching ("You might know them") finds
+ * people by their number. They go once the profile can set them.
  */
+import { MIN_AGE, UNDER_AGE_MESSAGE } from './account';
 
 export type SignUpStep =
-  | 'email'
-  | 'password'
-  | 'code'
   | 'name'
-  | 'birthday'
-  | 'number'
   | 'username'
   | 'displayName'
+  | 'age'
+  | 'number'
   | 'goals'
-  /** The last screen: doing your Mahi holds you accountable; its button creates the account. */
-  | 'accountable';
+  | 'email'
+  /** The emailed code: the right one makes the account. */
+  | 'code';
 
-const EMAIL_STEPS: readonly SignUpStep[] = ['email', 'password', 'code'];
 const PROFILE_STEPS: readonly SignUpStep[] = [
   'name',
-  'birthday',
-  'number',
   'username',
   'displayName',
+  'age',
+  'number',
   'goals',
-  'accountable',
 ];
+const EMAIL_STEPS: readonly SignUpStep[] = ['email', 'code'];
 
-/** Every screen, in order. Apple and Google accounts are signed in already: no email, password or code. */
+/** Every screen, in order. Apple and Google accounts are signed in already: no email or code. */
 export function signUpSteps(social: boolean): SignUpStep[] {
-  return social ? [...PROFILE_STEPS] : [...EMAIL_STEPS, ...PROFILE_STEPS];
+  return social ? [...PROFILE_STEPS] : [...PROFILE_STEPS, ...EMAIL_STEPS];
 }
 
 export function stepAfter(steps: readonly SignUpStep[], step: SignUpStep): SignUpStep | null {
@@ -47,30 +49,40 @@ export function optionalStep(step: SignUpStep): boolean {
   return step === 'number' || step === 'displayName';
 }
 
-const DOB_DIGITS = 8;
+/** The keyboard each screen opens (like Bump's, it stays up and changes type); none for goals. */
+export type StepKeyboard = 'letters' | 'number' | 'phone' | 'email' | 'code' | 'none';
 
-/** The date of birth is typed on the number pad: digits only, day, month, year (DDMMYYYY). */
-export function typedDob(text: string): string {
-  return text.replace(/\D/g, '').slice(0, DOB_DIGITS);
+const KEYBOARDS: Record<SignUpStep, StepKeyboard> = {
+  name: 'letters',
+  username: 'letters',
+  displayName: 'letters',
+  age: 'number',
+  number: 'phone',
+  goals: 'none',
+  email: 'email',
+  code: 'code',
+};
+
+export function stepKeyboard(step: SignUpStep): StepKeyboard {
+  return KEYBOARDS[step];
 }
 
-/**
- * The typed digits as DD / MM / YYYY. A separator appears only once the digit after it is typed,
- * so a backspace on the shown text always removes a digit.
- */
-export function dobShown(digits: string): string {
-  const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, DOB_DIGITS)];
-  return parts.filter(Boolean).join(' / ');
+const AGE_DIGITS = 2;
+
+/** The age is typed on the number pad: digits only, at most two. */
+export function typedAge(text: string): string {
+  return text.replace(/\D/g, '').slice(0, AGE_DIGITS);
 }
 
-/** The saved day, month and year back as typed digits (to show them again on Back). */
-export function dobDigits(dob: { dd: string; mm: string; yyyy: string }): string {
-  return `${dob.dd}${dob.mm}${dob.yyyy}`;
+/** Both digits are in: the screen moves on by itself (the number pad has no return key). */
+export function isFullAge(digits: string): boolean {
+  return digits.length === AGE_DIGITS;
 }
 
-/** Typed digits as the form's day, month and year. */
-export function dobFromDigits(digits: string): { dd: string; mm: string; yyyy: string } {
-  return { dd: digits.slice(0, 2), mm: digits.slice(2, 4), yyyy: digits.slice(4, DOB_DIGITS) };
+/** What's wrong with the typed age, or null. complete-signup refuses under 13 too. */
+export function ageProblem(digits: string): string | null {
+  if (!digits) return 'Enter your age.';
+  return Number(digits) < MIN_AGE ? UNDER_AGE_MESSAGE : null;
 }
 
 /**
@@ -81,11 +93,6 @@ export function dobFromDigits(digits: string): { dd: string; mm: string; yyyy: s
 export function ukNumber(typed: string): string | null {
   const digits = typed.replace(/\D/g, '').replace(/^(?:00)?44/, '').replace(/^0+/, '');
   return digits ? `+44${digits}` : null;
-}
-
-/** The whole date of birth is typed: the screen moves on by itself (the number pad has no return key). */
-export function isFullDob(digits: string): boolean {
-  return digits.length === DOB_DIGITS;
 }
 
 /** What the phone field keeps: the part after +44 (a typed or autofilled +44, 0044 or 0 is dropped). */

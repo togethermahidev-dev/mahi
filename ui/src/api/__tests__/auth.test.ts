@@ -1,6 +1,7 @@
 const getSession = jest.fn();
 const signOut = jest.fn();
 const signInWithPassword = jest.fn();
+const verifyOtp = jest.fn();
 const reportError = jest.fn();
 const rpc = jest.fn();
 jest.mock('@/lib/supabase', () => ({
@@ -9,6 +10,7 @@ jest.mock('@/lib/supabase', () => ({
       getSession: (...a: unknown[]) => getSession(...a),
       signOut: (...a: unknown[]) => signOut(...a),
       signInWithPassword: (...a: unknown[]) => signInWithPassword(...a),
+      verifyOtp: (...a: unknown[]) => verifyOtp(...a),
     },
     rpc: (...a: unknown[]) => rpc(...a),
   },
@@ -17,7 +19,13 @@ jest.mock('@/lib/env', () => ({ env: { supabaseUrl: 'https://x.test', supabaseAn
 jest.mock('@/lib/sentry', () => ({ reportError: (...a: unknown[]) => reportError(...a) }));
 jest.mock('@/api/push', () => ({ unregisterPushToken: jest.fn() }));
 
-import { completeSignup, deleteAccount, saveAppleToken } from '@/api/auth';
+import {
+  completeSignup,
+  deleteAccount,
+  loginWithCode,
+  saveAppleToken,
+  signInWithToken,
+} from '@/api/auth';
 
 const fetchMock = jest.fn();
 beforeAll(() => {
@@ -33,6 +41,10 @@ beforeEach(() => {
   });
   signInWithPassword.mockReset().mockResolvedValue({
     data: { session: { access_token: 'fresh', user: { id: 'u1' } }, user: { id: 'u1' } },
+    error: null,
+  });
+  verifyOtp.mockReset().mockResolvedValue({
+    data: { session: { access_token: 'new', user: { id: 'u9' } }, user: { id: 'u9' } },
     error: null,
   });
 });
@@ -269,17 +281,18 @@ describe('deleteAccount confirms it’s you first', () => {
   });
 });
 
+// No password (owner, 2026-12-13): the right emailed code makes the account, and the server
+// answers with a one-time sign-in token that the app trades for the session.
 describe('completeSignup', () => {
-  it('sends the date of birth and that the terms were agreed', async () => {
-    fetchMock.mockResolvedValue(reply(200, { ok: true }));
-    await completeSignup('me@x.test', 'Secret1!', '123456', '2001-02-03');
+  it('sends the email, the code, the age and that the terms were agreed: no password', async () => {
+    fetchMock.mockResolvedValue(reply(200, { token_hash: 'hash-1' }));
+    expect(await completeSignup('me@x.test', '123456', 25)).toEqual({ token_hash: 'hash-1' });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://x.test/functions/v1/complete-signup');
     expect(JSON.parse(init.body)).toEqual({
       email: 'me@x.test',
-      password: 'Secret1!',
       code: '123456',
-      date_of_birth: '2001-02-03',
+      age: 25,
       terms_accepted: true,
     });
   });
@@ -288,8 +301,50 @@ describe('completeSignup', () => {
     fetchMock.mockResolvedValue(
       reply(400, { code: 'under_13', error: 'You need to be 13 or older to use Mahi.' })
     );
-    await expect(completeSignup('me@x.test', 'Secret1!', '123456', '2020-01-01')).rejects.toThrow(
+    await expect(completeSignup('me@x.test', '123456', 12)).rejects.toThrow(
       'You need to be 13 or older to use Mahi.'
     );
+  });
+
+  it('an answer without a sign-in token is an error, never a silent half sign-up', async () => {
+    fetchMock.mockResolvedValue(reply(200, { ok: true }));
+    await expect(completeSignup('me@x.test', '123456', 25)).rejects.toThrow();
+  });
+
+  it('no connection says so', async () => {
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await expect(completeSignup('me@x.test', '123456', 25)).rejects.toThrow(/No connection/);
+  });
+});
+
+describe('loginWithCode', () => {
+  it('sends the email and the code, and gets the one-time sign-in token', async () => {
+    fetchMock.mockResolvedValue(reply(200, { token_hash: 'hash-2' }));
+    expect(await loginWithCode(' Me@X.test ', '654321')).toEqual({ token_hash: 'hash-2' });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://x.test/functions/v1/login-with-code');
+    expect(JSON.parse(init.body)).toEqual({ email: 'me@x.test', code: '654321' });
+  });
+
+  it("a refusal is thrown with the server's one answer", async () => {
+    fetchMock.mockResolvedValue(reply(400, { error: 'Invalid or expired code.' }));
+    await expect(loginWithCode('me@x.test', '000000')).rejects.toThrow('Invalid or expired code.');
+  });
+});
+
+describe('signInWithToken', () => {
+  it('trades the one-time token for the session, as an email sign-in', async () => {
+    expect(await signInWithToken('hash-1')).toEqual({ userId: 'u9' });
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'hash-1', type: 'email' });
+  });
+
+  it('a token that is refused or gives no session is an error', async () => {
+    verifyOtp.mockResolvedValue({
+      data: { session: null, user: null },
+      error: { message: 'Token has expired or is invalid' },
+    });
+    await expect(signInWithToken('old')).rejects.toThrow('Token has expired or is invalid');
+    verifyOtp.mockResolvedValue({ data: { session: null, user: null }, error: null });
+    await expect(signInWithToken('odd')).rejects.toThrow();
   });
 });

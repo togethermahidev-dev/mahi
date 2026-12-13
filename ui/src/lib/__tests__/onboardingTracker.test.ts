@@ -154,11 +154,11 @@ describe('starting the tracker', () => {
   it('moves a running one on and starts the hour again, never a second one', async () => {
     tracker.trackOnboarding('email', false);
     jest.setSystemTime(start + 10 * MIN);
-    tracker.trackOnboarding('password');
+    tracker.trackOnboarding('code');
     await settle();
     expect(mockWidgets.onboardingActivity.start).toHaveBeenCalledTimes(1);
     expect(onboarding()).toHaveLength(1);
-    expect(shown()).toEqual(onboardingActivityProps('password', false, start + 10 * MIN));
+    expect(shown()).toEqual(onboardingActivityProps('code', false, start + 10 * MIN));
     expect(onboarding()[0].stale).toBe(start + 10 * MIN + HOUR);
   });
 
@@ -197,13 +197,13 @@ describe('the hour', () => {
   });
 
   it('after Mahi restarts it finds the running one again and moves it on: no duplicate', async () => {
-    tracker.trackOnboarding('birthday', false);
+    tracker.trackOnboarding('age', false);
     await settle();
     launch();
     jest.setSystemTime(start + 3 * HOUR);
     await tracker.resumeOnboarding();
     await settle();
-    expect(shown()).toEqual(onboardingActivityProps('birthday', false, start + 3 * HOUR));
+    expect(shown()).toEqual(onboardingActivityProps('age', false, start + 3 * HOUR));
     tracker.trackOnboarding('number');
     await settle();
     expect(mockWidgets.onboardingActivity.start).toHaveBeenCalledTimes(1);
@@ -212,7 +212,7 @@ describe('the hour', () => {
   });
 
   it('nothing running at launch (swiped away, or iOS ended it): the saved step is forgotten', async () => {
-    tracker.trackOnboarding('birthday', false);
+    tracker.trackOnboarding('age', false);
     await settle();
     mockRunning = [];
     launch();
@@ -305,7 +305,7 @@ describe('kept apart from the tag Live Activity', () => {
     const before = JSON.stringify(tags()[0].props);
 
     tracker.trackOnboarding('email', false);
-    tracker.trackOnboarding('password');
+    tracker.trackOnboarding('code');
     await tracker.resumeOnboarding();
     tracker.setOnboardingLogo(LOGO);
     tracker.endOnboarding();
@@ -321,7 +321,7 @@ describe('kept apart from the tag Live Activity', () => {
     liveTag.syncLiveTag(true);
     tracker.trackOnboarding('email', false);
     mockWidgets.onboardingActivity.start(onboardingActivityProps('email', false, start));
-    tracker.trackOnboarding('password');
+    tracker.trackOnboarding('code');
     await settle();
     expect(onboarding()).toHaveLength(1);
     expect(tags()).toHaveLength(1);

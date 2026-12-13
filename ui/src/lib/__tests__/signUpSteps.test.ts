@@ -3,91 +3,102 @@ import {
   stepAfter,
   stepBefore,
   optionalStep,
-  typedDob,
-  dobDigits,
-  dobFromDigits,
-  dobShown,
+  stepKeyboard,
+  typedAge,
+  isFullAge,
+  ageProblem,
   ukNumber,
   ukLocal,
-  isFullDob,
 } from '../signUpSteps';
+import { UNDER_AGE_MESSAGE } from '../account';
 
 describe('sign-up steps', () => {
-  // Owner, 2026-12-13: one question per full screen, the field ready to type in; the last screen
-  // explains that doing your Mahi holds you accountable (no rest days asked), then creates the account.
-  it('email sign-up asks one thing per screen, in order', () => {
+  // Owner, 2026-12-13, like Bump's: name, username, age, email, then the emailed code (no
+  // password). The display name, phone number and goals stay until the profile can set them.
+  it('email sign-up asks one thing per screen and ends with the emailed code', () => {
     expect(signUpSteps(false)).toEqual([
-      'email',
-      'password',
-      'code',
       'name',
-      'birthday',
-      'number',
       'username',
       'displayName',
+      'age',
+      'number',
       'goals',
-      'accountable',
+      'email',
+      'code',
     ]);
   });
 
-  it('an Apple or Google account skips email, password and code', () => {
+  it('has no password, birthday or accountable screen', () => {
+    for (const social of [false, true]) {
+      const steps: string[] = signUpSteps(social);
+      for (const gone of ['password', 'birthday', 'accountable']) {
+        expect(steps).not.toContain(gone);
+      }
+    }
+  });
+
+  it('an Apple or Google account skips the email and the code', () => {
     expect(signUpSteps(true)).toEqual([
       'name',
-      'birthday',
-      'number',
       'username',
       'displayName',
+      'age',
+      'number',
       'goals',
-      'accountable',
     ]);
   });
 
   it('moves forward and back one screen at a time, and stops at the ends', () => {
     const steps = signUpSteps(false);
-    expect(stepAfter(steps, 'email')).toBe('password');
-    expect(stepAfter(steps, 'displayName')).toBe('goals');
-    expect(stepAfter(steps, 'goals')).toBe('accountable');
-    expect(stepAfter(steps, 'accountable')).toBeNull();
-    expect(stepBefore(steps, 'password')).toBe('email');
-    expect(stepBefore(steps, 'email')).toBeNull();
-    expect(stepBefore(signUpSteps(true), 'name')).toBeNull();
+    expect(stepAfter(steps, 'name')).toBe('username');
+    expect(stepAfter(steps, 'goals')).toBe('email');
+    expect(stepAfter(steps, 'email')).toBe('code');
+    expect(stepAfter(steps, 'code')).toBeNull();
+    expect(stepAfter(signUpSteps(true), 'goals')).toBeNull();
+    expect(stepBefore(steps, 'code')).toBe('email');
+    expect(stepBefore(steps, 'name')).toBeNull();
   });
 
   it('only the number and the display name can be skipped', () => {
-    const skippable = signUpSteps(false).filter(optionalStep);
-    expect(skippable).toEqual(['number', 'displayName']);
+    expect(signUpSteps(false).filter(optionalStep)).toEqual(['displayName', 'number']);
+  });
+
+  // Like Bump's: the keyboard stays up and changes with each screen.
+  it('changes the keyboard with each screen', () => {
+    expect(signUpSteps(false).map(stepKeyboard)).toEqual([
+      'letters',
+      'letters',
+      'letters',
+      'number',
+      'phone',
+      'none',
+      'email',
+      'code',
+    ]);
   });
 });
 
-describe('the typed date of birth', () => {
-  it('keeps digits only, at most 8', () => {
-    expect(typedDob('12/05/1990')).toBe('12051990');
-    expect(typedDob('1205199012')).toBe('12051990');
-    expect(typedDob('ab1c')).toBe('1');
+describe('the age', () => {
+  it('keeps digits only, at most 2', () => {
+    expect(typedAge('25')).toBe('25');
+    expect(typedAge('2a5')).toBe('25');
+    expect(typedAge('123')).toBe('12');
+    expect(typedAge(' ')).toBe('');
   });
 
-  // A separator appears only once the digit after it is typed, so a backspace always removes a
-  // digit (a trailing " / " would swallow it).
-  it('shows DD / MM / YYYY as it is typed', () => {
-    expect(dobShown('')).toBe('');
-    expect(dobShown('1')).toBe('1');
-    expect(dobShown('12')).toBe('12');
-    expect(dobShown('120')).toBe('12 / 0');
-    expect(dobShown('1205')).toBe('12 / 05');
-    expect(dobShown('12051')).toBe('12 / 05 / 1');
-    expect(dobShown('12051990')).toBe('12 / 05 / 1990');
+  // The number pad has no return key: two digits move on by themselves.
+  it('is whole at two digits', () => {
+    expect(isFullAge('1')).toBe(false);
+    expect(isFullAge('13')).toBe(true);
   });
 
-  it('a backspace on the shown text removes the last digit', () => {
-    const shown = dobShown('120');
-    expect(typedDob(shown.slice(0, -1))).toBe('12');
-  });
-
-  it('splits the digits into day, month and year, and back again', () => {
-    expect(dobDigits({ dd: '12', mm: '05', yyyy: '1990' })).toBe('12051990');
-    expect(dobDigits({ dd: '', mm: '', yyyy: '' })).toBe('');
-    expect(dobFromDigits('12051990')).toEqual({ dd: '12', mm: '05', yyyy: '1990' });
-    expect(dobFromDigits('1205')).toEqual({ dd: '12', mm: '05', yyyy: '' });
+  // The server refuses anyone under 13 too (complete-signup gets the age).
+  it('asks for an age, and refuses anyone under 13', () => {
+    expect(ageProblem('')).toBe('Enter your age.');
+    expect(ageProblem('12')).toBe(UNDER_AGE_MESSAGE);
+    expect(ageProblem('09')).toBe(UNDER_AGE_MESSAGE);
+    expect(ageProblem('13')).toBeNull();
+    expect(ageProblem('67')).toBeNull();
   });
 });
 
@@ -103,14 +114,6 @@ describe('the phone number', () => {
   it('saves nothing when nothing is typed', () => {
     expect(ukNumber('')).toBeNull();
     expect(ukNumber('  ')).toBeNull();
-  });
-});
-
-describe('screens that move on by themselves', () => {
-  // Like Bump's age screen: the number pad has no return key, so a full date moves on.
-  it('knows when the whole date of birth is typed', () => {
-    expect(isFullDob('1205199')).toBe(false);
-    expect(isFullDob('12051990')).toBe(true);
   });
 
   it('keeps only the part after +44 in the phone field', () => {

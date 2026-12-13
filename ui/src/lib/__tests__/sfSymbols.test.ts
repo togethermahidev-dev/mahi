@@ -68,6 +68,9 @@ describe('SF_SYMBOLS — which Apple icon replaces each drawing', () => {
       chevron: 'chevron.right',
       // The setup's share-link screen: a closed envelope.
       mail: 'envelope.fill',
+      // Sign-up's "Hold tight…" picture and the tick on the right code.
+      thumbsUp: 'hand.thumbsup.fill',
+      tick: 'checkmark',
     });
   });
 });
@@ -159,6 +162,8 @@ describe('MATERIAL_SYMBOLS — which Material icon replaces each drawing on Andr
       close: 'close',
       chevron: 'chevron_right',
       mail: 'mail',
+      thumbsUp: 'thumb_up',
+      tick: 'check',
     });
   });
 

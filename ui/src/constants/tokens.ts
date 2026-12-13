@@ -411,6 +411,31 @@ export const DURATION = {
   d400: 400,
 } as const;
 
+// ─── Sign-up code tiles ───────────────────────────────────────────────────────
+/**
+ * The emailed-code screen and its two moments, like Bump's (owner, 2026-12-13). Their motion is in
+ * MOTION.onboarding (tileDropY, hero…, pop); these are the sizes, corners and waits.
+ *  - digit…: one box of the code. Empty, an outline; typed or filled in, a solid Mahi-blue tile.
+ *  - hero…: the Mahi-blue tile holding the phone's own symbol ("Hold tight…", and the tick on the
+ *    right code).
+ *  - tickHoldMs: the tick leaves (upward by tickLeaveY) this long after it pops in; leaveMs: the
+ *    hero and the tick leave over this long.
+ *  - clockMs: how often the "new code in N seconds" line counts down.
+ */
+export const SIGN_UP_TILES = {
+  digitWidth: 46,
+  digitHeight: 60,
+  digitRadius: 12,
+  digitGap: 8,
+  heroTile: 120,
+  heroRadius: 28,
+  heroSymbol: 64,
+  tickHoldMs: 800,
+  tickLeaveY: -400,
+  leaveMs: 300,
+  clockMs: 1000,
+} as const;
+
 // ─── Sign-up sticker ──────────────────────────────────────────────────────────
 /**
  * The MAHI sticker that drifts around the sign-up screens, like Bump's (owner, 2026-12-13). Each

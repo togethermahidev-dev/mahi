@@ -62,7 +62,7 @@ const widgets = require('../../widgets/liveTagWidgets') as {
 
 const LOGO = 'file:///group/ExpoWidgets/mahi-logo.png';
 const now = Date.UTC(2026, 11, 13, 9, 16);
-const draw = (logo: string | null, isStale = false, stage: OnboardingStage = 'birthday') => {
+const draw = (logo: string | null, isStale = false, stage: OnboardingStage = 'age') => {
   const props = onboardingActivityProps(stage, false, now, logo);
   return {
     props,

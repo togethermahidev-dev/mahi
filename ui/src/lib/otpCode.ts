@@ -57,3 +57,13 @@ export function codeTimes(
     resendInMs: Math.max(0, RESEND_AFTER_MS - age),
   };
 }
+
+/**
+ * The line under the code boxes while a new code can't be asked for yet, like Bump's ("You can ask
+ * for a new code in 20 seconds"); null once it can (the link to send one shows instead).
+ */
+export function resendLine(resendInMs: number): string | null {
+  if (resendInMs <= 0) return null;
+  const seconds = Math.ceil(resendInMs / 1000);
+  return `You can ask for a new code in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+}

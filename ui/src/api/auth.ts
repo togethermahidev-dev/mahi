@@ -1,12 +1,12 @@
 /**
  * Auth API
  *
- * Currently backed by Supabase Auth + the `complete-signup` Edge Function.
- * When the Next.js backend is ready, swap each function body to call your
- * Next.js API routes (e.g. POST /api/auth/login) and remove the Supabase
- * imports — screens and components stay untouched.
+ * Currently backed by Supabase Auth + the `complete-signup` and `login-with-code` Edge Functions.
+ * There is no password (owner, 2026-12-13): the emailed code is the way in, for sign-up and for
+ * log-in. Each answers with a one-time sign-in token that `signInWithToken` trades for the session.
  */
 
+import type { EmailOtpType } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import { reportError } from '@/lib/sentry';
@@ -20,10 +20,6 @@ import { functionFailure } from '@/lib/account';
 import { unregisterPushToken } from './push';
 
 const SUPABASE_URL = env.supabaseUrl;
-
-export async function signIn(email: string, password: string) {
-  return supabase.auth.signInWithPassword({ email, password });
-}
 
 export async function signOut() {
   // Must run while still signed in; a failure must not block signing out.
@@ -41,13 +37,11 @@ export async function signOut() {
  */
 async function callFunction(
   name: string,
-  body: Record<string, string>,
+  body: Record<string, unknown>,
   accessToken?: string
 ): Promise<{
   error: Error | null;
   data?: Record<string, unknown>;
-  passwordChanged?: boolean;
-  signedOut?: boolean;
   /** The server's own code for a refusal (e.g. "reauth_required"). */
   code?: string;
 }> {
@@ -66,33 +60,14 @@ async function callFunction(
       return { error: null, data };
     }
     const answer: unknown = await res.json().catch(() => ({}));
-    const failure = functionFailure(answer);
     const code = (answer as { code?: unknown } | null)?.code;
     return {
-      error: new Error(failure.message),
-      passwordChanged: failure.passwordChanged,
-      signedOut: failure.signedOut,
+      error: new Error(functionFailure(answer).message),
       ...(typeof code === 'string' ? { code } : {}),
     };
   } catch {
     return { error: new Error('No connection. Check your internet and try again.') };
   }
-}
-
-/**
- * Password reset, step 1: email a 6-digit code. The server answers the same whether or not the
- * email has an account.
- */
-export async function sendResetCode(email: string) {
-  return callFunction('send-reset-code', { email: email.toLowerCase().trim() });
-}
-
-/**
- * Password reset, step 2: the code and the new password. On success the password is changed;
- * log in with it next.
- */
-export async function resetPassword(email: string, code: string, password: string) {
-  return callFunction('reset-password', { email: email.toLowerCase().trim(), code, password });
 }
 
 /**
@@ -226,43 +201,65 @@ export async function saveAppleToken(code: string | null | undefined): Promise<v
   }
 }
 
+/** What the server answers once a code is right: a one-time sign-in token, never emailed. */
+export interface SignInToken {
+  token_hash: string;
+}
+
+/** POST to a code function; its sign-in token, or a throw with the server's own words. */
+async function signInTokenFrom(name: string, body: Record<string, unknown>): Promise<SignInToken> {
+  const { error, data } = await callFunction(name, body);
+  if (error) throw error;
+  const hash = data?.token_hash;
+  if (typeof hash !== 'string' || hash === '') throw new Error('Couldn’t sign you in. Try again.');
+  return { token_hash: hash };
+}
+
 /**
- * Complete signup: verify the OTP and create a confirmed auth user.
+ * Complete signup: the email's code (already checked by verify-otp), the age and the terms. The
+ * server checks the code again, refuses anyone under 13, and creates the account with its email
+ * confirmed and no password. It answers with a one-time sign-in token: trade it for the session
+ * with `signInWithToken`.
  *
- * Body: { email, password, code, date_of_birth, terms_accepted }
- * - email: user's email
- * - password: user's password (8+ chars)
- * - code: OTP sent to the email
- * - date_of_birth: YYYY-MM-DD; the server refuses anyone under 13 and doesn't keep it (the
- *   profile insert saves it, privately)
- * - terms_accepted: the person continued past the Terms line at step 1
- *
- * The Edge Function verifies the code server-side before creating the auth
- * user with email_confirm: true, then deletes the OTP record. This makes OTP
- * verification mandatory and server-authoritative.
+ * Body: { email, code, age, terms_accepted }
+ * - email: lower-cased and trimmed
+ * - code: the 6-digit code sent to the email (send-otp, purpose 'signup')
+ * - age: whole years, as typed; nothing else about it is kept
+ * - terms_accepted: the person continued past the Terms line
  */
 export async function completeSignup(
   email: string,
-  password: string,
   code: string,
-  dateOfBirth: string
-) {
-  const response = await fetch(`${SUPABASE_URL}/functions/v1/complete-signup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      password,
-      code,
-      date_of_birth: dateOfBirth,
-      terms_accepted: true,
-    }),
+  age: number
+): Promise<SignInToken> {
+  return signInTokenFrom('complete-signup', {
+    email: email.toLowerCase().trim(),
+    code,
+    age,
+    terms_accepted: true,
   });
+}
 
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error((body as { error?: string }).error ?? 'Signup failed');
-  }
+/**
+ * Log in: the email and the code sent to it (send-otp, purpose 'login'). The answer is a one-time
+ * sign-in token, or one error that never says whether the email has an account.
+ */
+export async function loginWithCode(email: string, code: string): Promise<SignInToken> {
+  return signInTokenFrom('login-with-code', { email: email.toLowerCase().trim(), code });
+}
 
-  return response.json();
+/** How Supabase reads the server's one-time token: an email sign-in. */
+const SIGN_IN_TOKEN_TYPE: EmailOtpType = 'email';
+
+/**
+ * Trades the one-time token for the session (stored as every session is). App.tsx's
+ * onAuthStateChange then moves the app on. Throws when the token is refused.
+ */
+export async function signInWithToken(tokenHash: string): Promise<{ userId: string }> {
+  const { data, error } = await supabase.auth.verifyOtp({
+    token_hash: tokenHash,
+    type: SIGN_IN_TOKEN_TYPE,
+  });
+  if (error || !data.session) throw new Error(error?.message ?? 'Couldn’t sign you in. Try again.');
+  return { userId: data.session.user.id };
 }
