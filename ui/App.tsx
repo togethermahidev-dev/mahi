@@ -48,7 +48,10 @@ import { useAppTheme } from '@/hooks/useAppTheme';
 import { useInviteLink } from '@/hooks/useInviteLink';
 import { useLiveTag } from '@/hooks/useLiveTag';
 import { useOnboardingActivity } from '@/hooks/useOnboardingActivity';
-import { onboardingPage } from '@/lib/onboardingActivity';
+import { onboardingPage, type OnboardingStage } from '@/lib/onboardingActivity';
+import { trackOnboarding } from '@/lib/onboardingTracker';
+import { primeSetupSteps, setupStepNow, type SetupStep } from '@/lib/setupSteps';
+import OnboardingFlow from '@/onboarding/OnboardingFlow';
 import { dropSavedSignUp } from '@/lib/signUpResume';
 import { useAppleExtras } from '@/hooks/useAppleExtras';
 import { useWidgetRefresh } from '@/lib/widgetRefreshTask';
@@ -162,9 +165,14 @@ function App(): React.JSX.Element {
   const [splashDone, setSplashDone] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [introDone, setIntroDone] = useState(false);
-  // Onboarding, in order (owner, 2026-10-09): intro animation → welcome cards → public or private
-  // → turn on notifications (switch `push-core`) → camera. Each page
-  // opens once the one before is out of the way, and says when it is settled itself.
+  // The setup screens after an account is made on this phone, like Bump's (owner, 2026-12-13;
+  // src/onboarding): the mates card, permissions, share link, mates, accountable. Whether they are
+  // owed is read once while the splash is up, so no blank page shows before the intro.
+  const [setupRead, setSetupRead] = useState(false);
+  const [setupDone, setSetupDone] = useState(false);
+  // Onboarding, in order (owner, 2026-10-09): setup screens (when owed) → intro animation →
+  // welcome cards → public or private → turn on notifications (switch `push-core`) → camera. Each
+  // page opens once the one before is out of the way, and says when it is settled itself.
   const [welcomeSettled, setWelcomeSettled] = useState(false);
   const [privacySettled, setPrivacySettled] = useState(false);
   const [pushSettled, setPushSettled] = useState(false);
@@ -275,6 +283,12 @@ function App(): React.JSX.Element {
     };
   }, []);
 
+  useEffect(() => {
+    primeSetupSteps()
+      .catch((err) => reportError(err, { flow: 'setup', action: 'prime', level: 'warning' }))
+      .finally(() => setSetupRead(true));
+  }, []);
+
   // Update gate: checked on every launch, signed in or not. A failed or slow check never
   // blocks, and the gate stays switched off on the server until the owner turns it on.
   useEffect(() => {
@@ -299,6 +313,7 @@ function App(): React.JSX.Element {
     if (!session) {
       setShowCamera(false);
       setIntroDone(false);
+      setSetupDone(false);
       setWelcomeSettled(false);
       setPrivacySettled(false);
       setPushSettled(false);
@@ -328,12 +343,22 @@ function App(): React.JSX.Element {
     if (signedInId) void dropSavedSignUp({ userId: signedInId, hasProfile });
   }, [signedInId, hasProfile]);
 
+  // The setup screens show for a signed-in account that owes them, before the intro animation.
+  const inSetup =
+    !!session && signUpStep === 'app' && !setupDone && setupStepNow(session.user.id) != null;
+  // Each setup screen moves the tracker itself (until the tracker knows the setup's names, a cast).
+  const onSetupStep = useCallback(
+    (step: SetupStep) => trackOnboarding(step as OnboardingStage),
+    []
+  );
+  const finishSetupScreens = useCallback(() => setSetupDone(true), []);
   // The lock-screen and Dynamic Island onboarding tracker follows the pages after sign-up too (the
   // sign-up screens move it themselves) and ends with the first post (useOnboardingActivity.ts).
   const postedBefore = useUserStore((s) => s.profile?.has_posted_before ?? null);
   useOnboardingActivity(
     onboardingPage({
-      ready: !!session && signUpStep === 'app' && introDone,
+      // Never while the setup screens are up: they report their own step.
+      ready: !!session && signUpStep === 'app' && introDone && !inSetup,
       welcomeSettled,
       privacySettled,
       pushSettled,
@@ -343,19 +368,21 @@ function App(): React.JSX.Element {
   );
 
   // Where the update screens may appear (lib/updateHold.ts): never over sign-up or onboarding.
+  const starting = !splashDone || !fontsLoaded || isLoading || !setupRead;
   let updateSpot: UpdateSpot;
-  if (!splashDone || !fontsLoaded || isLoading) updateSpot = 'starting';
+  if (starting) updateSpot = 'starting';
   else if (blockingGate) updateSpot = 'blocked';
   else if (!session) updateSpot = 'welcome';
   else if (signUpStep === 'profile') updateSpot = 'signup';
-  else if (signUpStep !== 'app' || !introDone) updateSpot = 'starting';
+  else if (signUpStep !== 'app' || inSetup || !introDone) updateSpot = 'starting';
   else updateSpot = onboardingSettled ? 'app' : 'onboarding';
   useEffect(() => setUpdateSpot(updateSpot), [updateSpot]);
 
   let content: React.JSX.Element;
 
-  // Keep the custom splash on screen while fonts load or session is restoring
-  if (!splashDone || !fontsLoaded || isLoading) {
+  // Keep the custom splash on screen while fonts load, the session is restoring or whether setup
+  // is owed is being read
+  if (starting) {
     content = (
       <>
         <SplashScreenComponent onLayout={onSplashLayout} />
@@ -428,6 +455,18 @@ function App(): React.JSX.Element {
         />
         <ObserveReady />
         <StatusBar style="auto" />
+      </>
+    );
+  } else if (session && inSetup) {
+    content = (
+      <>
+        <OnboardingFlow
+          userId={session.user.id}
+          onFinished={finishSetupScreens}
+          onStep={onSetupStep}
+        />
+        <ObserveReady />
+        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       </>
     );
   } else if (session) {
