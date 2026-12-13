@@ -47,6 +47,10 @@ import {
 
 const LOGO = require('../../assets/icon.png');
 const MAX_TILT = MOTION.onboarding.cardTiltDeg;
+// Plain values for the worklets below: a worklet captures numbers, never a token object.
+const PERSPECTIVE = SETUP_CARD.perspective;
+const SHEEN_TRAVEL = SETUP_CARD.sheenTravel;
+const SHEEN_TURN = SETUP_CARD.sheenTurn;
 const CLEAR = withAlpha(COLORS.white, 0);
 
 interface Props {
@@ -104,7 +108,7 @@ export default function MahiCard({
 
   const cardStyle = useAnimatedStyle(() => ({
     transform: [
-      { perspective: SETUP_CARD.perspective },
+      { perspective: PERSPECTIVE },
       { rotateX: `${x.value}deg` },
       { rotateY: `${y.value}deg` },
     ],
@@ -115,10 +119,10 @@ export default function MahiCard({
         translateX: interpolate(
           y.value,
           [-MAX_TILT, MAX_TILT],
-          [-SETUP_CARD.sheenTravel, SETUP_CARD.sheenTravel]
+          [-SHEEN_TRAVEL, SHEEN_TRAVEL]
         ),
       },
-      { rotate: SETUP_CARD.sheenTurn },
+      { rotate: SHEEN_TURN },
     ],
   }));
 

@@ -30,6 +30,8 @@ import StepScreen, { StepButton } from '../StepScreen';
 import type { SetupStepProps } from '../types';
 
 const M = MOTION.onboarding;
+// Plain numbers for the worklets below: a worklet captures numbers, never a token object.
+const CARD_FROM_SCALE = M.cardFromScale;
 const actionsEntering = FadeIn.delay(SETUP_CARD.actionsDelayMs).reduceMotion(ReduceMotion.System);
 const continueEntering = FadeIn.delay(SETUP_CARD.continueDelayMs).reduceMotion(ReduceMotion.System);
 
@@ -59,7 +61,7 @@ export default function CardStep({ onDone }: SetupStepProps): React.JSX.Element 
     opacity: interpolate(grow.value, [0, 1], [0, 1], Extrapolation.CLAMP),
     transform: [
       { translateY: fly.value },
-      { scale: interpolate(grow.value, [0, 1], [M.cardFromScale, 1]) },
+      { scale: interpolate(grow.value, [0, 1], [CARD_FROM_SCALE, 1]) },
     ],
   }));
 

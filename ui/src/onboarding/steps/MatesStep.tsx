@@ -11,7 +11,7 @@
  * gets a short line and Continue. The server sends no mates count, so none is shown.
  * The footer says "Continue without following" until someone is followed, then "Continue".
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Reanimated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
@@ -148,6 +148,11 @@ export default function MatesStep({ userId, onDone }: SetupStepProps): React.JSX
     }
   };
 
+  // The same object while the follow maps are unchanged, so the list redraws only on a real change.
+  const followMaps = useMemo(
+    () => ({ followingByMe, followsMe, requestedByMe }),
+    [followingByMe, followsMe, requestedByMe]
+  );
   const view = matesView(access, phase, people.length);
   const followed = anyFollowed(
     people.map((p) => p.account),
@@ -175,7 +180,7 @@ export default function MatesStep({ userId, onDone }: SetupStepProps): React.JSX
         <FlashList
           data={people}
           keyExtractor={(p) => p.account.id}
-          extraData={{ followingByMe, followsMe, requestedByMe }}
+          extraData={followMaps}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {

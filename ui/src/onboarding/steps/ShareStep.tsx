@@ -60,6 +60,9 @@ import StepScreen, { StepButton, TextButton } from '../StepScreen';
 import type { SetupStepProps } from '../types';
 
 const M = MOTION.onboarding;
+// Plain numbers for the worklets below: a worklet captures numbers, never a token object.
+const DROP_Y = SETUP_CARD.dropY;
+const DROP_SCALE = SETUP_CARD.dropScale;
 const LOGO = require('../../../assets/icon.png');
 
 const previewEntering = ZoomIn.springify()
@@ -103,8 +106,8 @@ export default function ShareStep({ onDone }: SetupStepProps): React.JSX.Element
   const dropStyle = useAnimatedStyle(() => ({
     opacity: interpolate(drop.value, [0, 1], [0, 1], Extrapolation.CLAMP),
     transform: [
-      { translateY: interpolate(drop.value, [0, 1], [SETUP_CARD.dropY, 0]) },
-      { scale: interpolate(drop.value, [0, 1], [SETUP_CARD.dropScale, 1]) },
+      { translateY: interpolate(drop.value, [0, 1], [DROP_Y, 0]) },
+      { scale: interpolate(drop.value, [0, 1], [DROP_SCALE, 1]) },
     ],
   }));
 
