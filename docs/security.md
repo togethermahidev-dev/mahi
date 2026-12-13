@@ -154,7 +154,7 @@ means "trusted": always ask what a stranger with a fresh account could read or w
 
 - Run a full review (`/security-review`, whole repo: server functions, database, staff portal,
   app, website, secrets) before each native build and before launch.
-- Each finding is checked by a second agent before it counts. Fixes follow the TDD and migration
+- Each finding is checked by a second reviewer before it counts. Fixes follow the TDD and migration
   rules, and get a line in the log below.
 
 ## Owner settings checklist (outside the code; from the 2026-10-08 checks)
@@ -209,6 +209,36 @@ Each is a setting only the owner can change. Tick it here when done.
   owner can list or change their folder, and `avatar_url` must point into it (20261008150000).
 
 ## Review log
+
+### 2026-12-13: full review before the iPhone preview build (build 1, whole repo at b764f658)
+
+Two independent read-only reviews: the server side (every server function, every migration since 2026-10-15 line by line, a static pass over all 131, staff portal, website, scripts) and the phone side (app, App Clip, native modules, widgets; 16 security test suites re-run). Every lesson S-001–S-126 was walked. Result: 0 high, 6 medium, 14 low, plus owner settings. One more finding was caught while combining the fixes (the evidence row below). Lessons applied: S-001–S-126; extended S-016 (a clean-up job must keep what a report holds as evidence), S-075 (a crash reporter records tapped text by default), S-026, S-042, S-085, S-126 and eight more Seen lines.
+
+| Finding | How bad | Fix | State |
+|---|---|---|---|
+| Code emails could be beaten by a parallel burst: the limits counted, then recorded, let a failed record through and read a count error as 0 (S-025, S-026) | Medium | One atomic database step reserves the slot before sending (per email, per network address, 500 an hour in all) and refuses on any error; tries counted in the same step (ebfbfbe0; `code_send_limits_test.sql`, `tests/parallel/code_limits.sh`: 30 parallel requests send 1 code) | Committed; owner pushes the migration and deploys the code functions |
+| A stranger could lock someone out of codes for a day from two network addresses (S-024) | Low | Wrong tries count per email and network, with a 100-a-day ceiling per email (ebfbfbe0) | Committed |
+| The identity check checked its daily cap before paying, so parallel calls could open several paid sessions (S-026) | Low | The slot is taken atomically before the paid call (ebfbfbe0; not deployed, switch off) | Committed |
+| Apple and Google sign-ins could make an account without the 13+ age and terms check, guarded only by a dashboard switch (S-042, S-122) | Medium | The sign-up hook refuses new Apple/Google accounts; existing ones still sign in; refusals no longer log the email (883e02e9; `third_party_sign_up_refused_test.sql`) | Committed |
+| No per-account upload cap or clean-up of unused post files; each upload triggers a 50 MB location-cleaning download (S-035) | Medium | 30 post files an hour and 100 a day per account; a nightly clean-up removes post files over a day old that no post uses (0bbe21cf; `posts_upload_caps_test.sql`) | Committed; owner deploys strip-media-location |
+| The nightly clean-up above would also have removed a reported post's files once the post was deleted, losing the evidence staff review (found while combining; S-016) | Medium | Files a report still holds are kept (d6274f38, migration 20261213200700; test 18 in `posts_upload_caps_test.sql`, red before) | Committed |
+| `media_clean_failures` kept `<account id>/<file>` forever, even after the account was deleted | Low | Deleted after 30 days and with the account (7337bc36; `media_failures_cleared_test.sql`) | Committed |
+| New functions started callable by signed-out callers; nothing kept the whole schema in check (S-002, S-008, S-100) | Low | New functions start closed; two phone-number helpers and five id counters closed to signed-out callers; one standing test fails on any table without row rules, any signed-out right, any definer function without search_path, or any signed-out function off the allow-list (5d10f3e5; `standing_rights_test.sql`) | Committed |
+| People search put raw text into the database filter, no escaping, no length cap (S-013) | Low | A server function matches plain text, at most 50 characters and 50 people, never banned or blocked either way (7ba61a67; `people_search_test.sql`, `searchProfiles.test.ts`) | Committed; the app update must ship after the database push |
+| The site upload check knew only two key shapes (S-125) | Low | It also refuses old server keys, signed tokens other than the public key, chat hooks and bot tokens, email-service keys and hosting tokens (65a2f2be; script tests 93) | Committed |
+| The website sent no HSTS and its content policy covered framing only (S-053) | Low | HSTS and a full content policy (f3885a04; web tests 45; not checked in a browser) | Committed; goes live with the website upload |
+| Crash reports carried on-screen text: tap trails used labels and the text inside what was tapped (names, @usernames, contacts' names, messages); the phone's own request trail could hold a typed search (S-075) | Medium | Taps recorded without their text, labels stripped from tap and rage-tap trails, the native request trail off, every report cleaned again before sending (e220c267; `errorReport.test.ts`, `sentryPrivacy.test.ts`) | Committed, ships in build 1 |
+| A reopened sign-up refilled the typed password for 24 hours and Show password revealed it (S-126) | Medium | The password is kept only while a code still counts and never before a code is sent; past that it is deleted and the field reopens empty (1e3dc545; `signUpResume.test.ts`). Passwords leave the app entirely with the emailed-code sign-in being built | Committed |
+| The iPhone privacy list didn't match the app: post places kept to 3 decimals (Apple counts that as precise), phone number, other user content and search history missing, App Group reason missing (S-085, S-086) | Medium | Places kept to 2 decimals (about 1 km) in the app and the database for new and saved posts; the list names phone number, other user content, search history and reason 1C8F.1 (a5af1747, 1f2595ab; `storeConfig.test.ts`, `location.test.ts`, `post_location_rounded_test.sql`) | Committed; owner updates the App Store and Play privacy answers |
+| Android asked for precise location though only an approximate place is kept | Low | Precise and background location blocked; an approximate fix of a few km is accepted (ca2f1817) | Committed, next native build |
+| The resend timer kept the sign-up email in plain phone storage, in backups | Low | Only a one-way fingerprint and the time; deleted when the code runs out; old records deleted unread (a2ebd48c; `otp.test.ts`) | Committed |
+| A tapped notification's ids weren't checked (S-062) | Low | Only the fixed route list and real ids are used (4b34f22d; `pushRoute.test.ts`, `pushOpened.test.ts`) | Committed |
+| No standing secret scan of the app's files (S-072) | Low | A test allows only listed public settings and scans tracked app files for key-shaped text, naming only file and line; proven red with a planted key (32c3bdac, 4b74b166; `secretsInApp.test.ts`) | Committed |
+
+Checks on the combined branch (sdk-58 at d6274f38): app type check 0, app tests 2308/2308, script tests 93/93, local database replay 2090 ok with the parallel limits test passing; one known failure, `staff_admins_test`, needs the three production staff accounts and fails on every local copy.
+
+Owner settings still open: Sentry "Prevent storing IP addresses"; Expo enhanced push security (S-061); signed over-the-air updates; sign-in rate limits and captcha; "Secure email change"; Realtime public access off; App Store and Play privacy answers (phone number, other user content, search history, approximate location).
+
 
 ### 2026-12-13: first hosting upload of the staff portal (S-125)
 
