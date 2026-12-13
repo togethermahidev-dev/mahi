@@ -77,6 +77,7 @@ describe('setupStepNow — known at once after one read', () => {
   const fresh = (): Steps => {
     let steps!: Steps;
     jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       steps = require('../setupSteps') as Steps;
     });
     return steps;
