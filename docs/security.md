@@ -203,6 +203,12 @@ Each is a setting only the owner can change. Tick it here when done.
 
 ## Review log
 
+### 2026-12-13: first hosting upload of the staff portal (S-125)
+
+| Finding | How bad | Fix | State |
+|---|---|---|---|
+| The host's build step copies every settings file in a site's folder (`.env.local` and the rest) into each server function it builds, with no setting to stop it. The first staff portal upload, built on the Mac, would have carried the portal's local settings file, including a short-lived hosting token. It stopped before sending anything, because the build referred to packages from the top of the project; neither project has any upload | Medium (caught before anything was sent) | One deploy command, `node scripts/deploy-site.cjs <web\|staff> [--upload]`: committed code only; settings files set aside for the build and always put back; the finished upload refused if it holds any settings file (only `.env.example`), key file, git data, key-shaped text, or a referenced file not committed to git; builds and uploads from the top of the project. Also Next.js's own copy left out (`outputFileTracingExcludes`). Tests: `scripts/deploy-site.test.cjs` (11), `staff/lib/hosting.test.ts` | Committed (ae859a1e, f51f3a7c); the owner sets Root Directory = web / staff in both hosting projects, then deploys with the command |
+
 ### 2026-12-12: check against every shared lesson (S-001 to S-117), branch sdk-58
 
 All 117 shared lessons compared with this log and the code: 55 already covered, 21 not applicable
