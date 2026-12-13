@@ -69,16 +69,21 @@ export function noteInviteSent(
 
 /**
  * Opens the share sheet with a link and `message`'s words around it. True when it went somewhere.
- * Says so when sharing couldn't open.
+ * Says so when sharing couldn't open. `record: false`: nothing is counted or recorded and the
+ * answer is false (Android, where a dismissed sheet also says it shared).
  */
 export async function shareMateLink(
   link: MateInvite,
   action: string,
-  message: (url: string) => string = mateInviteMessage
+  message: (url: string) => string = mateInviteMessage,
+  { record = true }: { record?: boolean } = {}
 ): Promise<boolean> {
   try {
     const result = await Share.share({ message: message(sendableUrl(link)) });
     if (result.action !== Share.sharedAction) return false;
+    // Android's sheet says "shared" even when it was dismissed: a caller that can't know asks for
+    // nothing to be counted or recorded, and is told it didn't go.
+    if (!record) return false;
     track('invite_shared', { via: 'more' });
     noteInviteSent(link.token, 'share');
     return true;

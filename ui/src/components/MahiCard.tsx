@@ -26,6 +26,8 @@ import NativeButton from '@/components/NativeButton';
 import { canCopyLink } from '@/lib/copyLink';
 import { haptic } from '@/lib/haptics';
 import { sendMateLinkVia, shareMateLink } from '@/lib/inviteAMate';
+import { personalLinkMessage } from '@/lib/inviteLink';
+import { useUserStore } from '@/store/userStore';
 import { cardTilt, followRest, qrPlan, qrShapes, type Attitude } from '@/lib/mahiCard';
 import { qrMatrix } from '@/lib/qrMatrix';
 import { reportError } from '@/lib/sentry';
@@ -265,6 +267,7 @@ export function MahiCardActions({
   onShared?: () => void;
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
+  const isPrivate = useUserStore((s) => s.profile?.is_private ?? false);
   // Copy link reads "Copied" for a moment: inside a sheet a toast can be drawn under it.
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -276,7 +279,9 @@ export function MahiCardActions({
     if (!link || busy) return;
     haptic('selection');
     setBusy(true);
-    const went = await shareMateLink(link, 'shareCardInvite');
+    const went = await shareMateLink(link, 'shareCardInvite', (url) =>
+      personalLinkMessage(url, { private: isPrivate, opener: 'join' })
+    );
     setBusy(false);
     if (went) onShared?.();
   };

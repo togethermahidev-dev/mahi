@@ -88,7 +88,7 @@ export function InviteLanding() {
       <LandingShell>
         <h1 className={heading}>{inviteHeadline(preview)}</h1>
         <p className={body}>
-          {`This invite has already been used or has run out, but you can still get Mahi. Ask @${preview.username} for a new one.`}
+          {`This invite link is full or has run out, but you can still get Mahi. Ask @${preview.username} for a new one.`}
         </p>
         <GetMahiButton />
       </LandingShell>

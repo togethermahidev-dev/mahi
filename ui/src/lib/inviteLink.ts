@@ -219,3 +219,23 @@ export function claimOnReturn(
     !s.isClaiming
   );
 }
+
+/**
+ * The words around your personal invite link (one link for a whole group chat, decision #292).
+ * Everyone who joins from it follows each other with you, except from a private account: there
+ * you follow them and approve their follow (the project's invite rules), so it never promises more.
+ * `hold`: the setup's share screen; `join`: the Mahi card's Share.
+ */
+export function personalLinkMessage(
+  url: string,
+  { private: isPrivate, opener }: { private: boolean; opener: 'hold' | 'join' }
+): string {
+  const start =
+    opener === 'hold'
+      ? 'Hold me accountable: do your Mahi with me.'
+      : 'Join me on Mahi so we hold each other accountable.';
+  const follow = isPrivate
+    ? 'I’ll follow you when you join, and approve your follow.'
+    : 'We’ll follow each other when you join.';
+  return `${start} ${follow}\n${url}`;
+}

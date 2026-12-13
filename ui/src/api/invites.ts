@@ -65,6 +65,19 @@ export async function claimInvite(
 export type ResendResult = { resent: boolean; reason: string | null; invite: MyInvite };
 export type CancelResult = { cancelled: boolean; invite: MyInvite };
 
+/**
+ * Your personal invite link: one link many people can join from (a whole group chat), up to a cap,
+ * then a fresh one (server: 20261213201000_personal_invite_link). Needs your profile row.
+ */
+export async function getPersonalInvite(): Promise<{
+  data: { token: string; code: string; url: string } | null;
+  error: Error | null;
+}> {
+  const { data, error } = await supabase.rpc('get_personal_invite');
+  if (error) return { data: null, error: new Error(error.message, { cause: error }) };
+  return { data: data as unknown as { token: string; code: string; url: string }, error: null };
+}
+
 /** Your invite links from the last 30 days, newest first (server: 20261007210000_my_invites). */
 export async function getMyInvites(): Promise<{ data: MyInvite[] | null; error: Error | null }> {
   const { data, error } = await supabase.rpc('get_my_invites');

@@ -10,6 +10,7 @@ import {
   inviteAcceptLine,
   inviteAsk,
   linkLabel,
+  personalLinkMessage,
 } from '@/lib/inviteLink';
 
 const TOKEN = '48bafaef17afd63e5c8c6390e2dee7f5';
@@ -286,5 +287,24 @@ describe('linkLabel', () => {
       'togethermahi.com/i/joe/ABC234'
     );
     expect(linkLabel('http://www.togethermahi.com/i/ABC234/')).toBe('togethermahi.com/i/ABC234');
+  });
+});
+
+describe('personalLinkMessage', () => {
+  const url = 'https://togethermahi.com/i/sam/K7M2QX';
+  it('promises following each other from a public account', () => {
+    expect(personalLinkMessage(url, { private: false, opener: 'hold' })).toBe(
+      `Hold me accountable: do your Mahi with me. We’ll follow each other when you join.\n${url}`
+    );
+    expect(personalLinkMessage(url, { private: false, opener: 'join' })).toBe(
+      `Join me on Mahi so we hold each other accountable. We’ll follow each other when you join.\n${url}`
+    );
+  });
+  it('never promises a follow back a private account must approve', () => {
+    const text = personalLinkMessage(url, { private: true, opener: 'hold' });
+    expect(text).not.toContain('follow each other');
+    expect(text).toBe(
+      `Hold me accountable: do your Mahi with me. I’ll follow you when you join, and approve your follow.\n${url}`
+    );
   });
 });

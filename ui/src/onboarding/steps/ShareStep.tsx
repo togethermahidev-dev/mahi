@@ -41,10 +41,9 @@ import { useCardInvite } from '@/hooks/useCardInvite';
 import { canCopyLink } from '@/lib/copyLink';
 import { haptic } from '@/lib/haptics';
 import { sendMateLinkVia, shareMateLink } from '@/lib/inviteAMate';
-import { linkLabel } from '@/lib/inviteLink';
+import { linkLabel, personalLinkMessage } from '@/lib/inviteLink';
 import { SF_SYMBOL_WEIGHT, sfSymbolFor, symbolsAvailable } from '@/lib/sfSymbols';
 import { hasNativeSymbols, loadExpoSymbols } from '@/lib/symbolModule';
-import { holdMeMessage } from '@/lib/tagSlots';
 import { themeColors } from '@/lib/themeColors';
 import { TYPOGRAPHY } from '@/constants/typography';
 import {
@@ -109,10 +108,19 @@ export default function ShareStep({ onDone }: SetupStepProps): React.JSX.Element
     ],
   }));
 
-  const share = async () => {
+  /**
+   * `auto`: the sheet opened by itself. On Android a dismissed sheet still says it shared, so an
+   * auto-opened one there is never counted, recorded or taken as sent.
+   */
+  const share = async (auto = false) => {
     if (!invite.link || sharing) return;
     setSharing(true);
-    const went = await shareMateLink(invite.link, 'setupShare', holdMeMessage);
+    const went = await shareMateLink(
+      invite.link,
+      'setupShare',
+      (url) => personalLinkMessage(url, { private: invite.isPrivate, opener: 'hold' }),
+      { record: !(auto && Platform.OS === 'android') }
+    );
     if (!live.current) return;
     setSharing(false);
     if (went) setShared(true);
@@ -127,7 +135,7 @@ export default function ShareStep({ onDone }: SetupStepProps): React.JSX.Element
   useEffect(() => {
     if (phase !== 'preview' || opened.current || !invite.link) return;
     opened.current = true;
-    const open = setTimeout(() => void shareRef.current(), SETUP_CARD.shareDelayMs);
+    const open = setTimeout(() => void shareRef.current(true), SETUP_CARD.shareDelayMs);
     return () => clearTimeout(open);
   }, [phase, invite.link]);
   // The pill row shows once the sheet has closed, or at once when the link couldn't be made.
@@ -149,9 +157,10 @@ export default function ShareStep({ onDone }: SetupStepProps): React.JSX.Element
       footer={
         shared ? (
           <StepButton label="Continue" onPress={onDone} />
-        ) : (
+        ) : pillShown ? (
+          // As Bump: the way out shows only once the share sheet has closed.
           <TextButton label="Continue without sharing" onPress={onDone} />
-        )
+        ) : null
       }
     >
       <View style={styles.middle}>
