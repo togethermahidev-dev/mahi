@@ -47,6 +47,8 @@ import { usePurchasesStore } from '@/store/purchasesStore';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useInviteLink } from '@/hooks/useInviteLink';
 import { useLiveTag } from '@/hooks/useLiveTag';
+import { useOnboardingActivity } from '@/hooks/useOnboardingActivity';
+import { onboardingPage } from '@/lib/onboardingActivity';
 import { useAppleExtras } from '@/hooks/useAppleExtras';
 import { useWidgetRefresh } from '@/lib/widgetRefreshTask';
 import { getAppGate, getProfile, signOut, updateTimezone } from '@/api';
@@ -316,6 +318,20 @@ function App(): React.JSX.Element {
         hasProfile: profileId === session.user.id,
       })
     : 'app';
+
+  // The lock-screen and Dynamic Island onboarding tracker follows the pages after sign-up too (the
+  // sign-up screens move it themselves) and ends with the first post (useOnboardingActivity.ts).
+  const postedBefore = useUserStore((s) => s.profile?.has_posted_before ?? null);
+  useOnboardingActivity(
+    onboardingPage({
+      ready: !!session && signUpStep === 'app' && introDone,
+      welcomeSettled,
+      privacySettled,
+      pushSettled,
+      postedBefore,
+    }),
+    provider != null
+  );
 
   // Where the update screens may appear (lib/updateHold.ts): never over sign-up or onboarding.
   let updateSpot: UpdateSpot;

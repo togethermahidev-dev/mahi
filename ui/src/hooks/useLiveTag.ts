@@ -224,15 +224,15 @@ export function syncLiveTag(
 }
 
 /**
- * Keeps a mate's tag in view without opening Mahi (build 13+; held back behind the default-off
- * switch `live-activity` until the owner releases it, owner 2026-10-08): the Live Activity on the
+ * Keeps a mate's tag in view without opening Mahi (build 13+; on for everyone since 2026-12-12,
+ * with the switch `live-activity` as its kill switch): the Live Activity on the
  * lock screen and Dynamic Island, and the home-screen widget. Watches the open tags, the points
  * and sign-in; while Mahi is open it also looks again at each 6-hour mark and
  * deadline. With Mahi closed the widget's timeline and the activity's own timer carry on. Does
  * nothing on builds without expo-widgets. Mounted once, in App.tsx.
  */
 export function useLiveTag(): void {
-  // Default off and held back (owner 2026-10-08): only an explicit `live-activity` on turns it on.
+  // On by default (not in DEFAULT_OFF_FLAGS); turning `live-activity` off in PostHog ends it.
   const enabled = useFeatureFlag('live-activity');
 
   useEffect(() => {
