@@ -102,12 +102,31 @@ means "trusted": always ask what a stranger with a fresh account could read or w
   valid email and emails it only to an account, so neither tells whether an account exists (S-022). A
   log-in code can never make an account. Old builds' password paths keep working until they are gone.
 - **Codes** (sign-up, log-in, reset): store only the hash, expire in 10 minutes, and count tries on EVERY
-  endpoint that checks a code (5 tries). Each email gets 15 wrong tries a day per kind of code
-  (`outOfTriesToday`); after that both sending and checking codes are refused until the 24 hours
-  pass. Hourly caps: sign-up and reset codes share 500 an hour; log-in codes have their own 500,
-  counting only codes emailed to an account, so sign-up spam or codes for made-up emails can't stop
-  anyone logging in (S-024). Every endpoint that sends or checks a code, and `check-email`, has a per-address limit
-  (`withinIpLimit`). The email check refuses `<>,;"()` and anything over 254 characters (an apostrophe is allowed).
+  endpoint that checks a code (5 tries a code). **Each code belongs to its request**
+  (20261213200900_code_requests): `send-otp` answers a random `request_id` for every valid email,
+  account or not, stored with the code; `login-with-code` needs it, and `verify-otp` /
+  `complete-signup` use it when sent (older builds send none: then only a code asked from the same
+  network counts). A stranger never learns the person's request id, so they can't guess at or use up
+  the person's code. **No refusal counts other networks**: per network address 5 code requests a
+  minute and 30 an hour; per email from one network 1 code a minute and 5 an hour; 10 tries a day per
+  email from one network. A new code retires only the open codes asked from the same network. Across
+  networks there are only staff alerts (the problem report): 20 codes for one email in an hour, or
+  past 500 log-in codes emailed in an hour. **Log-in codes have no overall cap** (M1); sign-up and
+  reset codes keep 500 an hour, which bounds the mail a stranger can make us send to any address.
+  Email bombing is bounded at 5 an hour per email per network.
+  **Guessing arithmetic:** a try meets exactly one code (its request's), so it succeeds 1 time in
+  1,000,000. 10 tries a day per email per network is at most 1 in 100,000 a day per network; going
+  past 1 in 10,000 a day on one account needs more than 10 networks (IPv4 addresses or IPv6 /64s)
+  aimed at that account in one day, and staff are alerted well before (20 codes an hour for one
+  email). Every endpoint that sends or checks a code has a per-address limit (`withinIpLimit`). The
+  email check refuses `<>,;"()` and anything over 254 characters (an apostrophe is allowed).
+- **No endpoint says whether an email has an account.** `check-email` is gone (M3); `complete-signup`
+  answers 409 `email_exists` only after the person's code is right, and the app offers to log in.
+- **Bans at log-in:** `login-with-code` refuses `profiles.is_banned` (how staff ban and suspend) as
+  well as `banned_until`, with the same answer as a wrong code; a ban that can't be read refuses.
+- **An account never exists without a profile:** `complete-signup` (no password) takes the profile,
+  checks the username (format, kept names, taken) before trying the code, makes the account, writes
+  the profile with full rights and deletes the account again if that fails.
 - **One password rule** (`isStrongPassword`) on every endpoint that still sets a password (old builds),
   checked before the code is tried.
 - **Accounts are created only by `complete-signup`.** It stamps the checked code
@@ -177,6 +196,9 @@ Each is a setting only the owner can change. Tick it here when done.
 - [ ] Sentry: Settings → Security & Privacy → "Prevent Storing of IP Addresses".
 - [ ] PostHog: delete the `email` and `username` properties from existing persons (the app sends neither now).
 - [ ] Supabase Auth → Hooks: "Before User Created" = `hook_require_verified_signup`, on.
+- [ ] Auth settings: "Secure password change" on (review 2026-12-13, M2: a stolen session must not
+  be able to set a password through the sign-in service's own endpoint).
+- [ ] Delete the live `check-email` function (review 2026-12-13, M3).
 - [ ] Supabase Auth → Email: minimum password 8 with letters and digits; email code expiry 900 s;
   "Confirm email" on.
 - [ ] Supabase Auth → Settings: "Secure email change" and "Require reauthentication to change password" on;
@@ -200,7 +222,8 @@ Each is a setting only the owner can change. Tick it here when done.
 
 ## Known and accepted
 
-- `check-email` says whether an email has an account. Sign-up needs it.
+- `match_contacts` tells a signed-in person which of their contacts' hashed numbers and emails have
+  accounts. Find friends needs it; accepted (review 2026-12-13).
 - Contacts are matched with unsalted SHA-256 hashes. The server doesn't keep them, and only the
   matched accounts come back.
 - Texting a contact an invite keeps that contact's name and number with the invite
@@ -219,6 +242,19 @@ Each is a setting only the owner can change. Tick it here when done.
   owner can list or change their folder, and `avatar_url` must point into it (20261008150000).
 
 ## Review log
+
+### 2026-12-13: sign-in by emailed code, second review
+
+| Finding | How bad | Fix | State |
+|---|---|---|---|
+| H1: a stranger with no account could lock anyone out of logging in daily: ~100 wrong tries from 7 addresses filled the per-email ceiling across networks, or 5 log-in codes in 5 minutes from one address blocked every network for the hour; a new code also retired the person's open code | High | Random `request_id` per code from `send-otp`, needed to check it; tries per request (5) and per email per network (10 a day); every refusal counts only the caller's network; new codes retire only the same network's; cross-network ceilings are staff alerts (`code_requests_test.sql`, `signIn_test.ts`, `otp_test.ts`, app `otp.test.ts`, `auth.test.ts`) | Committed; owner pushes 20261213200900 and deploys the code functions |
+| M1: 500 log-in codes an hour overall let ~100 real emails from 17 addresses block every log-in | Medium | No overall refusal for log-in codes; an alert past 500 an hour (`code_requests_test.sql`, `log_in_codes_test.sql`) | Committed |
+| M3: `check-email` answered `{exists}` to anyone | Medium | Function deleted; `complete-signup` answers 409 `email_exists` after the code is right (`signIn_test.ts`) | Committed; owner deletes the live function; the sign-up screen's call goes with its rework |
+| L1: the log-in ban check read `banned_until`, which nothing sets | Low | `login-with-code` also refuses `profiles.is_banned`, same generic answer; unreadable refuses (`signIn_test.ts`) | Committed |
+| An account could exist with no profile (made, then the app failed to write the profile) | Low | `complete-signup` takes the profile, checks the username first, inserts the row and deletes the account if that fails (`signIn_test.ts`) | Committed |
+| M2: a stolen session could set a password through the sign-in service's own endpoint and pass delete-account's recent sign-in check | Medium | Not done this round (owner setting added to the checklist) | Open |
+| L2: rate-limit keys use the full IPv6 address | Low | Not done this round | Open |
+| L3: the sign-in service's own email code and magic-link sends are a second way in | Low | Not done this round (a Send Email hook that sends nothing) | Open |
 
 ### 2026-12-13: full review before the iPhone preview build (build 1, whole repo at b764f658)
 
