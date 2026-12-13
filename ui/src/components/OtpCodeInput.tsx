@@ -11,8 +11,14 @@ interface Props {
   onComplete?: (code: string) => void;
   length: number;
   textColor: string;
+  /** The boxes' fill; in the `bare` look, the line under an empty digit. */
   boxColor: string;
   autoFocus?: boolean;
+  /**
+   * Sign-up's look (owner, 2026-12-13: "the field is not boxes"): big digits on the page, each over
+   * a line; the next one to type has the accent line.
+   */
+  bare?: boolean;
 }
 
 /**
@@ -26,7 +32,7 @@ interface Props {
  * box has the accent border and, while empty, a text cursor.
  */
 const OtpCodeInput = forwardRef<TextInputInstance, Props>(function OtpCodeInput(
-  { value, onChange, onComplete, length, textColor, boxColor, autoFocus },
+  { value, onChange, onComplete, length, textColor, boxColor, autoFocus, bare },
   ref
 ) {
   const [focused, setFocused] = useState(false);
@@ -54,19 +60,34 @@ const OtpCodeInput = forwardRef<TextInputInstance, Props>(function OtpCodeInput(
           return (
             <View
               key={i}
-              style={[
-                styles.box,
-                {
-                  backgroundColor: boxColor,
-                  borderColor: selected ? COLORS.accent : digit ? textColor : 'transparent',
-                  borderWidth: selected ? BORDER_WIDTH.w2 : BORDER_WIDTH.w1_5,
-                },
-              ]}
+              style={
+                bare
+                  ? [
+                      styles.slot,
+                      {
+                        borderBottomColor: selected
+                          ? COLORS.accent
+                          : digit
+                            ? textColor
+                            : boxColor,
+                      },
+                    ]
+                  : [
+                      styles.box,
+                      {
+                        backgroundColor: boxColor,
+                        borderColor: selected ? COLORS.accent : digit ? textColor : 'transparent',
+                        borderWidth: selected ? BORDER_WIDTH.w2 : BORDER_WIDTH.w1_5,
+                      },
+                    ]
+              }
             >
               {selected && !digit ? (
                 <View style={[styles.cursor, { backgroundColor: textColor }]} />
               ) : (
-                <Text style={[styles.digit, { color: textColor }]}>{digit}</Text>
+                <Text style={[bare ? styles.bareDigit : styles.digit, { color: textColor }]}>
+                  {digit}
+                </Text>
               )}
             </View>
           );
@@ -104,6 +125,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   digit: { ...TYPOGRAPHY.h1 },
+  // The bare look: no fill, no outline, a line under each digit.
+  slot: {
+    width: SIZE.z44,
+    height: SIZE.z60,
+    borderBottomWidth: BORDER_WIDTH.w2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bareDigit: { ...TYPOGRAPHY.display },
   // The selected, empty box's text cursor.
   cursor: { width: BORDER_WIDTH.w2, height: SIZE.z24, borderRadius: RADIUS.pill },
   // Faint, not gone: the phone still offers the emailed code and a long-press still pastes. Its

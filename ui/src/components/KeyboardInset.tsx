@@ -38,3 +38,25 @@ export default function KeyboardInset(): React.JSX.Element {
 
   return <Animated.View style={{ height }} />;
 }
+
+/**
+ * Whether the keyboard is open. The keyboard covers the home-indicator strip, so a bar that ends
+ * with KeyboardInset keeps the bottom safe area only while this is false.
+ */
+export function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setOpen(true)
+    );
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setOpen(false)
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
+}

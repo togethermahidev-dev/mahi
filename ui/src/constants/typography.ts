@@ -118,6 +118,16 @@ export const FIELD_TEXT = {
 } as const;
 
 /**
+ * A sign-up screen's one field (owner, 2026-12-13): big text on the page, no box, at the
+ * `display` size of the question above it. Like FIELD_TEXT, no line height to clip it.
+ */
+export const STEP_FIELD_TEXT = {
+  fontFamily: TYPOGRAPHY.display.fontFamily,
+  fontSize: TYPOGRAPHY.display.fontSize,
+  letterSpacing: TYPOGRAPHY.display.letterSpacing,
+} as const;
+
+/**
  * Mahi's drawn lettering: not running text, so not part of the scale. The MAHI wordmark,
  * the FEED cue, and the numerals inside drawn circles ("+1", a step number). Each keeps the size
  * it was drawn at, in the semi-bold face; none sets a line height.

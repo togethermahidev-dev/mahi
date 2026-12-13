@@ -5,10 +5,10 @@ Owner, 2026-10-09. This is the product's source of truth; RULES.md summarises it
 ## The workflow (owner's words)
 
 1. Welcome screen: "MAHI · The fitness accountability app" → Create an account / Log in. Collected: nothing.
-2. Create account, step 1: invite link or code (optional), email, password. Collected: email, password, invite code.
+2. Create account (one question per full screen, the keyboard already up — owner, 2026-12-13): email ("Got an invite code?" opens its own screen), then password. Collected: email, password, invite code.
 3. Verify: the 6-digit code from the email. Collected: code.
-4. Getting started: first name, last name, date of birth, contact number. Collected: all four, required.
-5. Your profile: username, display name (optional), fitness goals → Create account. Collected: username, display name, goals. Account exists from here, and an invite code is claimed.
+4. Getting started, a screen each: name (first and last), date of birth (typed DD / MM / YYYY), contact number (optional, Skip). Collected: names and date of birth required, number optional.
+5. Your profile, a screen each: username, display name (optional, Skip), fitness goals → Create account. Collected: username, display name, goals. Account exists from here, and an invite code is claimed.
 6. If the user joined from a tag link, their 48 hours start now after finishing setting up account, and their camera opens with the countdown after onboarding/ prompt.
 7. Intro animation: the Mahi reveal. Collected: nothing.
 8. Welcome cards: 1. Show up & tag mates · 2. Get tagged · 3. Pass it on. Collected: nothing.

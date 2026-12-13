@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { FONT_FAMILY, FONTS } from '@/constants/fonts';
-import { FIELD_TEXT, GLYPH, LETTERING, TYPOGRAPHY } from '@/constants/typography';
+import { FIELD_TEXT, GLYPH, LETTERING, STEP_FIELD_TEXT, TYPOGRAPHY } from '@/constants/typography';
 import { POINTS_NUMBER, PROFILE, SEGMENTED } from '@/constants/tokens';
 
 // The type scale the owner chose for the whole app (2026-10-10, decision #195), pinned value for
@@ -176,6 +176,14 @@ describe("Mahi's own additions", () => {
     expect(FIELD_TEXT.fontSize).toBe(TYPOGRAPHY.input.fontSize);
     expect(FIELD_TEXT.fontFamily).toBe(TYPOGRAPHY.input.fontFamily);
     expect(Object.keys(FIELD_TEXT)).not.toContain('lineHeight');
+  });
+
+  // Owner, 2026-12-13: a sign-up screen's one field is big text on the page, not a box. It is
+  // written at the screen's title size so the answer reads as large as the question.
+  it("gives a sign-up screen's field the display size and face, with no line height to clip it", () => {
+    expect(STEP_FIELD_TEXT.fontSize).toBe(TYPOGRAPHY.display.fontSize);
+    expect(STEP_FIELD_TEXT.fontFamily).toBe(TYPOGRAPHY.display.fontFamily);
+    expect(Object.keys(STEP_FIELD_TEXT)).not.toContain('lineHeight');
   });
 });
 

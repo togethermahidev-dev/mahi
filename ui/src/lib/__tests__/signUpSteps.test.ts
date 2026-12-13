@@ -1,0 +1,85 @@
+import {
+  signUpSteps,
+  stepAfter,
+  stepBefore,
+  optionalStep,
+  typedDob,
+  dobDigits,
+  dobFromDigits,
+  dobShown,
+} from '../signUpSteps';
+
+describe('sign-up steps', () => {
+  // Owner, 2026-12-13: one question per full screen, the field ready to type in.
+  it('email sign-up asks one thing per screen, in order', () => {
+    expect(signUpSteps(false)).toEqual([
+      'email',
+      'password',
+      'code',
+      'name',
+      'birthday',
+      'number',
+      'username',
+      'displayName',
+      'goals',
+    ]);
+  });
+
+  it('an Apple or Google account skips email, password and code', () => {
+    expect(signUpSteps(true)).toEqual([
+      'name',
+      'birthday',
+      'number',
+      'username',
+      'displayName',
+      'goals',
+    ]);
+  });
+
+  it('moves forward and back one screen at a time, and stops at the ends', () => {
+    const steps = signUpSteps(false);
+    expect(stepAfter(steps, 'email')).toBe('password');
+    expect(stepAfter(steps, 'displayName')).toBe('goals');
+    expect(stepAfter(steps, 'goals')).toBeNull();
+    expect(stepBefore(steps, 'password')).toBe('email');
+    expect(stepBefore(steps, 'email')).toBeNull();
+    expect(stepBefore(signUpSteps(true), 'name')).toBeNull();
+  });
+
+  it('only the number and the display name can be skipped', () => {
+    const skippable = signUpSteps(false).filter(optionalStep);
+    expect(skippable).toEqual(['number', 'displayName']);
+  });
+});
+
+describe('the typed date of birth', () => {
+  it('keeps digits only, at most 8', () => {
+    expect(typedDob('12/05/1990')).toBe('12051990');
+    expect(typedDob('1205199012')).toBe('12051990');
+    expect(typedDob('ab1c')).toBe('1');
+  });
+
+  // A separator appears only once the digit after it is typed, so a backspace always removes a
+  // digit (a trailing " / " would swallow it).
+  it('shows DD / MM / YYYY as it is typed', () => {
+    expect(dobShown('')).toBe('');
+    expect(dobShown('1')).toBe('1');
+    expect(dobShown('12')).toBe('12');
+    expect(dobShown('120')).toBe('12 / 0');
+    expect(dobShown('1205')).toBe('12 / 05');
+    expect(dobShown('12051')).toBe('12 / 05 / 1');
+    expect(dobShown('12051990')).toBe('12 / 05 / 1990');
+  });
+
+  it('a backspace on the shown text removes the last digit', () => {
+    const shown = dobShown('120');
+    expect(typedDob(shown.slice(0, -1))).toBe('12');
+  });
+
+  it('splits the digits into day, month and year, and back again', () => {
+    expect(dobDigits({ dd: '12', mm: '05', yyyy: '1990' })).toBe('12051990');
+    expect(dobDigits({ dd: '', mm: '', yyyy: '' })).toBe('');
+    expect(dobFromDigits('12051990')).toEqual({ dd: '12', mm: '05', yyyy: '1990' });
+    expect(dobFromDigits('1205')).toEqual({ dd: '12', mm: '05', yyyy: '' });
+  });
+});
