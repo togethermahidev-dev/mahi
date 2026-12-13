@@ -30,27 +30,24 @@ describe('sanitiseOtp', () => {
 
 describe('reusableCode', () => {
   const sentAt = 1_000_000;
-  const state = { email: 'jo@example.com', sentAt };
+  // The record holds a fingerprint of the email, never the email (src/lib/otp.ts emailHash).
+  const state = { emailHash: 'hash-of-jo', sentAt };
 
   it('reuses the code just sent to the same email, so Back then Next does not ask again', () => {
-    expect(reusableCode(state, 'jo@example.com', sentAt + 30_000)).toBe(true);
-  });
-
-  it('matches the email the way it was sent (case and spaces ignored)', () => {
-    expect(reusableCode(state, '  Jo@Example.com ', sentAt + 30_000)).toBe(true);
+    expect(reusableCode(state, 'hash-of-jo', sentAt + 30_000)).toBe(true);
   });
 
   it('sends a new code for a different email', () => {
-    expect(reusableCode(state, 'sam@example.com', sentAt + 30_000)).toBe(false);
+    expect(reusableCode(state, 'hash-of-sam', sentAt + 30_000)).toBe(false);
   });
 
   it('sends a new code when nothing was sent', () => {
-    expect(reusableCode(null, 'jo@example.com', sentAt)).toBe(false);
+    expect(reusableCode(null, 'hash-of-jo', sentAt)).toBe(false);
   });
 
   it('sends a new code when less than a minute of the old one is left', () => {
-    expect(reusableCode(state, 'jo@example.com', sentAt + CODE_TTL_MS - 59_000)).toBe(false);
-    expect(reusableCode(state, 'jo@example.com', sentAt + CODE_TTL_MS + 1)).toBe(false);
+    expect(reusableCode(state, 'hash-of-jo', sentAt + CODE_TTL_MS - 59_000)).toBe(false);
+    expect(reusableCode(state, 'hash-of-jo', sentAt + CODE_TTL_MS + 1)).toBe(false);
   });
 });
 

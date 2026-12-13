@@ -18,8 +18,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
-import { sendOTP, verifyOTP, clearOTP, getOTPState, OTP_LENGTH } from '@/lib/otp';
-import { sanitiseOtp, reusableCode, codeTimes } from '@/lib/otpCode';
+import { sendOTP, verifyOTP, clearOTP, reusableSentAt, OTP_LENGTH } from '@/lib/otp';
+import { sanitiseOtp, codeTimes } from '@/lib/otpCode';
 import { completeSignup } from '@/api/auth';
 import OtpCodeInput from '@/components/OtpCodeInput';
 import KeyboardInset, { useKeyboardOpen } from '@/components/KeyboardInset';
@@ -266,12 +266,9 @@ export default function CreateAccountSheet({
     void (async () => {
       try {
         const saved = await loadSignUp();
-        const sent = saved && !social ? await getOTPState() : null;
+        const sentAt = saved && !social ? await reusableSentAt(saved.form.email, Date.now()) : null;
         if (!live) return;
-        const now = Date.now();
-        const sentAt =
-          saved && sent && reusableCode(sent, saved.form.email, now) ? sent.sentAt : null;
-        const at = saved ? resumeAt(saved, socialUserId ?? null, now, sentAt) : null;
+        const at = saved ? resumeAt(saved, socialUserId ?? null, Date.now(), sentAt) : null;
         if (saved && at) {
           // The password goes back only while its code still counts; otherwise the field is
           // empty and the stored copy is replaced at the save below.
@@ -499,10 +496,10 @@ export default function CreateAccountSheet({
       // Back then Next (or closing and reopening) with the same email: the code already sent
       // still works, so go back to it. Asking again inside a minute is refused by the server
       // and would leave the user stuck here; after that it would cancel the code they have.
-      const sent = await getOTPState();
-      if (sent && reusableCode(sent, email, Date.now())) {
+      const sentAt = await reusableSentAt(email, Date.now());
+      if (sentAt != null) {
         posthog.capture('signup_otp_reused');
-        setCodeSentAt(sent.sentAt);
+        setCodeSentAt(sentAt);
         setStep('code');
         return;
       }
