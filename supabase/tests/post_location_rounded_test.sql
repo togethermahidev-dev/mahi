@@ -1,8 +1,9 @@
--- A post's location is rounded on the server to 3 decimal places (about 110 m), whatever the
--- phone sends (20261212100200_round_post_location_on_server). a posts; c is a stranger with a
--- fresh account.
+-- A post's location is kept on the server to 2 decimal places (about 1 km), whatever the phone
+-- sends (20261212100200_round_post_location_on_server made it 3, about 110 m;
+-- 20261213200600_post_location_two_decimals made it 2, for every post already saved too).
+-- a posts; c is a stranger with a fresh account.
 begin;
-select plan(6);
+select plan(7);
 
 update public.app_config set tags_required = false, quiet_start = '00:00', quiet_end = '00:00';
 
@@ -27,16 +28,21 @@ select lives_ok($$select public.create_post('77777777-0000-0000-0000-00000000001
   51.5007292, -0.1246254)$$, 'a post with an exact location is accepted');
 reset role;
 select is((select latitude from public.posts where client_id = '77777777-0000-0000-0000-000000000011'),
-  51.501::double precision, 'its latitude is kept only to about 110 m');
+  51.5::double precision, 'its latitude is kept only to about 1 km');
 select is((select longitude from public.posts where client_id = '77777777-0000-0000-0000-000000000011'),
-  -0.125::double precision, 'and so is its longitude');
+  -0.12::double precision, 'and so is its longitude');
 
 -- Even a write made on the server itself is rounded.
 update public.posts set latitude = 40.7484405, longitude = -73.9856644
 where client_id = '77777777-0000-0000-0000-000000000011';
 select is((select array[latitude, longitude] from public.posts
   where client_id = '77777777-0000-0000-0000-000000000011'),
-  array[40.748, -73.986]::double precision[], 'any later change is rounded too');
+  array[40.75, -73.99]::double precision[], 'any later change is rounded too');
+
+select is((select count(*)::int from public.posts
+           where latitude is distinct from round(latitude::numeric, 2)::double precision
+              or longitude is distinct from round(longitude::numeric, 2)::double precision), 0,
+  'no saved post keeps a finer location');
 
 -- A stranger can't write a location onto anyone's post, or make a post directly.
 select pg_temp.as_user(3);
