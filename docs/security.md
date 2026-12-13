@@ -93,13 +93,23 @@ means "trusted": always ask what a stranger with a fresh account could read or w
   - Webhooks (`didit-webhook`): check the signature over the raw body plus a time window; refuse
     when the secret is missing.
 - The service role key stays on the server. Never `EXPO_PUBLIC_*` or `NEXT_PUBLIC_*`.
-- **Codes** (sign-up, reset): store only the hash, expire in 10 minutes, and count tries on EVERY
+- **No passwords (2026-12-13):** a new account has none; sign-up and log-in are by emailed code only
+  (`send-otp` with `purpose`, `complete-signup`, `login-with-code`). Both answer a one-time sign-in
+  token (`token_hash`, from the admin magic-link call, never emailed) that the app trades at once with
+  `verifyOtp({ token_hash, type: 'email' })`; it only ever comes in a function's answer, so no app link
+  carrying a token is accepted (S-043). `login-with-code` gives one answer, "Invalid or expired code",
+  for a wrong code, no account and a banned account; `send-otp` for log-in stores a code for every
+  valid email and emails it only to an account, so neither tells whether an account exists (S-022). A
+  log-in code can never make an account. Old builds' password paths keep working until they are gone.
+- **Codes** (sign-up, log-in, reset): store only the hash, expire in 10 minutes, and count tries on EVERY
   endpoint that checks a code (5 tries). Each email gets 15 wrong tries a day per kind of code
   (`outOfTriesToday`); after that both sending and checking codes are refused until the 24 hours
-  pass. Every endpoint that sends or checks a code, and `check-email`, has a per-address limit
+  pass. Hourly caps: sign-up and reset codes share 500 an hour; log-in codes have their own 500,
+  counting only codes emailed to an account, so sign-up spam or codes for made-up emails can't stop
+  anyone logging in (S-024). Every endpoint that sends or checks a code, and `check-email`, has a per-address limit
   (`withinIpLimit`). The email check refuses `<>,;"()` and anything over 254 characters (an apostrophe is allowed).
-- **One password rule** (`isStrongPassword`) on every endpoint that sets a password, checked
-  before the code is tried.
+- **One password rule** (`isStrongPassword`) on every endpoint that still sets a password (old builds),
+  checked before the code is tried.
 - **Accounts are created only by `complete-signup`.** It stamps the checked code
   (`otp_codes.signup_claimed_at`) right before creating the account, and the Before User Created
   hook refuses an email sign-up without a stamp from the last 5 minutes, so the public sign-up
@@ -235,6 +245,7 @@ Two independent read-only reviews: the server side (every server function, every
 | A tapped notification's ids weren't checked (S-062) | Low | Only the fixed route list and real ids are used (4b34f22d; `pushRoute.test.ts`, `pushOpened.test.ts`) | Committed |
 | No standing secret scan of the app's files (S-072) | Low | A test allows only listed public settings and scans tracked app files for key-shaped text, naming only file and line; proven red with a planted key (32c3bdac, 4b74b166; `secretsInApp.test.ts`) | Committed |
 | Copy link on an invite put the person's invite link on the clipboard with no options, so it synced to their other devices and stayed until something else was copied (found while building the Mahi card; new shared lesson S-127) | Low | The Mahi card and Invite a mate both copy the link to this phone only, and it leaves the clipboard after a day (iPhone); post and profile links are public and copy plainly. The card's link is read fresh from the server on each open, never kept on the phone (97e21298 with `copyLink.test.ts`, not yet on sdk-58) | Fixed in the card change; lands with it |
+| With passwords gone, the overall hourly cap on code emails also counted log-in codes stored for emails with no account (never sent) and sign-up codes, so a stranger with about 17 network addresses could stop everyone logging in for an hour (found reviewing the sign-in-by-code server change; S-024 extended) | Medium | Log-in codes have their own 500 an hour, counting only codes emailed to an account; sign-up and reset keep their shared 500 (20261213200800 with `log_in_codes_test.sql`, red before, green after; not live) | Fixed on sdk-58; owner pushes it with the sign-in batch |
 
 Checks on the combined branch (sdk-58 at d6274f38): app type check 0, app tests 2308/2308, script tests 93/93, local database replay 2090 ok with the parallel limits test passing; one known failure, `staff_admins_test`, needs the three production staff accounts and fails on every local copy.
 

@@ -198,7 +198,7 @@
 
 ## Supabase Edge Functions
 
-- Pre-auth functions (`send-otp`, `verify-otp`, `complete-signup`, `send-reset-code`, `reset-password`)
+- Pre-auth functions (`send-otp`, `verify-otp`, `complete-signup`, `login-with-code`, `send-reset-code`, `reset-password`)
   and the cron-called `send-push` and `moderate-content` are deployed with `verify_jwt: false` (`--no-verify-jwt`)
 - `delete-account` is the exception: deployed **with** JWT verification (the default); it acts on the caller
 - Whatever the JWT setting, every function checks its caller itself: Bearer token via `auth.getUser` for
@@ -210,13 +210,19 @@
 
 - The server makes, stores (SHA-256 hash only) and checks every sign-up code; the app never sees
   the code except as the user types it.
-  - `send-otp` `{ email }` → emails a 6-digit code, 10-minute expiry, send limits per email and per network address
+  - `send-otp` `{ email, purpose? }` → emails a 6-digit code, 10-minute expiry, send limits per email and per network address.
+    No purpose = `'signup'`; `'login'` emails a log-in code only when an account has the email, with the same answer either way
   - `verify-otp` `{ email, code }` → checks it (5 tries), stamps `otp_codes.verified_at`
-  - `complete-signup` `{ email, password, code }` → creates the account only for a code verified in the last 30 minutes
+  - `complete-signup` `{ email, code, age, terms_accepted }` → creates the account, with no password, only for a code
+    verified in the last 30 minutes, and answers `{ token_hash }` for `auth.verifyOtp({ token_hash, type: 'email' })`.
+    Old builds' `{ email, password, code, date_of_birth }` still works as before
   - Auth hook `hook_require_verified_signup` (Before User Created) refuses email accounts without that stamp,
     and (from the `20261008100000_security_hardening` migration) without `app_metadata.signup_via = 'complete-signup'`, so the
     public sign-up address can't create email accounts. `complete-signup` also counts code tries (5)
   - These three read only `purpose = 'signup'` codes in `otp_codes`
+- Log-in uses the same table with `purpose = 'login'` (2026-12-13, no passwords): `login-with-code` `{ email, code }` →
+  5 tries a code and the same day and address limits, then `{ token_hash }`; every failure (no account, banned, wrong
+  code) is the one answer `Invalid or expired code`
 - Password reset uses the same table with `purpose = 'reset'`:
   - `send-reset-code` `{ email }` → same answer and same work whether or not the email has an account
   - `reset-password` `{ email, code, password }` → 5 tries, then sets the password with the admin API and

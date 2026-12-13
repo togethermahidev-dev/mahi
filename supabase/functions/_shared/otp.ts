@@ -1,5 +1,6 @@
-// Shared pieces of the emailed-code flows: sign-up (send-otp, verify-otp, complete-signup) and
-// password reset (send-reset-code, reset-password).
+// Shared pieces of the emailed-code flows: sign-up (send-otp, verify-otp, complete-signup), log-in
+// (send-otp with purpose 'login', login-with-code; their flows are in signIn.ts) and password
+// reset (send-reset-code, reset-password).
 // Codes live hashed in public.otp_codes; see migration 20260923230000_signup_codes.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 
@@ -48,8 +49,9 @@ export function isValidEmail(email: unknown): email is string {
   return trimmed.length <= 254 && /^[^\s@<>,;"()]+@[^\s@<>,;"()]+\.[^\s@<>,;"()]+$/.test(trimmed);
 }
 
-// otp_codes.purpose (migration 20261001100000): sign-up and reset codes never count for each other.
-export type CodePurpose = "signup" | "reset";
+// otp_codes.purpose (migrations 20261001100000, 20261213200800): sign-up, reset and log-in codes
+// never count for each other.
+export type CodePurpose = "signup" | "reset" | "login";
 
 // Same rule as the app's src/lib/password.ts: not 'low' = 8+ characters and at least two of
 // upper case, digit, symbol.
@@ -246,19 +248,40 @@ async function countTry(
 }
 
 // What complete-signup asks the admin API for: a confirmed email user carrying SIGNUP_VIA.
-// `termsAcceptedAt`: when the person continued past "By continuing you agree to the Terms and
-// Privacy Policy" (the app sends terms_accepted: true). Kept in app_metadata, which only the server
-// can write, so no table change is needed.
-export function signupUserAttributes(email: string, password: string, termsAcceptedAt?: Date) {
+// `password`: only old app builds send one; without it the account has no password at all and is
+// entered by emailed code only (owner, 2026-12-13). `termsAcceptedAt`: when the person continued
+// past "By continuing you agree to the Terms and Privacy Policy" (the app sends terms_accepted:
+// true). Kept in app_metadata, which only the server can write, so no table change is needed.
+export function signupUserAttributes(email: string, password: string | undefined, termsAcceptedAt?: Date) {
   const app_metadata: { signup_via: string; terms_accepted_at?: string } = { signup_via: SIGNUP_VIA };
   if (termsAcceptedAt) app_metadata.terms_accepted_at = termsAcceptedAt.toISOString();
-  return { email, password, email_confirm: true, app_metadata };
+  return password === undefined
+    ? { email, email_confirm: true, app_metadata }
+    : { email, password, email_confirm: true, app_metadata };
 }
 
 export const MIN_SIGNUP_AGE = 13;
+export const MAX_SIGNUP_AGE = 120;
 export const UNDER_AGE = "You need to be 13 or older to use Mahi.";
 export const INVALID_DATE_OF_BIRTH = "Enter a valid date of birth.";
 export const DATE_OF_BIRTH_REQUIRED = "Enter your date of birth.";
+export const AGE_REQUIRED = "Enter your age.";
+export const INVALID_AGE = "Enter a valid age.";
+
+// complete-signup without a password: the age in whole years the app sends. None is refused
+// ("age_required"), so a direct call can't skip the check; a whole number from 0 to 12 is
+// "under_13"; anything else that isn't a whole number from 13 to 120 (a fraction, text, a negative
+// number, over 120) is "invalid_age". The age is only checked here, never kept.
+export function signupYearsProblem(
+  age: unknown,
+): null | { code: "age_required" | "under_13" | "invalid_age"; error: string } {
+  if (age === undefined || age === null) return { code: "age_required", error: AGE_REQUIRED };
+  if (typeof age !== "number" || !Number.isInteger(age) || age < 0 || age > MAX_SIGNUP_AGE) {
+    return { code: "invalid_age", error: INVALID_AGE };
+  }
+  if (age < MIN_SIGNUP_AGE) return { code: "under_13", error: UNDER_AGE };
+  return null;
+}
 
 // complete-signup: Mahi is for people 13 and over (store review, build 1.0.0). `dob` is the
 // date of birth the app sends, "YYYY-MM-DD". A date that isn't real, is after today or more than

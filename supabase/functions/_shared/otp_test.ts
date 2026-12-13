@@ -16,6 +16,7 @@ import {
   sha256,
   signupAgeProblem,
   signupUserAttributes,
+  signupYearsProblem,
   takeCodeTry,
   takeRateSlot,
   TOO_MANY_TRIES,
@@ -128,6 +129,38 @@ Deno.test("complete-signup stamps when the terms were agreed, next to the marker
     email_confirm: true,
     app_metadata: { signup_via: "complete-signup", terms_accepted_at: "2026-09-23T12:00:00.000Z" },
   });
+});
+
+Deno.test("complete-signup without a password: the confirmed user has no password key at all", () => {
+  const attrs = signupUserAttributes("a@b.co", undefined, now);
+  assertEquals(attrs, {
+    email: "a@b.co",
+    email_confirm: true,
+    app_metadata: { signup_via: "complete-signup", terms_accepted_at: "2026-09-23T12:00:00.000Z" },
+  });
+  assert(!("password" in attrs));
+});
+
+Deno.test("sign-up age in years: whole numbers from 13 to 120 are let in", () => {
+  for (const age of [13, 14, 30, 120]) assertEquals(signupYearsProblem(age), null, String(age));
+});
+
+Deno.test("sign-up age in years: under 13 is refused with its own code", () => {
+  for (const age of [12, 1, 0]) {
+    assertEquals(signupYearsProblem(age), { code: "under_13", error: "You need to be 13 or older to use Mahi." }, String(age));
+  }
+});
+
+Deno.test("sign-up age in years: not a whole number, or outside what a person can be, is refused", () => {
+  for (const bad of [12.5, 13.1, 121, 500, -1, NaN, Infinity, "15", "", true, {}, [20]]) {
+    assertEquals(signupYearsProblem(bad), { code: "invalid_age", error: "Enter a valid age." }, String(bad));
+  }
+});
+
+Deno.test("sign-up age in years: no age at all is refused with its own code (a direct call can't skip it)", () => {
+  for (const missing of [undefined, null]) {
+    assertEquals(signupYearsProblem(missing), { code: "age_required", error: "Enter your age." }, String(missing));
+  }
 });
 
 Deno.test("sign-up age: 13 or older today is let in", () => {

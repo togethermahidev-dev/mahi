@@ -1,4 +1,4 @@
-// The Mahi code email (sign-up and password reset share one look) and sending it via Resend.
+// The Mahi code email (sign-up, log-in and password reset share one look) and sending it via Resend.
 // deno test supabase/functions/_shared/email_test.ts
 
 import {
