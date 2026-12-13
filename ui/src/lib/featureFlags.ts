@@ -26,7 +26,7 @@ export const FEATURE_FLAGS = [
   'identity-verification', // Didit identity check (default OFF)
   'purchases', // RevenueCat in-app purchases and paywall (default OFF)
 
-  // Build 13 native features held back (owner, 2026-10-08): off until the owner releases them.
+  // Build 13 native features: on for everyone since 2026-12-12 (default on here, 100% in PostHog).
   'live-activity', // (on 2026-12-12) a mate's tag on the lock screen, Dynamic Island and home-screen widget
   'control-post-workout', // (on 2026-12-12) Control Centre / lock screen "Post a workout" opens the camera (off: the control reads "Open Mahi" and just opens Mahi)
   'spotlight', // (on 2026-12-12) Spotlight offers Post a workout, Your invites, Find friends in your contacts (off: the items are removed from the phone's index)
