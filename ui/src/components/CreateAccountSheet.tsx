@@ -177,6 +177,10 @@ export default function CreateAccountSheet({
   // "Hold tight…" while the code is emailed, and the tick on the right code.
   const [holding, setHolding] = useState<Holding | null>(null);
   const [ticking, setTicking] = useState(false);
+  // The tick has left while sign-in still runs: a spinner, never a blank screen.
+  const [tickLeft, setTickLeft] = useState(false);
+  // The account is made: sign-up closes with no slide, straight into the setup screens.
+  const [accountMade, setAccountMade] = useState(false);
   // The account was made but couldn't be signed in (complete-signup's "log_in_needed", or the
   // token refused): the code screen now takes a log-in code, then the profile is saved.
   const [logInNeeded, setLogInNeeded] = useState(false);
@@ -389,6 +393,8 @@ export default function CreateAccountSheet({
     holdRef.current = null;
     setHolding(null);
     setTicking(false);
+    setTickLeft(false);
+    setAccountMade(false);
     setLogInNeeded(false);
     setUsernameStatus('idle');
     nextWhenChecked.current = false;
@@ -556,8 +562,10 @@ export default function CreateAccountSheet({
       );
       tickGone.current = () => {
         clearTimeout(fallback);
+        setTickLeft(true);
         resolve();
       };
+      setTickLeft(false);
       setTicking(true);
     });
 
@@ -631,6 +639,7 @@ export default function CreateAccountSheet({
         },
       });
       made = true;
+      setAccountMade(true);
       // The account exists: the code has done its job; the answers stay until the profile does.
       finished.current = true;
       await saveNow('name', '', null, null);
@@ -679,6 +688,7 @@ export default function CreateAccountSheet({
       return;
     }
     useSignUpStore.getState().setSaving(true);
+    setAccountMade(true);
     try {
       await showTick();
       await signInAndOpen(token);
@@ -982,7 +992,11 @@ export default function CreateAccountSheet({
     </>
   );
 
-  const tickScreen = <TickTile onGone={() => tickGone.current?.()} />;
+  const tickScreen = tickLeft ? (
+    <ActivityIndicator color={text} style={styles.afterTick} />
+  ) : (
+    <TickTile onGone={() => tickGone.current?.()} />
+  );
 
   const screens: Record<SignUpStep, React.ReactNode> = {
     name: (
@@ -1176,7 +1190,7 @@ export default function CreateAccountSheet({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType={accountMade ? 'none' : 'slide'}
       presentationStyle="fullScreen"
       // Android's back button goes back a screen, like the arrow.
       onRequestClose={handleBack}
@@ -1295,6 +1309,7 @@ const styles = StyleSheet.create({
     gap: SPACE.s16,
   },
   screen: { gap: SPACE.s16 },
+  afterTick: { marginVertical: SPACE.s24 },
 
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.s8 },
   pill: {
