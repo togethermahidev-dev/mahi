@@ -5,6 +5,7 @@ import { OTA_NUMBER } from '@/constants/ota';
 import {
   buildErrorReport,
   scrubBreadcrumb,
+  scrubEvent,
   scrubTransaction,
   sentryEnvironment,
   tracesSampleRate,
@@ -24,8 +25,14 @@ export function initSentry() {
     enabled: !!env.sentryDsn && !__DEV__,
     tracesSampleRate: tracesSampleRate(environment),
     attachStacktrace: true,
-    // Network and navigation breadcrumbs lose their query (search text, link codes).
+    // Network and navigation breadcrumbs lose their query (search text, link codes); taps keep
+    // the component, never its label or text.
     beforeBreadcrumb: scrubBreadcrumb,
+    // The iPhone layer's own request breadcrumbs never pass through beforeBreadcrumb, and would
+    // carry a search typed into the address; the app's own request breadcrumbs stay.
+    enableNetworkBreadcrumbs: false,
+    // Breadcrumbs that joined a report from the phone's layer are cleaned before it is sent.
+    beforeSend: (event) => scrubEvent(event),
     beforeSendTransaction: (event) => scrubTransaction(event),
     initialScope: {
       tags: {

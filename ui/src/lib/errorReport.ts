@@ -166,18 +166,65 @@ export function tracesSampleRate(environment: string): number {
 /** A Sentry breadcrumb, as far as `scrubBreadcrumb` needs it. */
 interface Crumb {
   category?: string;
+  message?: string;
   data?: Record<string, unknown>;
 }
 
 const NETWORK_CRUMBS = new Set(['fetch', 'xhr', 'http']);
 const withoutQuery = (v: unknown) => (typeof v === 'string' ? v.replace(/[?#].*$/, '') : v);
 
+/** One component on a tap's path: its name and file stay, its label or text goes. */
+type TouchedComponent = { name?: string; file?: string; label?: string };
+
+function withoutLabels(path: unknown): unknown {
+  if (!Array.isArray(path)) return path;
+  return path.map((c) => {
+    if (!c || typeof c !== 'object') return c;
+    const { label: _label, ...rest } = c as TouchedComponent;
+    return rest;
+  });
+}
+
+/** "Pressable (ProfileRow.tsx)" from the first component on the path, or null. */
+function componentName(path: unknown): string | null {
+  const root = (Array.isArray(path) ? path[0] : undefined) as TouchedComponent | undefined;
+  if (!root || typeof root.name !== 'string' || !root.name) return null;
+  return typeof root.file === 'string' && root.file ? `${root.name} (${root.file})` : root.name;
+}
+
+/**
+ * A tap (`touch`) or rage tap (`ui.multiClick`) breadcrumb names what was tapped by its label or
+ * the text inside it: a name, an @username, a contact, a message. Only the component and its file
+ * are kept (docs/security.md).
+ */
+function scrubTap<T extends Crumb>(crumb: T): T {
+  const data = crumb.data;
+  const name = componentName(data?.path);
+  const tap = crumb.category === 'touch';
+  const message = tap
+    ? name
+      ? `Touch event within element: ${name}`
+      : 'Touch event'
+    : (name ?? 'Rage tap');
+  if (!data) return { ...crumb, message };
+  const out: Record<string, unknown> = { ...data, path: withoutLabels(data.path) };
+  if (data.path === undefined) delete out.path;
+  const node = data.node as { attributes?: Record<string, unknown> } | undefined;
+  if (node && typeof node === 'object' && node.attributes) {
+    const { 'sentry-label': _label, ...attributes } = node.attributes;
+    out.node = { ...node, attributes };
+  }
+  return { ...crumb, message, data: out };
+}
+
 /**
  * Sentry's `beforeBreadcrumb`: network and navigation breadcrumbs keep the path but lose the
- * query, so what someone searched for or a link's code never reaches a report.
+ * query, so what someone searched for or a link's code never reaches a report; tap breadcrumbs
+ * keep the component tapped but never its label or text.
  */
 export function scrubBreadcrumb<T extends Crumb>(crumb: T): T {
   const { category, data } = crumb;
+  if (category === 'touch' || category === 'ui.multiClick') return scrubTap(crumb);
   if (!data || !category) return crumb;
   if (NETWORK_CRUMBS.has(category)) {
     const { 'http.query': _query, 'http.fragment': _fragment, ...rest } = data;
@@ -190,6 +237,16 @@ export function scrubBreadcrumb<T extends Crumb>(crumb: T): T {
     };
   }
   return crumb;
+}
+
+/**
+ * Sentry's `beforeSend`: every breadcrumb on a report is cleaned again just before it is sent,
+ * because breadcrumbs the phone's own layer adds join the report without passing
+ * `beforeBreadcrumb`.
+ */
+export function scrubEvent<T extends { breadcrumbs?: Crumb[] }>(event: T): T {
+  if (!event.breadcrumbs) return event;
+  return { ...event, breadcrumbs: event.breadcrumbs.map((b) => scrubBreadcrumb(b)) };
 }
 
 type Span = { description?: string; data?: Record<string, unknown> };

@@ -1,6 +1,7 @@
 import {
   buildErrorReport,
   scrubBreadcrumb,
+  scrubEvent,
   scrubTransaction,
   sentryEnvironment,
   tracesSampleRate,
@@ -203,10 +204,13 @@ describe('buildErrorReport', () => {
       const row =
         'Failing row contains (1b2c3d4e-0000-4000-8000-000000000001, sam_k, Samantha, Kowalski, 2000-01-01, 07700900000).';
       const out = sent(
-        wrapped(`new row for relation "profiles" violates check constraint "names_length". ${row}`, {
-          code: '23514',
-          details: row,
-        })
+        wrapped(
+          `new row for relation "profiles" violates check constraint "names_length". ${row}`,
+          {
+            code: '23514',
+            details: row,
+          }
+        )
       );
       expect(out).toContain('Failing row contains <v>');
       for (const v of ['sam_k', 'Kowalski', '2000-01-01', '07700900000', '1b2c3d4e']) {
@@ -278,6 +282,120 @@ describe('scrubBreadcrumb', () => {
   it('leaves other breadcrumbs alone', () => {
     const crumb = { category: 'ui.click', message: 'a?b', data: { url: 'x?y' } };
     expect(scrubBreadcrumb(crumb)).toEqual(crumb);
+  });
+
+  // A tap's breadcrumb names what was tapped by its label or the text inside it: a name, an
+  // @username, a contact's name, a message. Only the component and its file are kept.
+  it('a tap keeps the component tapped, never its label or text', () => {
+    const b = scrubBreadcrumb({
+      category: 'touch',
+      type: 'user',
+      level: 'info',
+      message: 'Touch event within element: @sam_k Sam Kerr',
+      data: {
+        path: [
+          {
+            name: 'Pressable',
+            element: 'RCTView',
+            file: 'ProfileRow.tsx',
+            label: '@sam_k Sam Kerr',
+          },
+          { name: 'ProfileRow', label: 'Hey are we training tomorrow?' },
+          { name: 'FlashList' },
+        ],
+      },
+    });
+    expect(JSON.stringify(b)).not.toMatch(/sam|Kerr|training/i);
+    expect(b.message).toBe('Touch event within element: Pressable (ProfileRow.tsx)');
+    expect(b.data).toEqual({
+      path: [
+        { name: 'Pressable', element: 'RCTView', file: 'ProfileRow.tsx' },
+        { name: 'ProfileRow' },
+        { name: 'FlashList' },
+      ],
+    });
+    expect(b).toMatchObject({ category: 'touch', type: 'user', level: 'info' });
+  });
+
+  it('a tap with no component name left says only that something was tapped', () => {
+    const b = scrubBreadcrumb({
+      category: 'touch',
+      message: 'Touch event within element: Jo Bloggs',
+      data: { path: [{ label: 'Jo Bloggs' }] },
+    });
+    expect(b.message).toBe('Touch event');
+    expect(JSON.stringify(b)).not.toContain('Bloggs');
+  });
+
+  it('a rage tap keeps the count, screen and component, never the label', () => {
+    const b = scrubBreadcrumb({
+      category: 'ui.multiClick',
+      type: 'default',
+      message: '@sam_k',
+      data: {
+        clickCount: 4,
+        metric: true,
+        route: 'Profile',
+        node: {
+          id: 0,
+          tagName: 'RCTView',
+          textContent: '',
+          attributes: {
+            'data-sentry-component': 'FollowButton',
+            'data-sentry-source-file': 'FollowButton.tsx',
+            'sentry-label': '@sam_k',
+          },
+        },
+        path: [{ name: 'FollowButton', file: 'FollowButton.tsx', label: '@sam_k' }],
+      },
+    });
+    expect(JSON.stringify(b)).not.toContain('sam_k');
+    expect(b.message).toBe('FollowButton (FollowButton.tsx)');
+    expect(b.data).toEqual({
+      clickCount: 4,
+      metric: true,
+      route: 'Profile',
+      node: {
+        id: 0,
+        tagName: 'RCTView',
+        textContent: '',
+        attributes: {
+          'data-sentry-component': 'FollowButton',
+          'data-sentry-source-file': 'FollowButton.tsx',
+        },
+      },
+      path: [{ name: 'FollowButton', file: 'FollowButton.tsx' }],
+    });
+  });
+
+  it('a tap breadcrumb with no data loses its message all the same', () => {
+    const b = scrubBreadcrumb({ category: 'touch', message: 'Touch event within element: Jo' });
+    expect(b.message).toBe('Touch event');
+  });
+});
+
+describe('scrubEvent', () => {
+  // Breadcrumbs the phone's own layer adds join the report after beforeBreadcrumb has run, so
+  // every report's breadcrumbs are cleaned again just before it is sent.
+  it('cleans every breadcrumb on a report, taps and requests alike', () => {
+    const e = scrubEvent({
+      message: 'x',
+      breadcrumbs: [
+        { category: 'touch', message: 'Touch event within element: @sam_k', data: { path: [] } },
+        {
+          category: 'http',
+          data: { url: 'https://x.supabase.co/rest/v1/rpc/search_people?q=sam', method: 'GET' },
+        },
+        { category: 'navigation', data: { from: 'Home', to: 'mahi://search?q=sam' } },
+      ],
+    });
+    expect(JSON.stringify(e.breadcrumbs)).not.toContain('sam');
+    expect(e.message).toBe('x');
+  });
+
+  it('leaves a report with no breadcrumbs alone', () => {
+    const event: { message: string; breadcrumbs?: { category?: string }[] } = { message: 'x' };
+    expect(scrubEvent(event)).toEqual({ message: 'x' });
   });
 });
 
