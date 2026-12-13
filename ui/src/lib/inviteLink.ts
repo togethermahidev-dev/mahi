@@ -66,6 +66,14 @@ export function inviteUrl(
   return `${SITE}/i/${encodeURIComponent(username)}/${code}`;
 }
 
+/** A link as people say it, for the blue link pill: no https://, www. or slash at the end. */
+export function linkLabel(url: string): string {
+  return url
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/$/, '');
+}
+
 /**
  * What was typed or pasted into the sign-up screen's invite field: a code (forgiving spaces,
  * dashes and case) or a whole invite link. Null when it is neither.

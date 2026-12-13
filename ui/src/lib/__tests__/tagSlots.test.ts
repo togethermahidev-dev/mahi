@@ -6,6 +6,7 @@ import {
   isSlotRefusal,
   mateInviteErrorText,
   mateInviteMessage,
+  holdMeMessage,
   mergeSlots,
   postRefusal,
   personAction,
@@ -140,6 +141,16 @@ describe('mateInviteMessage', () => {
   it('invites a friend without promising a tag', () => {
     expect(mateInviteMessage('https://togethermahi.com/i/t1')).toBe(
       'Join me on Mahi so we hold each other accountable. We’ll follow each other when you join.\nhttps://togethermahi.com/i/t1'
+    );
+  });
+});
+
+// The setup's share-link screen (owner, 2026-12-13: "hold them accountable"): the share sheet opens
+// by itself with this line and your link.
+describe('holdMeMessage', () => {
+  it('asks to be held accountable, says you follow each other, then the link', () => {
+    expect(holdMeMessage('https://togethermahi.com/i/joe/ABC234')).toBe(
+      'Hold me accountable: do your Mahi with me. We’ll follow each other when you join.\nhttps://togethermahi.com/i/joe/ABC234'
     );
   });
 });

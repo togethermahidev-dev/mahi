@@ -20,6 +20,7 @@ import {
   resendButton,
   restoreInvite,
   CANCEL_CONFIRM,
+  cardInvite,
   type MyInvite,
 } from '../myInvites';
 
@@ -410,5 +411,42 @@ describe('inviteBadgeCount — the number on "See your invites" and in Settings'
       ])
     ).toBe(2);
     expect(inviteBadgeCount([])).toBe(0);
+  });
+});
+
+// The Mahi card shows a link as a QR code that anyone in the room can scan, so it is never one that
+// went to someone else, and opening the card again shows the same one instead of using up another
+// of your open invites (owner, 2026-12-13).
+describe('cardInvite — the link the Mahi card shows', () => {
+  it('is a waiting link for a mate that never went anywhere, the newest first', () => {
+    const older = invite({ token: 'old', created_at: hoursAgo(30) });
+    const newer = invite({ token: 'new', created_at: hoursAgo(2) });
+    expect(cardInvite([older, newer])).toEqual({
+      token: 'new',
+      code: 'ABC234',
+      url: 'https://togethermahi.com/i/t1',
+    });
+  });
+
+  it('never a link that was sent, copied, joined, used up, cancelled or tied to a tag', () => {
+    expect(
+      cardInvite([
+        invite({ sent_via: 'share' }),
+        invite({ sent_via: 'copy' }),
+        invite({ status: 'joined', joined: SAM }),
+        invite({ status: 'expired' }),
+        invite({ status: 'cancelled' }),
+        invite({ kind: 'tag' }),
+      ])
+    ).toBeNull();
+  });
+
+  it('never one about to run out: less than a day left makes a new one', () => {
+    expect(cardInvite([invite({ expires_at: inHours(20) })])).toBeNull();
+    expect(cardInvite([invite({ expires_at: inHours(30) })])?.token).toBe('t1');
+  });
+
+  it('is none for an empty list', () => {
+    expect(cardInvite([])).toBeNull();
   });
 });

@@ -14,15 +14,20 @@
 import { requireOptionalNativeModule } from 'expo';
 import { TurboModuleRegistry, type TurboModule } from 'react-native';
 
-/** expo-clipboard's native module (build 14+). */
+/** expo-clipboard's native module (build 14+). Its options arrive flat: iPhone reads `localOnly`
+ * and `expiresAt` (ms), Android ignores both. */
 type ExpoClipboard = { setStringAsync: (text: string, options: object) => Promise<boolean> };
+
+/** How a copy is kept: `expiresInMs` keeps it on this phone only and removes it after that long
+ * (iPhone; an older build or Android copies it plainly). */
+export type CopyOptions = { expiresInMs?: number };
 
 /** The module React Native registers natively (RCTClipboard / ClipboardModule), older builds. */
 interface ClipboardModule extends TurboModule {
   setString: (content: string) => void;
 }
 
-type Copier = (url: string) => void;
+type Copier = (url: string, options: CopyOptions) => void;
 
 let copier: Copier | null | undefined;
 
@@ -33,7 +38,13 @@ function findCopier(): Copier | null {
     const expo = requireOptionalNativeModule<ExpoClipboard>('ExpoClipboard');
     if (expo) {
       // The phone answers later; a refusal then is not worth more than the toast already shown.
-      copier = (url) => void expo.setStringAsync(url, {}).catch(() => undefined);
+      copier = (url, { expiresInMs }) =>
+        void expo
+          .setStringAsync(
+            url,
+            expiresInMs ? { localOnly: true, expiresAt: Date.now() + expiresInMs } : {}
+          )
+          .catch(() => undefined);
       return copier;
     }
   } catch {
@@ -54,11 +65,11 @@ export function canCopyLink(): boolean {
 }
 
 /** Put a link on the phone's clipboard. False when it couldn't (no module, or the phone refused). */
-export function copyLink(url: string): boolean {
+export function copyLink(url: string, options: CopyOptions = {}): boolean {
   const copy = findCopier();
   if (!copy) return false;
   try {
-    copy(url);
+    copy(url, options);
     return true;
   } catch {
     return false;

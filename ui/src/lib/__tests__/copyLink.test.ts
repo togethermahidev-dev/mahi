@@ -90,6 +90,27 @@ describe('copy link', () => {
     expect(setString).not.toHaveBeenCalled();
   });
 
+  // An invite link runs out and is only for the person sharing it: on iPhone the copy stays on this
+  // phone (not the Mac or iPad through Universal Clipboard) and the phone removes it after a day.
+  it('an invite copy stays on this phone and is removed after a while (expo-clipboard)', () => {
+    const setStringAsync = jest.fn(async () => true);
+    expoGet.mockReturnValue({ setStringAsync });
+    const m = load();
+    const before = Date.now();
+    expect(m.copyLink('https://togethermahi.com/i/joe/ABC234', { expiresInMs: 60_000 })).toBe(true);
+    const [, options] = setStringAsync.mock.calls[0] as unknown as [string, { localOnly: boolean; expiresAt: number }];
+    expect(options.localOnly).toBe(true);
+    expect(options.expiresAt).toBeGreaterThanOrEqual(before + 60_000);
+    expect(options.expiresAt).toBeLessThanOrEqual(Date.now() + 60_000);
+  });
+
+  it('an older build without expo-clipboard still copies an invite, plainly', () => {
+    const setString = jest.fn();
+    turboGet.mockReturnValue({ setString });
+    expect(load().copyLink('x', { expiresInMs: 60_000 })).toBe(true);
+    expect(setString).toHaveBeenCalledWith('x');
+  });
+
   it('an expo-clipboard copy that is refused later is not reported as a crash', async () => {
     expoGet.mockReturnValue({ setStringAsync: jest.fn(async () => Promise.reject(new Error('no'))) });
     expect(load().copyLink('x')).toBe(true);

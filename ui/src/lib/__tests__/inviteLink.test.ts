@@ -9,6 +9,7 @@ import {
   invitePreviewLine,
   inviteAcceptLine,
   inviteAsk,
+  linkLabel,
 } from '@/lib/inviteLink';
 
 const TOKEN = '48bafaef17afd63e5c8c6390e2dee7f5';
@@ -275,5 +276,15 @@ describe('inviteAsk (an invite link that arrives while someone is signed in)', (
   it('a used invite, or one that could not be read, is let go instead of asked about', () => {
     expect(inviteAsk({ ...waiting, preview: { open: false } })).toBe('used');
     expect(inviteAsk({ ...waiting, preview: null })).toBe('unreadable');
+  });
+});
+
+// The blue link pill on the setup's share screen shows the link as people say it.
+describe('linkLabel', () => {
+  it('drops the https:// and www. and any slash at the end', () => {
+    expect(linkLabel('https://togethermahi.com/i/joe/ABC234')).toBe(
+      'togethermahi.com/i/joe/ABC234'
+    );
+    expect(linkLabel('http://www.togethermahi.com/i/ABC234/')).toBe('togethermahi.com/i/ABC234');
   });
 });

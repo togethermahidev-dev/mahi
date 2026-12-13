@@ -886,6 +886,61 @@ export const MOTION = {
   },
 } as const;
 
+// ─── The setup screens' Mahi card and share link (owner, 2026-12-13, Bump's flow) ─────────────
+/**
+ * The Mahi card (src/components/MahiCard.tsx: your invite QR code, first name and @username on a
+ * Mahi-blue card that tilts with the phone), the card and share-link setup screens around it
+ * (src/onboarding/steps), and the invite page's link preview picture on the website (web/app/i).
+ */
+export const SETUP_CARD = {
+  /** The card's width, and the QR code's inside its white panel. */
+  width: 264,
+  qr: 208,
+  /** How much of the code's width Mahi's logo takes, and a dot's width as a share of a module. */
+  qrLogoShare: 0.24,
+  qrDotShare: 0.84,
+  /** The corner squares' rounding, as a share of their size. */
+  finderRound: 0.3,
+  /** The card's Mahi-blue tones, corner to corner. */
+  holo: [COLORS.info, COLORS.accent, COLORS.splash, COLORS.accent],
+  holoFrom: { x: 0, y: 0 },
+  holoTo: { x: 1, y: 1 },
+  /** The light across it: a band this wide, turned this far, that travels this far either way as
+   *  the card tilts. */
+  sheenWidth: 120,
+  sheenTurn: '20deg',
+  sheenTravel: 180,
+  /** Tilting: a reading this often (ms), the resting hold following each reading by this share,
+   *  the spring the card turns on, and the depth it turns in. */
+  tiltEveryMs: 50,
+  tiltFollow: 0.02,
+  tiltSpring: { damping: 18, stiffness: 140, mass: 0.8 },
+  perspective: 800,
+  /** The card screen: the card grows in, then Share and Copy link, then Continue; it flies up. */
+  cardDelayMs: 350,
+  actionsDelayMs: 800,
+  continueDelayMs: 1100,
+  flyMs: 420,
+  /** The share-link screen's envelope: its tile, the icon in it, the red dot, where it drops from. */
+  tile: 120,
+  envelope: 56,
+  dot: 18,
+  dropY: -160,
+  dropScale: 0.6,
+  /** The link preview it turns into: its width, its picture's height, the tile and app icon in it. */
+  preview: 300,
+  previewArt: 140,
+  previewTile: 56,
+  previewEnvelope: 28,
+  previewIcon: 36,
+  /** The share sheet opens by itself this long after the preview shows. */
+  shareDelayMs: 600,
+  /** The accountable screen's lines rise in one after another, this far apart. */
+  ruleStaggerMs: 180,
+  /** The website's link preview picture (the Open Graph size): its tile, corners, words and gap. */
+  og: { width: 1200, height: 630, tile: 280, radius: 64, title: 64, line: 34, gap: 48 },
+} as const;
+
 // ─── One-time tips (coach marks): the bright cut-out, its ring, the bubble and its arrow ──────
 export const COACH = {
   /** Room around the thing a tip points at, inside the bright cut-out. */

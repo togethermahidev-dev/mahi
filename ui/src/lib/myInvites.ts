@@ -274,6 +274,27 @@ export function restoreInvite(list: ScreenInvite[], before: ScreenInvite): Scree
   return replace(list, before.token, () => before);
 }
 
+/**
+ * The link the Mahi card shows as a QR code (owner, 2026-12-13): anyone who sees the card can scan
+ * it, so it is a waiting link for a mate that never went to anyone (no tag behind it, never sent,
+ * copied or joined) with at least a day left. Opening the card again shows the same one instead of
+ * using up another open invite. Null: make a new one. The newest wins.
+ */
+export function cardInvite(list: MyInvite[]): { token: string; code: string; url: string } | null {
+  const usable = list
+    .filter(
+      (i) =>
+        i.kind === 'mate' &&
+        i.status === 'waiting' &&
+        !i.joined &&
+        !i.sent_via &&
+        Date.parse(i.expires_at) - Date.parse(i.server_now) >= DAY_MS
+    )
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const pick = usable[0];
+  return pick ? { token: pick.token, code: pick.code, url: pick.url } : null;
+}
+
 /** The Profile row's line: "3 waiting · 1 joined". */
 export function inviteSummary(list: MyInvite[]): string {
   if (list.length === 0) return 'No invites yet';

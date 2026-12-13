@@ -33,6 +33,12 @@ export function sendableUrl<U extends string | null>(link: { url: U; code: strin
   return inviteUrl(useUserStore.getState().profile?.username, link.code) ?? link.url;
 }
 
+/**
+ * A copied invite link stays on this phone only and is gone from the clipboard after a day (iPhone):
+ * it is meant for a chat now, and the link itself runs out.
+ */
+const INVITE_COPY_KEPT_MS = 24 * 60 * 60 * 1000;
+
 /** The longest name the server keeps with a link. */
 const MAX_NAME = 60;
 
@@ -61,10 +67,17 @@ export function noteInviteSent(
   });
 }
 
-/** Opens the share sheet with a link. True when it went somewhere. Says so when sharing couldn't open. */
-export async function shareMateLink(link: MateInvite, action: string): Promise<boolean> {
+/**
+ * Opens the share sheet with a link and `message`'s words around it. True when it went somewhere.
+ * Says so when sharing couldn't open.
+ */
+export async function shareMateLink(
+  link: MateInvite,
+  action: string,
+  message: (url: string) => string = mateInviteMessage
+): Promise<boolean> {
   try {
-    const result = await Share.share({ message: mateInviteMessage(sendableUrl(link)) });
+    const result = await Share.share({ message: message(sendableUrl(link)) });
     if (result.action !== Share.sharedAction) return false;
     track('invite_shared', { via: 'more' });
     noteInviteSent(link.token, 'share');
@@ -128,7 +141,7 @@ export async function sendMateLinkVia(
 ): Promise<boolean> {
   const action = 'shareMateInvite';
   if (target === 'copy') {
-    const copied = copyLink(sendableUrl(link));
+    const copied = copyLink(sendableUrl(link), { expiresInMs: INVITE_COPY_KEPT_MS });
     if (copied) {
       track('invite_shared', { via: 'copy' });
       noteInviteSent(link.token, 'copy');

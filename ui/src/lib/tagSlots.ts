@@ -194,6 +194,14 @@ export function mateInviteMessage(url: string): string {
   return `Join me on Mahi so we hold each other accountable. We’ll follow each other when you join.\n${url}`;
 }
 
+/**
+ * The line the setup's share-link screen opens the share sheet with (owner, 2026-12-13: "Bring
+ * your mates, hold them accountable"): no tag behind it either, so nothing to answer.
+ */
+export function holdMeMessage(url: string): string {
+  return `Hold me accountable: do your Mahi with me. We’ll follow each other when you join.\n${url}`;
+}
+
 /** A link that opens WhatsApp or Messages with the message already written. */
 export function shareAppUrl(
   app: 'whatsapp' | 'messages',
