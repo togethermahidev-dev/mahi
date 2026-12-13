@@ -263,32 +263,38 @@ export default function CreateAccountSheet({
     lookedFor.current = true;
     let live = true;
     void (async () => {
-      const saved = await loadSignUp();
-      const sent = saved && !social ? await getOTPState() : null;
-      if (!live) return;
-      const now = Date.now();
-      const sentAt =
-        saved && sent && reusableCode(sent, saved.form.email, now) ? sent.sentAt : null;
-      const at = saved ? resumeAt(saved, social, now, sentAt) : null;
-      if (saved && at) {
-        useSignUpStore.setState({ ...saved.form, password: social ? '' : saved.password });
-        if (at.keepCode) {
-          setEnteredCode(saved.code);
-          setCodeAt(saved.codeAt);
+      try {
+        const saved = await loadSignUp();
+        const sent = saved && !social ? await getOTPState() : null;
+        if (!live) return;
+        const now = Date.now();
+        const sentAt =
+          saved && sent && reusableCode(sent, saved.form.email, now) ? sent.sentAt : null;
+        const at = saved ? resumeAt(saved, socialUserId ?? null, now, sentAt) : null;
+        if (saved && at) {
+          useSignUpStore.setState({ ...saved.form, password: social ? '' : saved.password });
+          if (at.keepCode) {
+            setEnteredCode(saved.code);
+            setCodeAt(saved.codeAt);
+          }
+          if (at.step === 'code') setCodeSentAt(sentAt);
+          resumeThen.current = at.then;
+          setStep(at.step);
+        } else if (saved) {
+          void clearSignUp();
         }
-        if (at.step === 'code') setCodeSentAt(sentAt);
-        resumeThen.current = at.then;
-        setStep(at.step);
-      } else if (saved) {
-        void clearSignUp();
+      } catch (e) {
+        // Never stuck on a blank screen: anything that goes wrong starts the sign-up from the top.
+        reportError(e, { flow: 'signup', action: 'resume', level: 'warning' });
+      } finally {
+        if (live) setReady(true);
       }
-      setReady(true);
     })();
     return () => {
       live = false;
       lookedFor.current = false;
     };
-  }, [visible, social]);
+  }, [visible, social, socialUserId]);
 
   // ── Saved at each screen, and as Mahi goes to the background ──────────────
   useEffect(() => {
@@ -299,6 +305,7 @@ export default function CreateAccountSheet({
       void saveSignUp({
         step,
         social,
+        userId: socialUserId ?? null,
         savedAt: Date.now(),
         form: {
           email: f.email,
@@ -322,7 +329,7 @@ export default function CreateAccountSheet({
       if (state !== 'active') save();
     });
     return () => sub.remove();
-  }, [visible, ready, step, social, enteredCode, codeAt]);
+  }, [visible, ready, step, social, socialUserId, enteredCode, codeAt]);
 
   // ── Each screen opens with its field selected, so the keyboard is ready ────
   // (autoFocus on each field does the same as it appears; this also covers coming back to a
@@ -432,14 +439,15 @@ export default function CreateAccountSheet({
     nextWhenChecked.current = false;
     resumeThen.current = null;
     setEmailExists(false);
-    // Closed: nothing is kept to reopen, and the lock-screen tracker ends.
-    setReady(false);
+    // Closed: nothing is kept to reopen, and the lock-screen tracker ends. (An Apple or Google
+    // sign-up stays on its first screen while the sign-out finishes, never a blank one.)
+    if (!social) setReady(false);
     void clearSignUp();
     endOnboarding();
     // The sent-code record is kept, so reopening with the same email goes back to that code.
     resetForm();
     onDismiss();
-  }, [onDismiss, resetForm, firstStep]);
+  }, [onDismiss, resetForm, firstStep, social]);
 
   // ── Moving between screens ─────────────────────────────────────────────────
   const forward = () => {
@@ -654,6 +662,9 @@ export default function CreateAccountSheet({
         //    does so for a code verify-otp accepted in the last 30 minutes; an
         //    expired one surfaces here as the thrown error message.
         await completeSignup(email.trim().toLowerCase(), password, enteredCode, dob);
+        // The account exists: the saved password and code have done their job.
+        finished.current = true;
+        await clearSignUp();
 
         // 2. Sign in to obtain a session
         const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({

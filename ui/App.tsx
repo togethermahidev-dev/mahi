@@ -49,6 +49,7 @@ import { useInviteLink } from '@/hooks/useInviteLink';
 import { useLiveTag } from '@/hooks/useLiveTag';
 import { useOnboardingActivity } from '@/hooks/useOnboardingActivity';
 import { onboardingPage } from '@/lib/onboardingActivity';
+import { dropSavedSignUp } from '@/lib/signUpResume';
 import { useAppleExtras } from '@/hooks/useAppleExtras';
 import { useWidgetRefresh } from '@/lib/widgetRefreshTask';
 import { getAppGate, getProfile, signOut, updateTimezone } from '@/api';
@@ -318,6 +319,14 @@ function App(): React.JSX.Element {
         hasProfile: profileId === session.user.id,
       })
     : 'app';
+
+  // Signed in: a half-finished sign-up with nothing left to reopen is deleted from the keychain (an
+  // email one at once; an Apple or Google one once its profile exists, or for any other account).
+  const signedInId = session?.user.id ?? null;
+  const hasProfile = signedInId != null && profileId === signedInId;
+  useEffect(() => {
+    if (signedInId) void dropSavedSignUp({ userId: signedInId, hasProfile });
+  }, [signedInId, hasProfile]);
 
   // The lock-screen and Dynamic Island onboarding tracker follows the pages after sign-up too (the
   // sign-up screens move it themselves) and ends with the first post (useOnboardingActivity.ts).

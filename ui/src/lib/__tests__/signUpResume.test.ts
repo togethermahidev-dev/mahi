@@ -53,6 +53,7 @@ function saved(over: Partial<import('@/lib/signUpResume').SavedSignUp> = {}) {
   return {
     step: 'username' as const,
     social: false,
+    userId: null as string | null,
     savedAt: NOW - 5 * MIN,
     form: {
       email: 'sam@example.com',
@@ -83,7 +84,7 @@ describe('resumeAt', () => {
   const { resumeAt } = load();
 
   it('reopens at the saved screen while the checked code still works', () => {
-    expect(resumeAt(saved(), false, NOW, null)).toEqual({
+    expect(resumeAt(saved(), null, NOW, null)).toEqual({
       step: 'username',
       then: null,
       keepCode: true,
@@ -91,12 +92,12 @@ describe('resumeAt', () => {
   });
 
   it('asks for a new code once the checked one is too old, then goes back to the saved screen', () => {
-    expect(resumeAt(saved({ codeAt: NOW - 28 * MIN }), false, NOW, null)).toEqual({
+    expect(resumeAt(saved({ codeAt: NOW - 28 * MIN }), null, NOW, null)).toEqual({
       step: 'password',
       then: 'username',
       keepCode: false,
     });
-    expect(resumeAt(saved({ code: '', codeAt: null }), false, NOW, null)).toEqual({
+    expect(resumeAt(saved({ code: '', codeAt: null }), null, NOW, null)).toEqual({
       step: 'password',
       then: 'username',
       keepCode: false,
@@ -104,12 +105,12 @@ describe('resumeAt', () => {
   });
 
   it('reopens the code screen only while the sent code can still be used', () => {
-    expect(resumeAt(saved({ step: 'code' }), false, NOW, NOW - MIN)).toEqual({
+    expect(resumeAt(saved({ step: 'code' }), null, NOW, NOW - MIN)).toEqual({
       step: 'code',
       then: null,
       keepCode: false,
     });
-    expect(resumeAt(saved({ step: 'code' }), false, NOW, null)).toEqual({
+    expect(resumeAt(saved({ step: 'code' }), null, NOW, null)).toEqual({
       step: 'password',
       then: null,
       keepCode: false,
@@ -117,20 +118,34 @@ describe('resumeAt', () => {
   });
 
   it('reopens the email and password screens as they were', () => {
-    expect(resumeAt(saved({ step: 'email' }), false, NOW, null)?.step).toBe('email');
-    expect(resumeAt(saved({ step: 'password' }), false, NOW, null)?.step).toBe('password');
+    expect(resumeAt(saved({ step: 'email' }), null, NOW, null)?.step).toBe('email');
+    expect(resumeAt(saved({ step: 'password' }), null, NOW, null)?.step).toBe('password');
   });
 
-  it('keeps an Apple or Google sign-up at its saved screen (no code there)', () => {
-    const s = saved({ social: true, step: 'goals', password: '', code: '', codeAt: null });
-    expect(resumeAt(s, true, NOW, null)).toEqual({ step: 'goals', then: null, keepCode: false });
+  it('keeps an Apple or Google sign-up at its saved screen, for that account only', () => {
+    const s = saved({
+      social: true,
+      userId: 'apple-1',
+      step: 'goals',
+      password: '',
+      code: '',
+      codeAt: null,
+    });
+    expect(resumeAt(s, 'apple-1', NOW, null)).toEqual({
+      step: 'goals',
+      then: null,
+      keepCode: false,
+    });
+    // Another Apple or Google account on the same phone never gets the first one's answers.
+    expect(resumeAt(s, 'apple-2', NOW, null)).toBeNull();
+    expect(resumeAt(s, null, NOW, null)).toBeNull();
   });
 
   it('starts again when the saved sign-up is old, of the other kind, or unknown', () => {
-    expect(resumeAt(saved({ savedAt: NOW - 25 * 60 * MIN }), false, NOW, null)).toBeNull();
-    expect(resumeAt(saved(), true, NOW, null)).toBeNull();
-    expect(resumeAt(saved({ step: 'email' }), true, NOW, null)).toBeNull();
-    expect(resumeAt(saved({ step: 'rest' as never }), false, NOW, null)).toBeNull();
+    expect(resumeAt(saved({ savedAt: NOW - 25 * 60 * MIN }), null, NOW, null)).toBeNull();
+    expect(resumeAt(saved(), 'apple-1', NOW, null)).toBeNull();
+    expect(resumeAt(saved({ step: 'email' }), 'apple-1', NOW, null)).toBeNull();
+    expect(resumeAt(saved({ step: 'rest' as never }), null, NOW, null)).toBeNull();
   });
 });
 
@@ -175,10 +190,48 @@ describe('saving on the phone', () => {
     expect(await m.loadSignUp()).toBeNull();
   });
 
+  it('deletes a saved sign-up once it is a day old, the password with it', async () => {
+    const m = load();
+    await m.saveSignUp(saved({ savedAt: NOW - 25 * 60 * MIN }));
+    expect(await m.loadSignUp(NOW)).toBeNull();
+    expect(secure.size).toBe(0);
+    expect(plain.size).toBe(0);
+  });
+
+  it('reopens an email sign-up only once an email was typed', async () => {
+    const m = load();
+    await m.saveSignUp(saved({ step: 'email', form: { ...saved().form, email: '' } }));
+    expect(await m.hasSavedEmailSignUp(NOW)).toBe(false);
+    await m.saveSignUp(saved({ step: 'email' }));
+    expect(await m.hasSavedEmailSignUp(NOW)).toBe(true);
+  });
+
   it('ignores a damaged saved sign-up', async () => {
     const m = load();
     await m.saveSignUp(saved());
     for (const k of secure.keys()) secure.set(k, '{"step":3}');
     expect(await m.loadSignUp()).toBeNull();
+  });
+});
+
+describe('signing in drops what is no longer needed', () => {
+  it('drops an email sign-up as soon as anyone is signed in', async () => {
+    const m = load();
+    await m.saveSignUp(saved());
+    await m.dropSavedSignUp({ userId: 'user-1', hasProfile: false });
+    expect(secure.size).toBe(0);
+  });
+
+  it("drops another account's Apple or Google sign-up, keeps this account's until its profile exists", async () => {
+    const m = load();
+    const social = saved({ social: true, userId: 'apple-1', password: '', code: '', codeAt: null });
+    await m.saveSignUp(social);
+    await m.dropSavedSignUp({ userId: 'apple-1', hasProfile: false });
+    expect(await m.loadSignUp(NOW)).toEqual(social);
+    await m.dropSavedSignUp({ userId: 'apple-1', hasProfile: true });
+    expect(secure.size).toBe(0);
+    await m.saveSignUp(social);
+    await m.dropSavedSignUp({ userId: 'apple-2', hasProfile: false });
+    expect(secure.size).toBe(0);
   });
 });

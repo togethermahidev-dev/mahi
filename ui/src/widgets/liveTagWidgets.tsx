@@ -320,7 +320,9 @@ function MahiOnboardingActivity(props: OnboardingActivityProps) {
         monospacedDigit(),
         foregroundStyle(colour),
         multilineTextAlignment('trailing'),
-        frame({ width: look.timerWidth, alignment: 'trailing' }),
+        // At least this wide so the digits don't shift as they count, wider when "1:00:00" or a
+        // large text size needs it.
+        frame({ minWidth: look.timerWidth, alignment: 'trailing' }),
       ]}
     />
   );

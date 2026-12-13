@@ -7,7 +7,9 @@
  * phone is unlocked, on this device only, never in plain storage. Builds without expo-secure-store
  * keep nothing (the sign-up starts again). A plain-storage mark tells a fresh install apart: the
  * keychain survives deleting the app, so a saved sign-up without the mark is deleted unread.
- * Deleted when the account is made, when sign-up is closed, and once a day old.
+ * Deleted as soon as the account is made, when sign-up is closed, once a day old (on the next read),
+ * and when anyone signs in (an Apple or Google sign-up stays only for its own account, until its
+ * profile exists).
  *
  * The password is kept with it because the account can't be made without it; the checked code
  * only counts while complete-signup still accepts it (30 minutes from the check). After that the
@@ -42,8 +44,10 @@ export interface SignUpForm {
 
 export interface SavedSignUp {
   step: SignUpStep;
-  /** An Apple or Google account (no email, password or code screens). */
+  /** An Apple or Google account (no email, password or code screens)… */
   social: boolean;
+  /** …and which one: an Apple or Google sign-up reopens only for that account. Null for email. */
+  userId: string | null;
   savedAt: number;
   form: SignUpForm;
   password: string;
@@ -62,17 +66,21 @@ export interface ResumeAt {
 }
 
 /**
- * Where a saved sign-up reopens, or null to start again. `sentAt` is when the code waiting on the
- * code screen was sent, if it can still be used (otpCode.reusableCode).
+ * Where a saved sign-up reopens, or null to start again. `userId`: the Apple or Google account the
+ * sign-up is for (null for email). `sentAt` is when the code waiting on the code screen was sent,
+ * if it can still be used (otpCode.reusableCode).
  */
 export function resumeAt(
   saved: SavedSignUp,
-  social: boolean,
+  userId: string | null,
   now: number,
   sentAt: number | null
 ): ResumeAt | null {
+  const social = userId != null;
   const steps = signUpSteps(social);
-  if (saved.social !== social || !steps.includes(saved.step)) return null;
+  if (saved.social !== social || saved.userId !== userId || !steps.includes(saved.step)) {
+    return null;
+  }
   if (now - saved.savedAt > SIGN_UP_KEEP_MS) return null;
   const at = { step: saved.step, then: null, keepCode: false };
   if (social || saved.step === 'email' || saved.step === 'password') return at;
@@ -124,6 +132,7 @@ function parse(raw: string): SavedSignUp | null {
     if (!v || !text(v.step) || typeof v.social !== 'boolean' || typeof v.savedAt !== 'number') {
       return null;
     }
+    if (v.userId !== null && !text(v.userId)) return null;
     if (!text(v.password) || !text(v.code) || (v.codeAt !== null && typeof v.codeAt !== 'number')) {
       return null;
     }
@@ -159,18 +168,22 @@ export async function saveSignUp(saved: SavedSignUp): Promise<void> {
   }
 }
 
-/** The saved sign-up, or null (none, damaged, or left by a deleted copy of the app). */
-export async function loadSignUp(): Promise<SavedSignUp | null> {
+/**
+ * The saved sign-up, or null (none, damaged, a day old, or left by a deleted copy of the app; the
+ * last three are deleted here, so a password is never kept past its day).
+ */
+export async function loadSignUp(now: number = Date.now()): Promise<SavedSignUp | null> {
   const s = loadSecureStore();
   if (!s) return null;
   try {
     const raw = await s.getItemAsync(KEY, options(s));
     if (raw == null) return null;
-    if ((await AsyncStorage.getItem(MARK)) == null) {
-      await s.deleteItemAsync(KEY, options(s));
+    const saved = (await AsyncStorage.getItem(MARK)) == null ? null : parse(raw);
+    if (!saved || now - saved.savedAt > SIGN_UP_KEEP_MS) {
+      await clearSignUp();
       return null;
     }
-    return parse(raw);
+    return saved;
   } catch (e) {
     reportError(e, { flow: 'signup', action: 'loadProgress', level: 'warning' });
     return null;
@@ -188,8 +201,25 @@ export async function clearSignUp(): Promise<void> {
   }
 }
 
-/** Whether an email sign-up was left half-way recently (the welcome screen reopens it). */
+/**
+ * Whether an email sign-up was left half-way in the last day, with an email typed (the welcome
+ * screen reopens it).
+ */
 export async function hasSavedEmailSignUp(now: number): Promise<boolean> {
+  const saved = await loadSignUp(now);
+  return saved != null && !saved.social && saved.form.email.trim() !== '';
+}
+
+/**
+ * Someone is signed in: an email sign-up has nothing left to reopen (its account was made, or
+ * another account signed in), and an Apple or Google one stays only for its own account until its
+ * profile exists.
+ */
+export async function dropSavedSignUp(session: {
+  userId: string;
+  hasProfile: boolean;
+}): Promise<void> {
   const saved = await loadSignUp();
-  return saved != null && !saved.social && now - saved.savedAt <= SIGN_UP_KEEP_MS;
+  if (!saved) return;
+  if (session.hasProfile || !saved.social || saved.userId !== session.userId) await clearSignUp();
 }

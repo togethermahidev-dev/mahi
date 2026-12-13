@@ -130,7 +130,8 @@ means "trusted": always ask what a stranger with a fresh account could read or w
 - **A half-finished sign-up lives in the keychain too** (`ui/src/lib/signUpResume.ts`, 2026-12-13, so it
   reopens at its screen; S-126): readable only while unlocked, this device only, no plain-storage
   fallback (builds without the keychain module keep nothing). Deleted when the account is made, when
-  sign-up is closed, after a day, and unread on a fresh install (the keychain outlives a deleted app).
+  sign-up is closed, as soon as the account is made, when anyone signs in, after a day (on the next read),
+  and unread on a fresh install (the keychain outlives a deleted app). An Apple or Google one reopens only for its account.
   The password is kept because the account can't be made without it; the checked code counts only
   while complete-signup still accepts it (30 minutes), else the password screen and a new code come first.
 - Show only what the server returned. Never build a photo address from a stored path yourself;
@@ -235,6 +236,7 @@ unchecked one was checked in the code; fixes below are on branch sdk-58 with tes
 | Sign-up had no minimum age and no terms agreement; the contact number was required (store review 2026-12-12) (S-122) | Medium | 13+ checked on the phone and in complete-signup (`under_13`, `invalid_date_of_birth`; a missing date is refused too, `date_of_birth_required`, so a direct call can't skip the check), terms agreement shown at sign-up and stamped (`terms_accepted_at`), number optional; third-party sign-in stays off until its sign-up path checks age too | Committed, needs the complete-signup deploy |
 | A message could not be reported from the chat, only blocked (S-123) | Low | Hold a message, then Report and a reason, through the existing `report_message` | Committed, needs a build |
 | Emailed codes (with the email address in plain text) and network-address send-limit records were never deleted (S-124) | Low | Daily job `clear-old-personal-data` deletes both after 2 days, never an unexpired code; the privacy policy states it (migration 20261212101600, pgTAP 12 checks) | Committed, needs the database push |
+| Review of the saved half-finished sign-up (2026-12-13, before any build): an expired one was skipped but not deleted, so a typed password could stay in the keychain after the day if the person signed in another way; if the profile save failed after the account was made, it was never cleared; an Apple or Google sign-up wasn't tied to its account, so another account on the same phone could get the first one's answers (S-126) | Low | Deleted on the first read past its day; deleted the moment complete-signup makes the account; deleted when anyone signs in (an Apple or Google one kept only for its own account until its profile exists); reopens only for the same account (`src/lib/signUpResume.ts`, 15 tests) | Committed, ships in build 1 |
 | Post locations rounded only on the phone (S-012) | Medium | Server rounds to 3 decimals for every writer, old rows included | Built (20261212100200), not live |
 | Old profile columns for phone and birth date still writable (S-011) | Medium | Values moved to the private table and the columns kept empty by a rule (old builds still send them) | Built (20261212100300), not live |
 | A failed content-check queue was swallowed (S-019) | Medium | Failure saved for staff; if even that fails the post is refused | Built (20261212100400), not live |
