@@ -715,7 +715,7 @@ export default function CreateAccountSheet({
     setError('');
     setLoading(true);
     try {
-      await verifyOTP(email, code);
+      await verifyOTP(email, code, requestId || undefined);
       await clearOTP(); // spent on the server: going back to the email must send a fresh one
       setEnteredCode(code);
       setCodeAt(Date.now());
