@@ -10,6 +10,9 @@
   --mahi-color-accent-text: #227A8C;
   --mahi-color-gold: #FFC93B;
   --mahi-color-splash: #27CACC;
+  --mahi-color-splash-blue: #0396FE;
+  --mahi-color-splash-sky: #16C9FE;
+  --mahi-color-splash-aqua: #04E2D1;
   --mahi-color-white: #FFFFFF;
   --mahi-color-paper: #FAFAF8;
   --mahi-color-surface-light: #F5F5F0;
@@ -272,6 +275,9 @@
   --color-accent-text: var(--mahi-color-accent-text);
   --color-gold: var(--mahi-color-gold);
   --color-splash: var(--mahi-color-splash);
+  --color-splash-blue: var(--mahi-color-splash-blue);
+  --color-splash-sky: var(--mahi-color-splash-sky);
+  --color-splash-aqua: var(--mahi-color-splash-aqua);
   --color-white: var(--mahi-color-white);
   --color-paper: var(--mahi-color-paper);
   --color-surface-light: var(--mahi-color-surface-light);

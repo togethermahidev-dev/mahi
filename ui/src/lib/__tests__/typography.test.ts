@@ -197,7 +197,6 @@ describe("Mahi's drawn lettering", () => {
     );
     expect(sizes).toEqual({
       wordmarkFront: [56, 10],
-      wordmarkLaunch: [56, 8],
       wordmarkHeader: [24, 8],
       feedCue: [13, 3],
       wordmarkSticker: [13, 3],

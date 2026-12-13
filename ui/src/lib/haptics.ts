@@ -11,6 +11,8 @@ export type HapticMoment =
   | 'shutter'
   /** The camera switches between your view and the selfie side. */
   | 'flip'
+  /** The launch glow blooms behind MAHI after sign-in. */
+  | 'glow'
   /** A switch, toggle or pick from a list (lens, flash, Photo / Video, location). */
   | 'selection'
   /** A small confirmation: a page settles, a like, a zoom resets. */
@@ -47,6 +49,7 @@ const notify = (type: Haptics.NotificationFeedbackType): Feel => ({ kind: 'notif
 export const HAPTIC_MOMENTS: Record<HapticMoment, Feel> = {
   shutter: impact(Haptics.ImpactFeedbackStyle.Rigid),
   flip: impact(Haptics.ImpactFeedbackStyle.Soft),
+  glow: impact(Haptics.ImpactFeedbackStyle.Soft),
   selection: { kind: 'selection' },
   tick: impact(Haptics.ImpactFeedbackStyle.Light),
   pickUp: impact(Haptics.ImpactFeedbackStyle.Light),

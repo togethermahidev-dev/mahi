@@ -138,8 +138,6 @@ const lettering = (fontSize: number, letterSpacing = 0) =>
 export const LETTERING = {
   /** MAHI on the front door. */
   wordmarkFront: lettering(FONT_SIZE.f56, TRACKING.t10),
-  /** MAHI in the launch animation. */
-  wordmarkLaunch: lettering(FONT_SIZE.f56, TRACKING.t8),
   /** MAHI in the app header. */
   wordmarkHeader: lettering(FONT_SIZE.f24, TRACKING.t8),
   /** FEED above the shutter. */

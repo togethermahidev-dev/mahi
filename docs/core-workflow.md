@@ -99,7 +99,7 @@ means the server does it today. App files are in `ui/src/` unless they say `App.
 | 4 Getting started | Profile insert, sign-up columns only (already live) | `components/CreateAccountSheet.tsx` | None |
 | 5 Your profile | `complete-signup`, `claim_invite` (already live) | `components/CreateAccountSheet.tsx` | None |
 | 6 Joined from a tag link | `claim_invite` → `start_tag`: the 48 hours start at sign-up (already live) | `App.tsx`, `lib/openTagsBanner.ts` | None |
-| 7 Intro animation | None | `screens/InAppAnimationScreen.tsx`, `App.tsx` (order) | None |
+| 7 Intro animation: the launch glow (opens as the splash picture; a soft glow in its blues swirls behind MAHI, blooms, and the screen lifts onto the camera) | None | `screens/InAppAnimationScreen.tsx`, `lib/launchAura.ts`, `App.tsx` (order) | None |
 | 8 Welcome cards | None | `lib/welcomeCards.ts`, `components/WelcomeCards.tsx` | None |
 | 9 Private or public | `set_account_controls` (already live) | `components/PrivacyChoiceStep.tsx` | `private-accounts` |
 | 10 Notifications | None | `components/PushPrimer.tsx`, `lib/pushPrimer.ts`, `components/PushNudge.tsx`, `screens/FeedScreen.tsx` (banner) | `push-core` (off) |

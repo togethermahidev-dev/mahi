@@ -1,10 +1,15 @@
-import React, { useEffect, useRef } from 'react';
-import { AppState, View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AppState,
+  Image,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
-  interpolate,
-  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -13,65 +18,127 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import Svg, { Path } from 'react-native-svg';
-import { LETTERING, TYPOGRAPHY } from '@/constants/typography';
-import { COLORS, ALPHA, SPACE, BORDER_WIDTH, LAUNCH_LENS as L } from '@/constants/tokens';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import { TYPOGRAPHY } from '@/constants/typography';
+import { COLORS, OFFSET, LAUNCH_AURA as L } from '@/constants/tokens';
+import { VERSION_LINE } from '@/lib/appBuild';
 import { haptic, type HapticMoment } from '@/lib/haptics';
-import { lensBladePath } from '@/lib/launchLens';
+import { auraFrame, auraTimeline, glowGrowth, glowPose, splashCover } from '@/lib/launchAura';
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-const BLADES = Array.from({ length: L.blades }, (_, index) => index);
-const BLADE_COLORS = [
-  COLORS.ink,
-  COLORS.inkSoft,
-  COLORS.offBlack,
-  COLORS.bgDark,
-  COLORS.surfaceDark2,
-  COLORS.inkDeep,
-];
+/**
+ * The phone's own splash picture (the app icon's gradient with its MAHI letters), and those letters
+ * cut out of it, white on clear: laid exactly over the picture's own, they keep MAHI in front of
+ * the glow.
+ */
+const SPLASH = require('../../assets/splash.png');
+const WORDMARK = require('../../assets/splash-wordmark.png');
+const TIMELINE = auraTimeline();
 
-function Blade({
-  index,
-  progress,
-  extent,
-}: {
-  index: number;
-  progress: SharedValue<number>;
-  extent: number;
-}) {
-  const animatedProps = useAnimatedProps(() => ({
-    d: lensBladePath(
-      index,
-      interpolate(
-        progress.value,
-        [0, L.focus, L.closed, L.release, 1],
-        [extent * L.openRadius, extent * L.focusRadius, 0, 0, extent * L.openRadius]
-      ),
-      extent * 2
-    ),
-  }));
+/** A soft round light in one colour, fading to nothing at its edge. Drawn once, small. */
+function Light({ id, color }: { id: string; color: string }) {
+  const half = L.drawSize / 2;
   return (
-    <AnimatedPath
-      animatedProps={animatedProps}
-      fill={BLADE_COLORS[index]}
-      stroke={COLORS.borderDark}
-      strokeWidth={BORDER_WIDTH.w1}
-    />
+    <Svg width={L.drawSize} height={L.drawSize}>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+          {L.falloff.map((stop) => (
+            <Stop
+              key={stop.offset}
+              offset={stop.offset}
+              stopColor={color}
+              stopOpacity={stop.alpha}
+            />
+          ))}
+        </RadialGradient>
+      </Defs>
+      <Circle cx={half} cy={half} r={half} fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+interface Place {
+  clock: SharedValue<number>;
+  pageWidth: number;
+  /** The middle of the MAHI letters on screen. */
+  centreX: number;
+  centreY: number;
+}
+
+/** One glow drifting round the letters, turning, breathing; moved on the UI thread only. */
+function Glow({ index, clock, pageWidth, centreX, centreY }: Place & { index: number }) {
+  const glow = L.glows[index];
+  // Only numbers cross to the UI thread.
+  const { stretch, orbitTurns, spinTurns, phase, breaths, alpha } = glow;
+  const orbit = glow.orbit * pageWidth;
+  const size = (glow.size * pageWidth) / L.drawSize;
+  const { breathe, flicker, bloomScale, liftScale } = L;
+  const { glowIn, bloom } = TIMELINE;
+  const motion = useAnimatedStyle(() => {
+    const t = clock.value;
+    const f = auraFrame(t, glowIn, bloom);
+    const pose = glowPose(t, orbit, orbitTurns, spinTurns, phase, breaths, breathe, flicker);
+    const scale = size * pose.breath * glowGrowth(f.rise, f.lift, bloomScale, liftScale);
+    return {
+      opacity: alpha * f.aura * pose.light,
+      transform: [
+        { translateX: pose.x },
+        { translateY: pose.y },
+        { rotate: `${pose.turn}rad` },
+        { scaleX: scale },
+        { scaleY: scale * stretch },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      style={[
+        styles.glow,
+        { left: centreX - L.drawSize / 2, top: centreY - L.drawSize / 2 },
+        motion,
+      ]}
+    >
+      <Light id={`launch-glow-${index}`} color={glow.color} />
+    </Animated.View>
+  );
+}
+
+/** The white light in the middle of the letters that swells into the bloom. */
+function Core({ clock, pageWidth, centreX, centreY }: Place) {
+  const { alpha } = L.core;
+  const size = (L.core.size * pageWidth) / L.drawSize;
+  const { bloomScale, liftScale } = L;
+  const { glowIn, bloom } = TIMELINE;
+  const motion = useAnimatedStyle(() => {
+    const f = auraFrame(clock.value, glowIn, bloom);
+    return {
+      opacity: alpha * f.rise,
+      transform: [{ scale: size * glowGrowth(f.rise, f.lift, bloomScale, liftScale) }],
+    };
+  });
+  return (
+    <Animated.View
+      style={[
+        styles.glow,
+        { left: centreX - L.drawSize / 2, top: centreY - L.drawSize / 2 },
+        motion,
+      ]}
+    >
+      <Light id="launch-core" color={L.core.color} />
+    </Animated.View>
   );
 }
 
 interface Props {
-  /** Mount the destination while the aperture is fully closed. */
+  /** Mount the destination while this screen still covers it whole. */
   onReveal: () => void;
   onComplete: () => void;
 }
 
 export default function InAppAnimationScreen({ onReveal, onComplete }: Props): React.JSX.Element {
-  const { width, height } = useWindowDimensions();
-  const extent = Math.hypot(width, height) / 2;
+  const initial = useWindowDimensions();
+  const [page, setPage] = useState(() => ({ width: initial.width, height: initial.height }));
   const reduced = useReducedMotion();
-  const progress = useSharedValue(0);
-  const fade = useSharedValue(1);
+  const clock = useSharedValue(0);
   const callbacks = useRef({ onReveal, onComplete });
   useEffect(() => {
     callbacks.current = { onReveal, onComplete };
@@ -95,158 +162,103 @@ export default function InAppAnimationScreen({ onReveal, onComplete }: Props): R
       reveal();
       callbacks.current.onComplete();
     };
-    progress.value = 0;
-    fade.value = 1;
+    clock.value = 0;
     if (reduced) {
       reveal();
-      fade.value = withTiming(0, { duration: L.reducedMs }, (done) => {
+      clock.value = withTiming(1, { duration: L.reducedMs }, (done) => {
         if (done) scheduleOnRN(complete);
       });
     } else {
-      progress.value = withSequence(
-        withTiming(L.focus, { duration: L.focusMs, easing: Easing.out(Easing.cubic) }, (done) => {
-          if (done) scheduleOnRN(feel, 'tick');
+      // One clock, run evenly; each leg ends on a beat.
+      const [toReveal, toGlowIn, toBloom, toEnd] = TIMELINE.legs;
+      clock.value = withSequence(
+        withTiming(TIMELINE.reveal, { duration: toReveal, easing: Easing.linear }, (done) => {
+          if (done) scheduleOnRN(reveal);
         }),
-        withTiming(L.closed, { duration: L.closeMs, easing: Easing.in(Easing.cubic) }, (done) => {
-          if (done) {
-            scheduleOnRN(feel, 'shutter');
-            scheduleOnRN(reveal);
-          }
+        withTiming(TIMELINE.glowIn, { duration: toGlowIn, easing: Easing.linear }),
+        withTiming(TIMELINE.bloom, { duration: toBloom, easing: Easing.linear }, (done) => {
+          if (done) scheduleOnRN(feel, 'glow');
         }),
-        withTiming(L.release, { duration: L.holdMs }, (done) => {
-          if (done) scheduleOnRN(feel, 'flip');
-        }),
-        withTiming(1, { duration: L.openMs, easing: Easing.inOut(Easing.cubic) }, (done) => {
+        withTiming(1, { duration: toEnd, easing: Easing.linear }, (done) => {
           if (done) scheduleOnRN(complete);
         })
       );
     }
-    // Never replay a capture or strand the launch screen after an interruption.
+    // Never replay the intro or strand the launch screen after an interruption.
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') {
-        cancelAnimation(progress);
-        cancelAnimation(fade);
+        cancelAnimation(clock);
         complete();
       }
     });
     return () => {
       alive = false;
       subscription.remove();
-      cancelAnimation(progress);
-      cancelAnimation(fade);
+      cancelAnimation(clock);
     };
-  }, [fade, progress, reduced]);
+  }, [clock, reduced]);
 
-  const rootMotion = useAnimatedStyle(() => ({ opacity: fade.value }));
-  const brandMotion = useAnimatedStyle(() => ({
-    opacity: progress.value < L.closed ? 1 : 0,
+  // With Reduce Motion the clock is only the fade: nothing glows, nothing moves.
+  const plain = reduced ? 1 : 0;
+  const rise = reduced ? 0 : L.liftDistance;
+  const { glowIn, bloom } = TIMELINE;
+  const rootMotion = useAnimatedStyle(() => {
+    const gone = plain ? clock.value : auraFrame(clock.value, glowIn, bloom).lift;
+    return { opacity: 1 - gone, transform: [{ translateY: -rise * gone }] };
+  });
+  // The splash's version line, there at the hand-over, fades as the glow comes in.
+  const versionMotion = useAnimatedStyle(() => ({
+    opacity: plain ? 1 : 1 - auraFrame(clock.value, glowIn, bloom).aura,
   }));
-  const reticleMotion = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, L.focus, L.closed], [0, 1, 0], 'clamp'),
-    transform: [{ scale: interpolate(progress.value, [0, L.focus], [L.focusScale, 1], 'clamp') }],
-  }));
-  const pulseMotion = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      progress.value,
-      [L.closed, (L.closed + L.release) / 2, L.release],
-      [0, ALPHA.a18, 0],
-      'clamp'
-    ),
-  }));
+
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setPage((was) => (was.width === width && was.height === height ? was : { width, height }));
+  };
+  const cover = splashCover(page);
+  const place = {
+    clock,
+    pageWidth: page.width,
+    centreX: cover.centre.x,
+    centreY: cover.centre.y,
+  };
 
   return (
     <Animated.View
       style={[styles.root, rootMotion]}
+      onLayout={onLayout}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Animated.View style={[styles.brand, brandMotion]}>
-        <Text style={styles.eyebrow}>The fitness accountability app</Text>
-        <Text style={styles.title}>MAHI</Text>
-        <Text style={styles.tagline}>Show up. Make it count.</Text>
-      </Animated.View>
+      <Image source={SPLASH} resizeMode="cover" style={styles.picture} />
       {!reduced && (
-        <>
-          <Svg
-            width={width}
-            height={height}
-            viewBox={`${-width / 2} ${-height / 2} ${width} ${height}`}
-            style={StyleSheet.absoluteFill}
-          >
-            {BLADES.map((index) => (
-              <Blade key={index} index={index} progress={progress} extent={extent} />
-            ))}
-          </Svg>
-          <Animated.View style={[styles.focus, reticleMotion]}>
-            <View style={styles.ring} />
-            <View style={styles.reticle}>
-              <View style={[styles.corner, styles.topLeft]} />
-              <View style={[styles.corner, styles.topRight]} />
-              <View style={[styles.corner, styles.bottomLeft]} />
-              <View style={[styles.corner, styles.bottomRight]} />
-            </View>
-          </Animated.View>
-          <Animated.View pointerEvents="none" style={[styles.pulse, pulseMotion]} />
-        </>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {L.glows.map((glow, index) => (
+            <Glow key={`${glow.color}-${glow.phase}`} index={index} {...place} />
+          ))}
+          <Core {...place} />
+        </View>
       )}
+      <Image source={WORDMARK} style={[styles.wordmark, cover.wordmark]} />
+      <Animated.Text style={[styles.version, versionMotion]}>{VERSION_LINE}</Animated.Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  brand: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: COLORS.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: SPACE.s24,
-  },
-  eyebrow: {
-    ...TYPOGRAPHY.microStrong,
+  // As the splash shows it: filling the screen, cropped to fit, its middle colour behind it.
+  picture: { ...StyleSheet.absoluteFill, backgroundColor: COLORS.splash },
+  glow: { position: 'absolute', width: L.drawSize, height: L.drawSize },
+  wordmark: { position: 'absolute' },
+  // Where the splash puts its version line (src/screens/SplashScreen.tsx).
+  version: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.white,
     position: 'absolute',
-    bottom: SPACE.s80,
-    color: COLORS.ink,
-  },
-  title: {
-    ...LETTERING.wordmarkLaunch,
-    color: COLORS.ink,
-  },
-  tagline: {
-    ...TYPOGRAPHY.microStrong,
-    marginTop: SPACE.s12,
-    color: COLORS.ink,
-  },
-  focus: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  ring: {
-    position: 'absolute',
-    width: L.ringSize,
-    height: L.ringSize,
-    borderRadius: L.ringSize / 2,
-    borderWidth: BORDER_WIDTH.w1,
-    borderColor: COLORS.accent,
-    opacity: ALPHA.a30,
-  },
-  reticle: { width: L.reticleSize, height: L.reticleSize },
-  corner: { position: 'absolute', width: SPACE.s24, height: SPACE.s24, borderColor: COLORS.ink },
-  topLeft: { top: 0, left: 0, borderTopWidth: BORDER_WIDTH.w2, borderLeftWidth: BORDER_WIDTH.w2 },
-  topRight: {
-    top: 0,
-    right: 0,
-    borderTopWidth: BORDER_WIDTH.w2,
-    borderRightWidth: BORDER_WIDTH.w2,
-  },
-  bottomLeft: {
-    bottom: 0,
+    bottom: OFFSET.o40,
     left: 0,
-    borderBottomWidth: BORDER_WIDTH.w2,
-    borderLeftWidth: BORDER_WIDTH.w2,
-  },
-  bottomRight: {
-    bottom: 0,
     right: 0,
-    borderBottomWidth: BORDER_WIDTH.w2,
-    borderRightWidth: BORDER_WIDTH.w2,
+    textAlign: 'center',
   },
-  pulse: { ...StyleSheet.absoluteFill, backgroundColor: COLORS.accent },
 });

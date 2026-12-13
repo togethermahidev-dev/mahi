@@ -556,7 +556,7 @@ Top bar placed from the safe area, `pointerEvents: 'box-none'` so touches pass t
 |---|---|---|
 | `SplashScreen` | `ui/src/screens/SplashScreen.tsx` | Custom JS splash with the version line |
 | `WelcomeScreen` | `ui/src/screens/WelcomeScreen.tsx` | Log in (`LoginSheet`, with "Forgot password?" → `ForgotPasswordSheet`) / Create account (`CreateAccountSheet`; code typed in `OtpCodeInput`, autofill from email). Apple/Google pills are placeholders |
-| `InAppAnimationScreen` | `ui/src/screens/InAppAnimationScreen.tsx` | Post-login entry animation |
+| `InAppAnimationScreen` | `ui/src/screens/InAppAnimationScreen.tsx` | Post-login launch glow (about 2 s): opens as the splash picture (`assets/splash.png`, its MAHI letters laid over it from `assets/splash-wordmark.png`); soft glows in the gradient's own blues and a little white fade in and swirl behind MAHI, bloom with a soft bump, then the screen lifts away onto the camera. Beats, glow paths and the picture's fit in `ui/src/lib/launchAura.ts`, values in `LAUNCH_AURA`. Reduce Motion: a plain short fade |
 | `HorizontalNavigator` / `TabsNavigator` | `ui/src/screens/` | Swipe pages and the phone's tab bar (above) |
 | `CameraScreen` | `ui/src/screens/CameraScreen.tsx` | **Two-tap** dual-camera capture. `CaptureState` (`ui/src/lib/captureGuide.ts`): `idle → capturing-first → switching → awaiting-second → capturing-second`. With `camera-pip-guide`, `CapturePipGuide` shows what comes second, then the first photo, in the photo-in-photo spot. Then `DualPhotoPreview` (Modal: big photo + draggable pip, tap to swap), caption (its `@` opens a one-pick friend picker), the tag screen (`TagSlotsSheet`: a first post tags 1 after "Hold up ✋", an answer tags 3; its Post is the confirmation). `FeedCue` (FEED with rising arrows) sits over the shutter. Also `OpenTagsBanner` (who tagged you and the time left to answer) and the reactive-posting gate: a spinner while it loads, "No tags to answer" when closed. Flash button (off → on → auto, kept for the app session; the selfie side lights the screen) and photo quality (`ui/src/lib/cameraCapture.ts`). With `camera-tap-focus` (build 11+, iPhone): one tap focuses and exposes there (`FocusSquare`, native `focusAt` from `patches/expo-camera.patch`); two taps still flip. Haptics come from `haptic(moment)` in `ui/src/lib/haptics.ts`. No microphone |
 | `CameraFeedPage` | `ui/src/screens/CameraFeedPage.tsx` | The camera in front, the feed behind (see [The swipe pages](#the-swipe-pages)) |
@@ -672,8 +672,9 @@ App launch
         hydrateForUser: getProfile → useUserStore.setProfile(); feed, messages,
           notifications and blocks sync in the background
         posthog.identify + reloadFeatureFlagsAsync
-        → <InAppAnimationScreen>: iris closes → onReveal sets showCamera=true
-        → navigator mounts underneath the closed iris; iris opens → onComplete sets introDone=true
+        → <InAppAnimationScreen>: opens as the splash picture → onReveal sets showCamera=true
+        → navigator mounts underneath while it still covers the screen; the glow swirls behind
+          MAHI, blooms, and the screen lifts away → onComplete sets introDone=true
         → <TabsNavigator /> on build 12+ (tab bar + swipe pages), else <HorizontalNavigator />
                                    + <WelcomeCards /> (after introDone; once per account per device)
                                    + <PrivacyChoiceStep /> (after the cards; flag private-accounts)

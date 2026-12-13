@@ -59,6 +59,11 @@ describe('haptic moments — one named feel per moment in the app', () => {
     expect(impact).toHaveBeenCalledWith('soft');
   });
 
+  it('the launch glow blooming after sign-in is a soft bump', () => {
+    haptic('glow');
+    expect(impact).toHaveBeenCalledWith('soft');
+  });
+
   it('picking from a list or a switch is the system selection tick', () => {
     haptic('selection');
     expect(selection).toHaveBeenCalledTimes(1);

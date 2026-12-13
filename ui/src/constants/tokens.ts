@@ -18,6 +18,11 @@ export const COLORS = {
   /** The middle of the splash picture (the app icon's gradient): behind it while it draws, and
    *  Android's whole splash (Android only allows a plain colour there). */
   splash: '#27CACC',
+  /** The splash gradient's own blues, read from the picture: its deepest blue (top left), its sky
+   *  blue (bottom left) and its aqua (top right). The launch glow is drawn in these. */
+  splashBlue: '#0396FE',
+  splashSky: '#16C9FE',
+  splashAqua: '#04E2D1',
 
   // Neutrals, light → dark
   white: '#FFFFFF',
@@ -1051,22 +1056,121 @@ export const CAMERA = {
   tiltLead: 0.35,
 } as const;
 
-/** Launch lens choreography: focus, capture, then open onto the live app. */
-export const LAUNCH_LENS = {
-  focus: 0.25,
-  closed: 0.55,
-  release: 0.6,
-  focusMs: 560,
-  closeMs: 240,
-  holdMs: 180,
-  openMs: 650,
+/**
+ * The launch glow after sign-in (owner, 2026-12-13: "our gradient into a motion aura northern
+ * lights spin glow behind the mahi text"). It opens as the splash picture itself; soft glows in
+ * the gradient's own blues and a little white fade in and swirl behind the MAHI letters, bloom,
+ * then the screen lifts away onto the camera (src/screens/InAppAnimationScreen.tsx, its maths in
+ * src/lib/launchAura.ts).
+ */
+export const LAUNCH_AURA = {
+  /** The splash picture (assets/splash.png) in pixels, and the box its MAHI letters sit in:
+   *  assets/splash-wordmark.png is that box cut out, white on clear. */
+  picture: { width: 1290, height: 2796 },
+  wordmark: { x: 253, y: 1274, width: 784, height: 244 },
+  /** Beats (ms from the start): the camera mounts under the still-covered screen, the glows are
+   *  fully in, they bloom (a soft bump), and the screen has lifted away. */
+  revealMs: 100,
+  glowInMs: 700,
+  bloomMs: 1250,
+  totalMs: 2000,
+  /** With Reduce Motion: a plain fade (ms). */
   reducedMs: 240,
-  focusRadius: 0.27,
-  openRadius: 1.2,
-  reticleSize: 232,
-  ringSize: 300,
-  focusScale: 1.12,
-  blades: 6,
+  /** Each glow is drawn this big (points) and scaled up to its size: soft light has no detail. */
+  drawSize: 240,
+  /** A glow's light from its middle to its edge: where each stop sits and how much colour it
+   *  holds. It reaches nothing at the edge, so no glow has a hard edge. */
+  falloff: [
+    { offset: 0, alpha: 1 },
+    { offset: 0.3, alpha: 0.7 },
+    { offset: 0.62, alpha: 0.26 },
+    { offset: 1, alpha: 0 },
+  ],
+  /** At the bloom the glows have grown this much; as the screen lifts away they reach this. */
+  bloomScale: 1.2,
+  liftScale: 1.6,
+  /** How far the screen rises as it fades onto the camera (points). */
+  liftDistance: 48,
+  /** How much each glow's size and light breathe, either way. */
+  breathe: 0.08,
+  flicker: 0.15,
+  /**
+   * The glows. Size and orbit are shares of the screen's width; stretch is height to width;
+   * orbitTurns and spinTurns are how far each drifts round the letters and turns on itself over
+   * the whole intro (minus: the other way); phase is where it starts, as a share of a turn;
+   * breaths is how many times it breathes; alpha is its brightest middle.
+   */
+  glows: [
+    {
+      color: COLORS.splashBlue,
+      size: 1.35,
+      stretch: 0.42,
+      orbit: 0.12,
+      orbitTurns: 0.18,
+      spinTurns: 0.24,
+      phase: 0.05,
+      breaths: 1.1,
+      alpha: ALPHA.a75,
+    },
+    {
+      color: COLORS.splashSky,
+      size: 1.15,
+      stretch: 0.5,
+      orbit: 0.18,
+      orbitTurns: -0.26,
+      spinTurns: -0.32,
+      phase: 0.4,
+      breaths: 1.4,
+      alpha: ALPHA.a70,
+    },
+    {
+      color: COLORS.splashAqua,
+      size: 1.05,
+      stretch: 0.38,
+      orbit: 0.2,
+      orbitTurns: 0.34,
+      spinTurns: 0.4,
+      phase: 0.7,
+      breaths: 1.7,
+      alpha: ALPHA.a65,
+    },
+    {
+      color: COLORS.splashBlue,
+      size: 0.95,
+      stretch: 0.55,
+      orbit: 0.22,
+      orbitTurns: -0.14,
+      spinTurns: 0.18,
+      phase: 0.62,
+      breaths: 0.9,
+      alpha: ALPHA.a60,
+    },
+    {
+      color: COLORS.splashAqua,
+      size: 0.85,
+      stretch: 0.6,
+      orbit: 0.16,
+      orbitTurns: -0.38,
+      spinTurns: 0.28,
+      phase: 0.9,
+      breaths: 1.25,
+      alpha: ALPHA.a50,
+    },
+    {
+      color: COLORS.white,
+      size: 0.75,
+      stretch: 0.4,
+      orbit: 0.1,
+      orbitTurns: 0.42,
+      spinTurns: -0.45,
+      phase: 0.25,
+      breaths: 2,
+      alpha: ALPHA.a35,
+    },
+  ],
+  /** The white light in the middle that blooms: its size (share of the screen's width) and its
+   *  brightest middle. */
+  core: { color: COLORS.white, size: 0.85, alpha: ALPHA.a45 },
 } as const;
 
 // ── Native icons (sdk-58) ──
