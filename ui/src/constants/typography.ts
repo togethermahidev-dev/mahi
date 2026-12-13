@@ -140,8 +140,6 @@ export const LETTERING = {
   wordmarkFront: lettering(FONT_SIZE.f56, TRACKING.t10),
   /** MAHI in the launch animation. */
   wordmarkLaunch: lettering(FONT_SIZE.f56, TRACKING.t8),
-  /** MAHI on the splash. */
-  wordmarkSplash: lettering(FONT_SIZE.f48, TRACKING.t8),
   /** MAHI in the app header. */
   wordmarkHeader: lettering(FONT_SIZE.f24, TRACKING.t8),
   /** FEED above the shutter. */

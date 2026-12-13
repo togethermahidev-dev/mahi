@@ -15,6 +15,9 @@ export const COLORS = {
   /** The accent for words on light backgrounds (the bright accent is too faint there: 2:1). */
   accentText: '#227A8C',
   gold: '#FFC93B',
+  /** The middle of the splash picture (the app icon's gradient): behind it while it draws, and
+   *  Android's whole splash (Android only allows a plain colour there). */
+  splash: '#27CACC',
 
   // Neutrals, light → dark
   white: '#FFFFFF',
@@ -476,6 +479,8 @@ export const WAIT = {
   coachMark: 700,
   /** Follow requests deleted anywhere re-read the list at most this often (unfilterable DELETE). */
   requestsReread: 1500,
+  /** The splash hands over once its picture is drawn, or after this long if it never says so. */
+  splashImage: 1500,
 } as const;
 
 // ─── Swipes: when a drag counts, and when it moves or closes something ───────

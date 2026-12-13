@@ -1,6 +1,9 @@
 // app.config.js
 /** The brand colour (COLORS.accent in src/constants/tokens.ts; designTokens.test.ts checks they match). */
 const ACCENT = '#59c2d7';
+// The middle of the splash picture (assets/splash.png, the app icon's own gradient): behind the
+// picture on iPhone, and Android's whole splash (Android 12+ allows only a plain colour there).
+const SPLASH_BACKGROUND = '#27cacc';
 
 /**
  * Why Mahi would read motion. Only the Android camera reads the tilt sensor (CameraScreen.tsx),
@@ -166,9 +169,17 @@ const config = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: ACCENT,
+        backgroundColor: SPLASH_BACKGROUND,
         dark: {
-          backgroundColor: ACCENT,
+          backgroundColor: SPLASH_BACKGROUND,
+        },
+        // iPhone: the picture fills the screen edge to edge (pinned to every side, cropped to
+        // fit), the same way src/screens/SplashScreen.tsx shows it. SDK 58 does this only
+        // through the full-screen image setting; its default is a small centred logo.
+        ios: {
+          image: './assets/splash.png',
+          enableFullScreenImage_legacy: true,
+          resizeMode: 'cover',
         },
       },
     ],

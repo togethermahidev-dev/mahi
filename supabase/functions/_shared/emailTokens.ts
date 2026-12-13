@@ -9,6 +9,7 @@ export const COLORS = {
   accent: "#59C2D7",
   accentText: "#227A8C",
   gold: "#FFC93B",
+  splash: "#27CACC",
   white: "#FFFFFF",
   paper: "#FAFAF8",
   surfaceLight: "#F5F5F0",

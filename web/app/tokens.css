@@ -9,6 +9,7 @@
   --mahi-color-accent: #59C2D7;
   --mahi-color-accent-text: #227A8C;
   --mahi-color-gold: #FFC93B;
+  --mahi-color-splash: #27CACC;
   --mahi-color-white: #FFFFFF;
   --mahi-color-paper: #FAFAF8;
   --mahi-color-surface-light: #F5F5F0;
@@ -270,6 +271,7 @@
   --color-accent: var(--mahi-color-accent);
   --color-accent-text: var(--mahi-color-accent-text);
   --color-gold: var(--mahi-color-gold);
+  --color-splash: var(--mahi-color-splash);
   --color-white: var(--mahi-color-white);
   --color-paper: var(--mahi-color-paper);
   --color-surface-light: var(--mahi-color-surface-light);

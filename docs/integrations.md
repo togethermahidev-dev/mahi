@@ -6,12 +6,15 @@
 
 Controls the native OS splash screen.
 
-- Config plugin in `app.config.js` writes the splash colour to native at prebuild time
-- Background `#59c2d7` (brand cyan) in both light and dark
+- Config plugin in `app.config.js` writes the splash to native at prebuild time (next native build)
+- iPhone: `assets/splash.png` fills the screen edge to edge (`ios.enableFullScreenImage_legacy` +
+  `resizeMode: 'cover'`). The picture is the app icon's own gradient, stretched to 1290×2796 so every
+  corner keeps the icon's colour, with the icon's white MAHI letters at 60% of the width, centred.
+- Android: a plain `#27cacc` (`COLORS.splash`, the picture's middle colour) — Android 12+ allows only a
+  plain colour with a small centred icon there
 - `SplashScreen.preventAutoHideAsync()` — called at module scope in `App.tsx`
-- `SplashScreen.hideAsync()` — called from `onLayout` in `SplashScreen.tsx`
-
-No splash image is set in the plugin (`assets/splash-icon.png` is unused). Add the final MAHI logo before a native prebuild if wanted.
+- `SplashScreen.hideAsync()` — called once `SplashScreen.tsx` has drawn the same picture (its
+  `onLoadEnd`), or after `WAIT.splashImage` at most, so the hand-over shows no plain colour
 
 ---
 
