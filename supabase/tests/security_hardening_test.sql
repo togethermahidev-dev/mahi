@@ -210,7 +210,8 @@ select is(pg_temp.hook('email', 'sec-claimed@example.invalid', 'complete-signup'
   'complete-signup with a claimed code is allowed');
 select is(pg_temp.hook('email', 'sec-nobody@example.invalid', 'complete-signup') #>> '{error,http_code}', '403',
   'the marker without a checked code is refused');
-select is(pg_temp.hook('apple', 'sec-apple@example.invalid', null), '{}'::jsonb, 'Apple sign-in still works');
+select is(pg_temp.hook('apple', 'sec-apple@example.invalid', null) #>> '{error,http_code}', '403',
+  'a new Apple account is refused (20261213200100_third_party_sign_up_refused)');
 
 -- 8. Signing a person out everywhere.
 insert into auth.sessions (id, user_id)

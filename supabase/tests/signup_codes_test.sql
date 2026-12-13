@@ -26,10 +26,12 @@ select is(pg_temp.hook('email', 'unchecked@example.invalid') #>> '{error,http_co
   'a code that was sent but never checked is not enough');
 select is(pg_temp.hook('email', 'nobody@example.invalid') #>> '{error,http_code}', '403',
   'no code at all is refused');
-select is(pg_temp.hook('apple', 'someone@example.invalid'), '{}'::jsonb,
-  'Apple sign-in is allowed (Apple checked the email)');
-select is(pg_temp.hook('google', 'someone@example.invalid'), '{}'::jsonb,
-  'Google sign-in is allowed (Google checked the email)');
+-- Since 20261213200100_third_party_sign_up_refused a NEW account from Apple or Google is refused
+-- (that path checks no age or terms); existing accounts never reach this rule.
+select is(pg_temp.hook('apple', 'someone@example.invalid') #>> '{error,http_code}', '403',
+  'a new account from Apple sign-in is refused');
+select is(pg_temp.hook('google', 'someone@example.invalid') #>> '{error,http_code}', '403',
+  'a new account from Google sign-in is refused');
 select is(pg_temp.hook('phone', 'someone@example.invalid') #>> '{error,http_code}', '403',
   'any other sign-up method is refused');
 

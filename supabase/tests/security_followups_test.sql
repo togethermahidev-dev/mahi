@@ -31,7 +31,8 @@ select is(pg_temp.hook('email', 'fu-claimed@example.invalid'), '{}'::jsonb,
   'complete-signup''s stamp from a minute ago lets the account be created');
 select is(pg_temp.hook('email', 'fu-old-claim@example.invalid') #>> '{error,http_code}', '403',
   'a stamp older than 5 minutes is not enough');
-select is(pg_temp.hook('apple', 'fu-apple@example.invalid'), '{}'::jsonb, 'Apple sign-in still works');
+select is(pg_temp.hook('apple', 'fu-apple@example.invalid') #>> '{error,http_code}', '403',
+  'a new Apple account is refused (20261213200100_third_party_sign_up_refused)');
 
 -- a posts; b follows a; c follows nobody.
 insert into auth.users (id, email)

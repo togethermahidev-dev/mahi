@@ -180,7 +180,9 @@ font come from `functions/_shared/emailTokens.ts`, generated from the app's toke
 Before User Created auth hook `hook_require_verified_signup` (migration `20260923230000_signup_codes`)
 refuses email sign-ups without a fresh `verified_at` and (from `20261008100000_security_hardening`)
 without `app_metadata.signup_via = 'complete-signup'`, which closes the public sign-up endpoint.
-(Supabase Auth does not run this hook for admin-API users, so complete-signup never meets it.) It is
+(Supabase Auth does not run this hook for admin-API users, so complete-signup never meets it.) Since
+`20261213200100_third_party_sign_up_refused` it also refuses a NEW account from Apple or Google
+sign-in (that path checks no age or terms); existing accounts still sign in with them. It is
 switched on in the Dashboard (Authentication → Hooks), not by the migration.
 
 Required function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` (`send-push` adds `SEND_PUSH_SECRET`).
