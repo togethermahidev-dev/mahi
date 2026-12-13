@@ -132,6 +132,15 @@ export const BRAND = {
   instagram: ['#FEDA75', '#FA7E1E', '#D62976', '#962FBF', '#4F5BD5'],
 } as const;
 
+// ─── The lock-screen onboarding tracker's picture banner (owner, 2026-12-13, like Bump's) ───
+/** src/lib/onboardingActivity.ts: where the Mahi-blue glow sits behind the step's art, how far it
+ *  reaches (pt) and the art's size. */
+export const ONBOARDING_TRACKER = {
+  glowCentre: { x: 0.85, y: 0.5 },
+  glowRadius: 160,
+  art: 56,
+} as const;
+
 // ─── Spacing (padding, margin, gap) ──────────────────────────────────────────
 // Negative offsets use a minus sign: marginTop: -SPACE.s4.
 export const SPACE = {

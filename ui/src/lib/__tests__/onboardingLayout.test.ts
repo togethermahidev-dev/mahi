@@ -14,8 +14,11 @@ jest.mock('@expo/ui/swift-ui', () => {
 });
 jest.mock('@expo/ui/swift-ui/modifiers', () => {
   const names = [
+    'accessibilityHidden',
     'activityBackgroundTint',
+    'background',
     'clipShape',
+    'contentTransition',
     'containerBackground',
     'font',
     'foregroundStyle',
@@ -38,7 +41,11 @@ jest.mock('expo-widgets', () => ({
 }));
 
 import { findAll, textOf, type Element } from '@/test/miniReact';
-import { onboardingActivityProps, type OnboardingActivityProps } from '../onboardingActivity';
+import {
+  onboardingActivityProps,
+  type OnboardingActivityProps,
+  type OnboardingStage,
+} from '../onboardingActivity';
 import type { LiveActivityLayout } from 'expo-widgets';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -55,8 +62,8 @@ const widgets = require('../../widgets/liveTagWidgets') as {
 
 const LOGO = 'file:///group/ExpoWidgets/mahi-logo.png';
 const now = Date.UTC(2026, 11, 13, 9, 16);
-const draw = (logo: string | null, isStale = false) => {
-  const props = onboardingActivityProps('birthday', false, now, logo);
+const draw = (logo: string | null, isStale = false, stage: OnboardingStage = 'birthday') => {
+  const props = onboardingActivityProps(stage, false, now, logo);
   return {
     props,
     layout: widgets.onboardingActivity.layout(props, { colorScheme: 'light', isStale }),
@@ -65,8 +72,9 @@ const draw = (logo: string | null, isStale = false) => {
 
 const of = (type: string) => (node: unknown) => findAll(node, (el) => el.type === type);
 const logos = (node: unknown) => of('Image')(node).filter((el) => el.props.uiImage === LOGO);
-const hourglasses = (node: unknown) =>
-  of('Image')(node).filter((el) => el.props.systemName === 'hourglass');
+const symbols = (name: string) => (node: unknown) =>
+  of('Image')(node).filter((el) => el.props.systemName === name);
+const hourglasses = symbols('hourglass');
 const timers = (node: unknown) => of('Text')(node).filter((el) => el.props.timerInterval);
 const bars = of('ProgressView');
 const modifiers = (el: Element) =>
@@ -127,6 +135,69 @@ describe('the onboarding Live Activity in the Dynamic Island', () => {
   });
 });
 
+// Owner, 2026-12-13: like Bump's friends step, the picture and the island's symbol follow the step.
+describe('each setup step’s own picture', () => {
+  it('the island swaps the hourglass for the step’s symbol, with Apple’s replace animation', () => {
+    const { props, layout } = draw(LOGO, false, 'mates');
+    expect(props.symbol).toBe('person.badge.plus');
+    expect(hourglasses(layout.compactTrailing)).toEqual([]);
+    const [mark] = symbols(props.symbol)(layout.compactTrailing);
+    expect(mark).toBeDefined();
+    expect(symbols(props.symbol)(layout.expandedTrailing)).toHaveLength(1);
+    expect(modifiers(mark).find((m) => m.$type === 'contentTransition')?.args).toEqual([
+      'symbolEffect',
+      { symbolEffect: { effect: 'replace', direction: 'downUp' } },
+    ]);
+  });
+
+  it('the lock screen shows a picture banner: the headline, the step’s art and the logo, on black with a Mahi-blue glow', () => {
+    const { props, layout } = draw(LOGO, false, 'mates');
+    const banner = layout.banner;
+    expect(textOf(banner)).toContain('Where are your mates?');
+    expect(logos(banner)).toHaveLength(1);
+    const [art] = symbols('person.3.fill')(banner);
+    expect(art).toBeDefined();
+    expect(art.props.color).toBe(props.look.sceneArt);
+    expect(modifiers(art).find((m) => m.$type === 'accessibilityHidden')?.args).toEqual([true]);
+    const all = findAll(banner, () => true).flatMap(modifiers);
+    expect(all.find((m) => m.$type === 'activityBackgroundTint')?.args).toEqual([
+      props.look.sceneBg,
+    ]);
+    const glow = all.find((m) => m.$type === 'background')?.args[0] as {
+      type: string;
+      colors: string[];
+    };
+    expect(glow).toMatchObject({ type: 'radialGradient', colors: props.look.sceneGlow });
+  });
+
+  it('the picture banner is the picture only, like Bump’s: no hourglass, countdown or bar on it', () => {
+    const { layout } = draw(LOGO, false, 'mates');
+    expect(hourglasses(layout.banner)).toEqual([]);
+    expect(timers(layout.banner)).toEqual([]);
+    expect(bars(layout.banner)).toEqual([]);
+  });
+
+  it('the island still shows the countdown, the line and the bar when opened', () => {
+    const { props, layout } = draw(LOGO, false, 'mates');
+    const all = [layout.expandedLeading, layout.expandedTrailing, layout.expandedBottom];
+    expect(timers(all)).toHaveLength(1);
+    expect(textOf(all)).toContain(props.line);
+    expect(bars(all)).toHaveLength(1);
+  });
+
+  it('a sign-up screen keeps the hourglass, also with the replace animation, so the swap animates', () => {
+    const { layout } = draw(LOGO);
+    const [mark] = hourglasses(layout.compactTrailing);
+    expect(modifiers(mark).map((m) => m.$type)).toContain('contentTransition');
+  });
+
+  it('draws the picture without a stand-in before the logo is saved', () => {
+    const { layout } = draw(null, false, 'share');
+    expect(textOf(layout.banner)).toContain('Where are your mates?');
+    expect(of('Image')(layout.banner).filter((el) => el.props.uiImage)).toEqual([]);
+  });
+});
+
 describe('before the logo is saved', () => {
   it('leaves its spot empty: no drawn stand-in, everything else as usual', () => {
     const { props, layout } = draw(null);
@@ -143,8 +214,9 @@ describe('before the logo is saved', () => {
 
 describe('Apple-made only', () => {
   it('draws nothing by hand: no shapes or layers standing in for a bar, a mark or a logo', () => {
-    const { layout } = draw(null);
-    const sections = Object.values(layout);
+    const sections = [draw(null), draw(LOGO, false, 'mates')].flatMap(({ layout }) =>
+      Object.values(layout)
+    );
     expect(of('ZStack')(sections)).toEqual([]);
     const shapes = findAll(sections, (el) =>
       ['Rectangle', 'Capsule', 'Circle', 'RoundedRectangle'].includes(el.type as string)

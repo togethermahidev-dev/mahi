@@ -14,9 +14,12 @@
  */
 import { HStack, Image, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
+  accessibilityHidden,
   activityBackgroundTint,
+  background,
   clipShape,
   containerBackground,
+  contentTransition,
   font,
   foregroundStyle,
   frame,
@@ -308,8 +311,17 @@ function MahiOnboardingActivity(props: OnboardingActivityProps) {
         modifiers={[resizable(), frame({ width: size, height: size }), clipShape('circle')]}
       />
     ) : null;
-  const hourglass = (colour: string) => (
-    <Image systemName="hourglass" size={look.icon} color={colour} />
+  const mark = (colour: string) => (
+    <Image
+      systemName={props.symbol}
+      size={look.icon}
+      color={colour}
+      modifiers={[
+        contentTransition('symbolEffect', {
+          symbolEffect: { effect: 'replace', direction: 'downUp' },
+        }),
+      ]}
+    />
   );
   const clock = (colour: string) => (
     <Text
@@ -340,8 +352,45 @@ function MahiOnboardingActivity(props: OnboardingActivityProps) {
   const bar = (colour: string) => (
     <ProgressView value={props.progress} modifiers={[progressViewStyle('linear'), tint(colour)]} />
   );
+  const scene = props.scene;
+  const picture = scene ? (
+    <HStack
+      spacing={look.gap}
+      modifiers={[
+        padding({ all: look.pad }),
+        background({
+          type: 'radialGradient',
+          colors: look.sceneGlow,
+          center: look.glowCentre,
+          startRadius: 0,
+          endRadius: look.glowRadius,
+        }),
+        activityBackgroundTint(look.sceneBg),
+      ]}
+    >
+      <Text
+        modifiers={[
+          font({ textStyle: 'title2', weight: 'bold' }),
+          foregroundStyle(look.sceneText),
+          lineLimit(2),
+        ]}
+      >
+        {scene.headline}
+      </Text>
+      <Spacer />
+      <VStack alignment="trailing" spacing={look.gap}>
+        {logo(look.logo)}
+        <Image
+          systemName={scene.art}
+          size={look.art}
+          color={look.sceneArt}
+          modifiers={[accessibilityHidden(true)]}
+        />
+      </VStack>
+    </HStack>
+  ) : null;
   return {
-    banner: (
+    banner: picture ?? (
       <VStack
         alignment="leading"
         spacing={look.gap}
@@ -350,7 +399,7 @@ function MahiOnboardingActivity(props: OnboardingActivityProps) {
         <HStack spacing={look.gap}>
           {logo(look.logo)}
           <Spacer />
-          {hourglass(look.text)}
+          {mark(look.text)}
           {clock(look.text)}
         </HStack>
         {line(look.text)}
@@ -358,12 +407,12 @@ function MahiOnboardingActivity(props: OnboardingActivityProps) {
       </VStack>
     ),
     compactLeading: logo(look.logoSmall),
-    compactTrailing: hourglass(look.islandAccent),
+    compactTrailing: mark(look.islandAccent),
     minimal: logo(look.logoSmall),
     expandedLeading: logo(look.logo),
     expandedTrailing: (
       <HStack spacing={look.gap}>
-        {hourglass(look.islandAccent)}
+        {mark(look.islandAccent)}
         {clock(look.island)}
       </HStack>
     ),

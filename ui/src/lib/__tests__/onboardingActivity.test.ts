@@ -7,12 +7,15 @@ import {
   onboardingLine,
   onboardingLogoFile,
   onboardingPage,
+  onboardingScene,
+  onboardingSymbol,
   onboardingProgress,
   onboardingStages,
   onboardingView,
   startsOnboarding,
 } from '../onboardingActivity';
 import { signUpSteps } from '../signUpSteps';
+import { SETUP_STEPS } from '../setupSteps';
 import { isCameraLink, staleTaggerPhotos } from '../liveTag';
 import { parseMahiLink } from '../mahiLinks';
 import { parseInviteLink } from '../inviteLink';
@@ -23,22 +26,32 @@ import { COLORS } from '@/constants/tokens';
 // Owner, 2026-12-13: like Bump, a Live Activity follows sign-up and onboarding on the lock screen,
 // with a one-hour countdown that starts again each time Mahi is opened.
 describe('the onboarding tracker', () => {
-  it('follows every sign-up screen, then the pages after it, up to the first post', () => {
+  it('follows every sign-up screen, the setup steps, then the pages after them, up to the first post', () => {
+    const signUp = (social: boolean) =>
+      signUpSteps(social).filter((s) => !(SETUP_STEPS as readonly string[]).includes(s));
     expect(onboardingStages(false)).toEqual([
-      ...signUpSteps(false),
+      ...signUp(false),
+      ...SETUP_STEPS,
       'welcome',
       'privacy',
       'notifications',
       'firstPost',
     ]);
-    expect(onboardingStages(true)).toEqual([...signUpSteps(true), ...AFTER_SIGN_UP]);
+    expect(onboardingStages(true)).toEqual([...signUp(true), ...AFTER_SIGN_UP]);
   });
 
-  it('only a sign-up screen starts it; the pages after only move a running one on', () => {
+  it('lists every step once, even one that is both a sign-up screen and a setup step', () => {
+    for (const social of [false, true]) {
+      const stages = onboardingStages(social);
+      expect(new Set(stages).size).toBe(stages.length);
+    }
+  });
+
+  it('only a sign-up screen starts it; the setup steps and pages after only move a running one on', () => {
     expect(startsOnboarding('email')).toBe(true);
     expect(startsOnboarding('name')).toBe(true);
-    expect(startsOnboarding('accountable')).toBe(true);
     for (const stage of AFTER_SIGN_UP) expect(startsOnboarding(stage)).toBe(false);
+    for (const stage of SETUP_STEPS) expect(startsOnboarding(stage)).toBe(false);
   });
 
   it('fills the bar by the screens already done', () => {
@@ -65,6 +78,8 @@ describe('the onboarding tracker', () => {
       line: 'You need to finish signing up to see your feed.',
       progress: 1 / onboardingStages(false).length,
       endsAt: now + ONBOARDING_CLOCK_MS,
+      symbol: 'hourglass',
+      scene: null,
     });
   });
 });
@@ -104,6 +119,69 @@ describe('what the onboarding Live Activity is sent', () => {
     expect(parseInviteLink(ONBOARDING_URL)).toBeNull();
     expect(parseAppAction(ONBOARDING_URL)).toBeNull();
     expect(isShareLink(ONBOARDING_URL)).toBe(false);
+  });
+});
+
+// Owner, 2026-12-13: like Bump's, the lock-screen picture and the Dynamic Island's symbol change with
+// the step (on Bump's friends step the hourglass turns into a friends-plus and the card becomes a
+// picture banner). Mahi's own words and Apple's own symbols, no copied art.
+describe('what the tracker shows at each step', () => {
+  const now = Date.UTC(2026, 11, 13, 9, 16);
+
+  it('sign-up screens: the hourglass and the plain card, as before', () => {
+    for (const stage of signUpSteps(false).filter(
+      (s) => !(SETUP_STEPS as readonly string[]).includes(s)
+    )) {
+      expect(onboardingSymbol(stage)).toBe('hourglass');
+      expect(onboardingScene(stage)).toBeNull();
+    }
+  });
+
+  it('the share link and You might know them: a person-plus in the island and Where are your mates?', () => {
+    for (const stage of ['share', 'mates'] as const) {
+      expect(onboardingSymbol(stage)).toBe('person.badge.plus');
+      expect(onboardingScene(stage)).toEqual({
+        headline: 'Where are your mates?',
+        art: 'person.3.fill',
+      });
+    }
+  });
+
+  it('every setup step and the first post has its own picture, in sentence case, never the hourglass', () => {
+    for (const stage of [...SETUP_STEPS, 'firstPost'] as const) {
+      const scene = onboardingScene(stage);
+      expect(scene).not.toBeNull();
+      expect(onboardingSymbol(stage)).not.toBe('hourglass');
+      expect(scene!.headline).not.toBe(scene!.headline.toUpperCase());
+      expect(scene!.headline[0]).toBe(scene!.headline[0]!.toUpperCase());
+    }
+    expect(onboardingSymbol('card')).toBe('qrcode');
+    expect(onboardingSymbol('permissions')).toBe('bell.badge');
+    expect(onboardingSymbol('firstPost')).toBe('camera.fill');
+    expect(onboardingScene('accountable')?.headline).toBe('Have you done your Mahi today?');
+  });
+
+  it('the old pages after setup keep the plain card; notifications looks like the permissions step', () => {
+    expect(onboardingScene('welcome')).toBeNull();
+    expect(onboardingScene('privacy')).toBeNull();
+    expect(onboardingSymbol('notifications')).toBe(onboardingSymbol('permissions'));
+    expect(onboardingScene('notifications')).toEqual(onboardingScene('permissions'));
+  });
+
+  it('is sent with the step’s symbol and picture', () => {
+    const plain = onboardingActivityProps('email', false, now);
+    expect([plain.symbol, plain.scene]).toEqual(['hourglass', null]);
+    const mates = onboardingActivityProps('mates', false, now);
+    expect(mates.symbol).toBe('person.badge.plus');
+    expect(mates.scene).toEqual(onboardingScene('mates'));
+  });
+
+  it('the picture banner is black with a Mahi-blue glow, white words and Mahi-blue art', () => {
+    const { look } = onboardingActivityProps('mates', false, now);
+    expect(look.sceneBg).toBe(COLORS.black);
+    expect(look.sceneGlow).toEqual([COLORS.accentText, COLORS.black]);
+    expect(look.sceneText).toBe(COLORS.white);
+    expect(look.sceneArt).toBe(COLORS.accent);
   });
 });
 

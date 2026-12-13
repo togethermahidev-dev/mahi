@@ -7,20 +7,38 @@
  * This file is what it says and when (tested); `onboardingTracker.ts` starts, moves on and ends the
  * Live Activity; the layout is `MahiOnboardingActivity` in src/widgets/liveTagWidgets.tsx.
  */
-import { COLORS, ICON_SIZE, SIZE, SPACE } from '@/constants/tokens';
+import { COLORS, ICON_SIZE, ONBOARDING_TRACKER as T, SIZE, SPACE } from '@/constants/tokens';
+import type { SFSymbolName } from './sfSymbols';
 import { signUpSteps, type SignUpStep } from './signUpSteps';
 
-/** The pages after the account exists, in order (App.tsx), up to the first post. */
-export const AFTER_SIGN_UP = ['welcome', 'privacy', 'notifications', 'firstPost'] as const;
+/**
+ * The steps after the account exists, in order (App.tsx), up to the first post: the setup steps
+ * (src/lib/setupSteps.ts: card, permissions, share link, mates, accountable), then the welcome
+ * cards, public or private, notifications and the camera.
+ */
+export const AFTER_SIGN_UP = [
+  'card',
+  'permissions',
+  'share',
+  'mates',
+  'accountable',
+  'welcome',
+  'privacy',
+  'notifications',
+  'firstPost',
+] as const;
 
 export type OnboardingStage = SignUpStep | (typeof AFTER_SIGN_UP)[number];
+
+const isAfterSignUp = (stage: string) => (AFTER_SIGN_UP as readonly string[]).includes(stage);
 
 /** One hour from the last time Mahi was opened, like Bump's. */
 export const ONBOARDING_CLOCK_MS = 60 * 60 * 1000;
 
 /** Every stage, in order. Apple and Google accounts have no email, password or code screens. */
 export function onboardingStages(social: boolean): OnboardingStage[] {
-  return [...signUpSteps(social), ...AFTER_SIGN_UP];
+  // A step that is both a sign-up screen and a setup step is listed once, as the setup step.
+  return [...signUpSteps(social).filter((s) => !isAfterSignUp(s)), ...AFTER_SIGN_UP];
 }
 
 /**
@@ -28,7 +46,7 @@ export function onboardingStages(social: boolean): OnboardingStage[] {
  * who already has an account (a new phone shows the welcome cards again) never gets one.
  */
 export function startsOnboarding(stage: OnboardingStage): boolean {
-  return !(AFTER_SIGN_UP as readonly string[]).includes(stage);
+  return !isAfterSignUp(stage);
 }
 
 /** How full the bar is: the share of stages already done. */
@@ -47,6 +65,51 @@ export function onboardingLine(stage: OnboardingStage): string {
     : 'You need to finish setting up to see your feed.';
 }
 
+/**
+ * The lock-screen picture for a step (owner, 2026-12-13: on Bump's friends step the card becomes a
+ * picture banner and the Dynamic Island's hourglass turns into a friends-plus). Mahi's own words;
+ * the art is one of Apple's symbols, never copied art. `art`: that symbol's name.
+ */
+export interface OnboardingScene {
+  headline: string;
+  art: SFSymbolName;
+}
+
+const MATES_SCENE: OnboardingScene = { headline: 'Where are your mates?', art: 'person.3.fill' };
+const PERMISSIONS_SCENE: OnboardingScene = {
+  headline: 'Let your mates reach you',
+  art: 'bell.badge.fill',
+};
+
+/** Each step's symbol (the island, and the card's corner) and picture; the rest: the hourglass. */
+const STEP_LOOKS: Partial<
+  Record<OnboardingStage, { symbol: SFSymbolName; scene: OnboardingScene }>
+> = {
+  card: { symbol: 'qrcode', scene: { headline: 'Your Mahi card is waiting', art: 'qrcode' } },
+  permissions: { symbol: 'bell.badge', scene: PERMISSIONS_SCENE },
+  notifications: { symbol: 'bell.badge', scene: PERMISSIONS_SCENE },
+  share: { symbol: 'person.badge.plus', scene: MATES_SCENE },
+  mates: { symbol: 'person.badge.plus', scene: MATES_SCENE },
+  accountable: {
+    symbol: 'checkmark.seal',
+    scene: { headline: 'Have you done your Mahi today?', art: 'figure.run' },
+  },
+  firstPost: {
+    symbol: 'camera.fill',
+    scene: { headline: 'Post your first Mahi', art: 'camera.fill' },
+  },
+};
+
+/** The Apple symbol in the Dynamic Island (and on the plain card, beside the countdown). */
+export function onboardingSymbol(stage: OnboardingStage): SFSymbolName {
+  return STEP_LOOKS[stage]?.symbol ?? 'hourglass';
+}
+
+/** The step's picture banner, or null for the plain card (sign-up screens, welcome, privacy). */
+export function onboardingScene(stage: OnboardingStage): OnboardingScene | null {
+  return STEP_LOOKS[stage]?.scene ?? null;
+}
+
 /** What the Live Activity shows. Its colours and type come from the tracker (tokens). */
 export interface OnboardingView {
   line: string;
@@ -54,6 +117,8 @@ export interface OnboardingView {
   progress: number;
   /** When the countdown reaches 0:00, in ms. */
   endsAt: number;
+  symbol: SFSymbolName;
+  scene: OnboardingScene | null;
 }
 
 export function onboardingView(
@@ -65,6 +130,8 @@ export function onboardingView(
     line: onboardingLine(stage),
     progress: onboardingProgress(stage, social),
     endsAt: now + ONBOARDING_CLOCK_MS,
+    symbol: onboardingSymbol(stage),
+    scene: onboardingScene(stage),
   };
 }
 
@@ -108,6 +175,15 @@ export interface OnboardingLook {
   icon: number;
   /** Width of the countdown, so the hourglass sits beside it. */
   timerWidth: number;
+  /** The picture banner: black, a Mahi-blue glow behind the art, white words, Mahi-blue art. */
+  sceneBg: string;
+  sceneGlow: string[];
+  sceneText: string;
+  sceneArt: string;
+  /** The glow's middle (0 to 1 across and down the banner) and its reach, and the art's size. */
+  glowCentre: { x: number; y: number };
+  glowRadius: number;
+  art: number;
 }
 
 export const ONBOARDING_LOOK: OnboardingLook = {
@@ -122,6 +198,13 @@ export const ONBOARDING_LOOK: OnboardingLook = {
   logoSmall: SIZE.z24,
   icon: ICON_SIZE.i16,
   timerWidth: SIZE.z64,
+  sceneBg: COLORS.black,
+  sceneGlow: [COLORS.accentText, COLORS.black],
+  sceneText: COLORS.white,
+  sceneArt: COLORS.accent,
+  glowCentre: T.glowCentre,
+  glowRadius: T.glowRadius,
+  art: T.art,
 };
 
 /** What the Live Activity is sent: the view, plus what its layout needs to draw it. */
