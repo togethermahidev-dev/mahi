@@ -48,6 +48,41 @@ test('key-shaped text inside a built file is refused, naming the file only', () 
   assert.doesNotMatch(problems[0], /abcdefghijklmnop/);
 });
 
+// Key shapes are put together here at run time, so this file never holds one whole.
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (payload) => [b64({ alg: 'HS256', typ: 'JWT' }), b64(payload), 'c2lnbmF0dXJlLW5vdC1yZWFs'].join('.');
+const builtWith = (text) => {
+  const out = tmp();
+  fs.mkdirSync(path.join(out, 'functions', 'a.func'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'functions', 'a.func', 'index.js'), `const v = ${JSON.stringify(text)};`);
+  return checkOutput(out, out, tracked);
+};
+
+test('other key shapes in a built file are refused too: server keys, chat hooks, email and hosting keys', () => {
+  const shapes = {
+    'old server key (service_role token)': jwt({ iss: 'supabase', ref: 'abcdefghij', role: 'service_role', iat: 1 }),
+    'hosting sign-in token': jwt({ iss: 'https://oidc.' + 'vercel.com/team', sub: 'owner:team:project:x', exp: 9 }),
+    'chat channel hook': 'https://hooks.' + 'slack.com/services/' + 'T0FAKE000/B0FAKE000/' + 'f'.repeat(24),
+    'chat bot token': 'xo' + 'xb-' + '1'.repeat(12) + '-' + 'f'.repeat(24),
+    'email service key': 'r' + 'e_' + 'Fake1234' + '_' + 'f'.repeat(26),
+    'hosting token in a setting': 'VERCEL_' + 'TOKEN=' + 'f'.repeat(24),
+    'other hosting token': 'nf' + 'p_' + 'f'.repeat(36),
+  };
+  for (const [what, value] of Object.entries(shapes)) {
+    const problems = builtWith(value);
+    assert.strictEqual(problems.length, 1, `${what} must be refused`);
+    assert.match(problems[0], /key-shaped text in built file: functions\/a\.func\/index\.js/);
+    assert.ok(!problems[0].includes(value.slice(-12)), `${what}: the message names the file only`);
+  }
+});
+
+test('the public app key (the anon role) and ordinary code are not mistaken for keys', () => {
+  assert.deepStrictEqual(builtWith(jwt({ iss: 'supabase', ref: 'abcdefghij', role: 'anon', iat: 1 })), []);
+  assert.deepStrictEqual(builtWith('sb_publishable_abcdefghijklmnop'), []);
+  assert.deepStrictEqual(builtWith('function pre_render_page(){ return "re_try later" }'), []);
+  assert.deepStrictEqual(builtWith('https://hooks.example.com/services/' + 'a'.repeat(30)), []);
+});
+
 test('the built output is read with every referenced file, and a missing one is refused', () => {
   const root = tmp();
   const out = path.join(root, '.vercel', 'output');

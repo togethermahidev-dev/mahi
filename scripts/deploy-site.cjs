@@ -36,7 +36,31 @@ const PACKAGE_LIST = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '
 
 const isSettingsFile = (name) => /^\.env/.test(name) && name !== '.env.example';
 const KEY_FILE = /\.(p8|p12|pem|key|keystore|jks|mobileprovision)$/i;
-const KEY_TEXT = [/sb_secret_[A-Za-z0-9_-]{8,}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
+// Key-shaped text that must never be in an upload: the database's server key (new and old
+// shapes), private keys, the chat service's channel hooks and bot tokens, the email service's
+// keys, and hosting tokens.
+const KEY_TEXT = [
+  /sb_secret_[A-Za-z0-9_-]{8,}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9_/-]{16,}/,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}/,
+  /\bre_[A-Za-z0-9]{6,12}_[A-Za-z0-9]{16,}/,
+  /\bnfp_[A-Za-z0-9]{20,}/,
+  /\bVERCEL_(?:OIDC_)?TOKEN["']?\s*[=:]\s*["']?[A-Za-z0-9._-]{20,}/,
+];
+// Signed tokens (header.payload.signature). The only one a site may carry is the database's
+// public app key, whose payload says role "anon"; any other (the old server key with role
+// "service_role", a hosting sign-in token, anything unreadable) is refused.
+const SIGNED_TOKEN = /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
+function isPublicAppKey(token) {
+  try {
+    return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).role === 'anon';
+  } catch {
+    return false;
+  }
+}
+const hasKeyText = (text) =>
+  KEY_TEXT.some((re) => re.test(text)) || [...text.matchAll(SIGNED_TOKEN)].some((m) => !isPublicAppKey(m[0]));
 const isPackageOrBuild = (p) => p.split('/').includes('node_modules') || p.split('/').includes('.next');
 
 /** Problems with an upload, from its built files (relative to the output folder) and the files its
@@ -87,7 +111,7 @@ function checkOutput(outputDir, root, trackedFiles) {
     const full = path.join(outputDir, f);
     if (fs.statSync(full).size > 20 * 1024 * 1024) continue;
     const text = fs.readFileSync(full, 'latin1');
-    if (KEY_TEXT.some((re) => re.test(text))) problems.push(`key-shaped text in built file: ${f}`);
+    if (hasKeyText(text)) problems.push(`key-shaped text in built file: ${f}`);
   }
   return problems;
 }
