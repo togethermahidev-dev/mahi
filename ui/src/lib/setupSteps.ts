@@ -50,8 +50,44 @@ export async function markSetupOwed(userId: string): Promise<void> {
   await AsyncStorage.setItem(KEY, JSON.stringify(known));
 }
 
+// A just-made account signing in right now (signInOwingSetup): reads wait until it is marked.
+let signingIn: Promise<void> | null = null;
+
+/**
+ * Signs a just-made account in with its setup owed by the time the app first looks. An email
+ * sign-up learns the account's id only from the sign-in itself, and App.tsx sees the session
+ * before that call returns; so while it runs, `setupStepNow` answers the first screen for whoever
+ * opens (only the new account can) and `loadSetupStep` waits, and the setup is marked for the
+ * account it signed in as it returns. A failed sign-in marks nothing.
+ */
+export async function signInOwingSetup<T extends { userId: string }>(
+  signIn: () => Promise<T>,
+  /** The mark couldn't be saved: the sign-in still stands; the setup screens show this time only. */
+  onMarkFailed: (e: unknown) => void = () => {}
+): Promise<T> {
+  let release = () => {};
+  const done = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  signingIn = done;
+  let userId: string | null = null;
+  try {
+    const result = await signIn();
+    userId = result.userId;
+    return result;
+  } finally {
+    try {
+      if (userId) await markSetupOwed(userId).catch(onMarkFailed);
+    } finally {
+      if (signingIn === done) signingIn = null;
+      release();
+    }
+  }
+}
+
 /** The screen this account's setup is on, or null when none is owed. */
 export async function loadSetupStep(userId: string): Promise<SetupStep | null> {
+  if (signingIn) await signingIn;
   const saved = parse(await AsyncStorage.getItem(KEY));
   return saved?.userId === userId ? saved.step : null;
 }
@@ -73,6 +109,7 @@ export async function primeSetupSteps(): Promise<void> {
 
 /** The screen this account's setup is on (null: none owed), or undefined before the first read. */
 export function setupStepNow(userId: string): SetupStep | null | undefined {
+  if (signingIn) return SETUP_STEPS[0];
   if (known === undefined) return undefined;
   return known?.userId === userId ? known.step : null;
 }

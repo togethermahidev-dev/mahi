@@ -25,6 +25,7 @@ import {
   markSetupOwed,
   saveSetupStep,
   setupStepAfter,
+  signInOwingSetup,
 } from '../setupSteps';
 
 beforeEach(() => plain.clear());
@@ -130,5 +131,86 @@ describe('setupStepNow — known at once after one read', () => {
     const steps = fresh();
     await steps.primeSetupSteps();
     expect(steps.setupStepNow('u1')).toBeNull();
+  });
+});
+
+// An email sign-up learns the new account's id only from the sign-in itself, and the app sees the
+// session (and reads whether setup is owed) before that sign-in call returns. So the read waits
+// for the mark, and the mark is made as the sign-in returns.
+describe('a new account signing in', () => {
+  it('owes setup by the time the app first reads it for the new session', async () => {
+    let appRead: Promise<string | null> | null = null;
+    const result = await signInOwingSetup(async () => {
+      // The session lands here: the app reads straight away, before the id is handed back.
+      appRead = loadSetupStep('u1');
+      return { userId: 'u1' };
+    });
+    expect(result).toEqual({ userId: 'u1' });
+    expect(await appRead).toBe('card');
+  });
+
+  it('App.tsx’s instant read already says setup is owed while the sign-in runs', async () => {
+    // A fresh copy, read once at launch with nothing owed, as on a new install.
+    let steps!: typeof import('../setupSteps');
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      steps = require('../setupSteps') as typeof import('../setupSteps');
+    });
+    await steps.primeSetupSteps();
+    expect(steps.setupStepNow('u1')).toBeNull();
+    let instant: string | null | undefined;
+    await steps.signInOwingSetup(async () => {
+      // The session lands here and App.tsx renders: it asks setupStepNow, which can't wait.
+      instant = steps.setupStepNow('u1');
+      return { userId: 'u1' };
+    });
+    expect(instant).toBe('card');
+    expect(steps.setupStepNow('u1')).toBe('card');
+  });
+
+  it('a sign-in that fails owes nothing and never holds the app', async () => {
+    let appRead: Promise<string | null> | null = null;
+    await expect(
+      signInOwingSetup(async () => {
+        appRead = loadSetupStep('u1');
+        throw new Error('Token has expired or is invalid');
+      })
+    ).rejects.toThrow('Token has expired');
+    expect(await appRead).toBeNull();
+    expect(await loadSetupStep('u1')).toBeNull();
+  });
+
+  it('owes setup to the account that signed in, not another', async () => {
+    let otherRead: Promise<string | null> | null = null;
+    await signInOwingSetup(async () => {
+      otherRead = loadSetupStep('u2');
+      return { userId: 'u1' };
+    });
+    expect(await otherRead).toBeNull();
+    expect(await loadSetupStep('u1')).toBe('card');
+  });
+
+  it('a mark that can’t be saved is reported, and the sign-in still stands', async () => {
+    const storage = jest.requireMock('@react-native-async-storage/async-storage').default;
+    storage.setItem.mockRejectedValueOnce(new Error('disk full'));
+    const failed = jest.fn();
+    let appRead: Promise<string | null> | null = null;
+    const result = await signInOwingSetup(async () => {
+      appRead = loadSetupStep('u1');
+      return { userId: 'u1' };
+    }, failed);
+    expect(result).toEqual({ userId: 'u1' });
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }));
+    expect(await appRead).toBeNull();
+  });
+
+  it('with no sign-up signing in, reading never waits', async () => {
+    jest.useFakeTimers();
+    try {
+      await markSetupOwed('u1');
+      expect(await loadSetupStep('u1')).toBe('card');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

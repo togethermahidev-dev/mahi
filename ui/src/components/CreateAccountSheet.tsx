@@ -53,7 +53,7 @@ import {
 } from '@/lib/signUpSteps';
 import { endOnboarding, trackOnboarding } from '@/lib/onboardingTracker';
 import { clearSignUp, loadSignUp, resumeAt, saveSignUp } from '@/lib/signUpResume';
-import { markSetupOwed } from '@/lib/setupSteps';
+import { markSetupOwed, signInOwingSetup } from '@/lib/setupSteps';
 import { stepEntering, stepExiting } from '@/onboarding/motion';
 import { sitePageUrl } from '@/lib/mahiLinks';
 import { reportAuthError } from '@/lib/authReport';
@@ -447,12 +447,16 @@ export default function CreateAccountSheet({
     ageProblem(age) ??
     (fitnessGoals.length === 0 ? 'Select at least one fitness goal.' : null);
 
+  // The setup screens couldn't be marked as owed: sign-up still finishes, without them.
+  const reportMarkFailed = (e: unknown) =>
+    reportError(e, { flow: 'signup', action: 'markSetupOwed', level: 'warning' });
+
   // ── Saving the profile: the account exists and is signed in ───────────────
   const saveProfile = async (userId: string) => {
-    // The setup screens after sign-up are owed to this account, marked before the app moves on.
-    await markSetupOwed(userId).catch((e) =>
-      reportError(e, { flow: 'signup', action: 'markSetupOwed', level: 'warning' })
-    );
+    // The setup screens after sign-up are owed to this account. An email account's were marked
+    // as it signed in (signInOwingSetup); an Apple or Google account's are marked here, before
+    // its profile exists (the app waits for the profile before moving on).
+    if (social) await markSetupOwed(userId).catch(reportMarkFailed);
 
     // The invite the card showed is said yes to before the profile exists, so the claim (which
     // waits for the profile) goes ahead as soon as it's saved.
@@ -619,7 +623,10 @@ export default function CreateAccountSheet({
       finished.current = true;
       await clearSignUp();
       await tickLeft;
-      const { userId } = await signInWithToken(token_hash);
+      const { userId } = await signInOwingSetup(
+        () => signInWithToken(token_hash),
+        reportMarkFailed
+      );
       await saveProfile(userId);
     } catch (e: any) {
       setTicking(false);
@@ -652,7 +659,7 @@ export default function CreateAccountSheet({
     }
     try {
       await showTick();
-      const { userId } = await signInWithToken(token);
+      const { userId } = await signInOwingSetup(() => signInWithToken(token), reportMarkFailed);
       await saveProfile(userId);
     } catch (e: any) {
       setTicking(false);
