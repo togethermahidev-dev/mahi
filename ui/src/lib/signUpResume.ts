@@ -11,15 +11,20 @@
  * and when anyone signs in (an Apple or Google sign-up stays only for its own account, until its
  * profile exists).
  *
- * The password is kept with it because the account can't be made without it; the checked code
- * only counts while complete-signup still accepts it (30 minutes from the check). After that the
- * sign-up reopens on the password screen and, once a new code is checked, goes back to the screen
- * it was left on. Tested in src/lib/__tests__/signUpResume.test.ts.
+ * The password is kept with it only while the emailed code still counts, because the account
+ * can't be made without both: the code waiting on the code screen (10 minutes from sending), or the
+ * checked code while complete-signup still accepts it (30 minutes from the check). Never on the
+ * email or password screen, where no code needs it yet. Once the code has run out, the stored
+ * password and code are deleted on the next read, and the sign-up reopens on the password screen
+ * with the field empty ("Show password" never shows one typed long ago); once a new code is
+ * checked it goes back to the screen it was left on. Tested in
+ * src/lib/__tests__/signUpResume.test.ts.
  */
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reportError } from '@/lib/sentry';
+import { CODE_TTL_MS } from '@/lib/otpCode';
 import { signUpSteps, type SignUpStep } from '@/lib/signUpSteps';
 
 /** A saved sign-up is kept for a day after its last change. */
@@ -63,6 +68,32 @@ export interface ResumeAt {
   then: SignUpStep | null;
   /** Whether the saved checked code still counts. */
   keepCode: boolean;
+  /** Whether the saved password goes back in its field (only while a code still counts). */
+  keepPassword: boolean;
+}
+
+/**
+ * Whether a saved password still has a code to go with it: the code waiting on the code screen
+ * (sent before the sign-up was saved there, so gone 10 minutes after), or the checked code while
+ * there is time left to finish. Never for Apple or Google, or on the email or password screen.
+ */
+export function passwordCounts(saved: SavedSignUp, now: number): boolean {
+  if (saved.social || saved.step === 'email' || saved.step === 'password') return false;
+  if (saved.step === 'code') return now - saved.savedAt < CODE_TTL_MS;
+  return checkedCodeWorks(saved, now);
+}
+
+function checkedCodeWorks(saved: SavedSignUp, now: number): boolean {
+  return (
+    saved.code !== '' && saved.codeAt != null && now - saved.codeAt < CODE_VALID_MS - CODE_FINISH_MS
+  );
+}
+
+/** What is kept in the keychain: no password or checked code once they no longer count. */
+function keptPart(saved: SavedSignUp, now: number): SavedSignUp {
+  if (passwordCounts(saved, now)) return saved;
+  if (saved.password === '' && saved.code === '' && saved.codeAt === null) return saved;
+  return { ...saved, password: '', code: '', codeAt: null };
 }
 
 /**
@@ -82,15 +113,16 @@ export function resumeAt(
     return null;
   }
   if (now - saved.savedAt > SIGN_UP_KEEP_MS) return null;
-  const at = { step: saved.step, then: null, keepCode: false };
+  const at = { step: saved.step, then: null, keepCode: false, keepPassword: false };
   if (social || saved.step === 'email' || saved.step === 'password') return at;
-  if (saved.step === 'code') return sentAt != null ? at : { ...at, step: 'password' };
-  const codeWorks =
-    saved.code !== '' &&
-    saved.password !== '' &&
-    saved.codeAt != null &&
-    now - saved.codeAt < CODE_VALID_MS - CODE_FINISH_MS;
-  return codeWorks ? { ...at, keepCode: true } : { ...at, step: 'password', then: saved.step };
+  if (saved.step === 'code') {
+    return sentAt != null && saved.password !== ''
+      ? { ...at, keepPassword: true }
+      : { ...at, step: 'password' };
+  }
+  return saved.password !== '' && checkedCodeWorks(saved, now)
+    ? { ...at, keepCode: true, keepPassword: true }
+    : { ...at, step: 'password', then: saved.step };
 }
 
 // ─── The keychain ────────────────────────────────────────────────────────────
@@ -156,12 +188,15 @@ function parse(raw: string): SavedSignUp | null {
   }
 }
 
-/** Saves the sign-up as it stands (nothing on builds without the keychain). */
+/**
+ * Saves the sign-up as it stands, the password only while a code still counts (nothing on builds
+ * without the keychain).
+ */
 export async function saveSignUp(saved: SavedSignUp): Promise<void> {
   const s = loadSecureStore();
   if (!s) return;
   try {
-    await s.setItemAsync(KEY, JSON.stringify(saved), options(s));
+    await s.setItemAsync(KEY, JSON.stringify(keptPart(saved, saved.savedAt)), options(s));
     await AsyncStorage.setItem(MARK, '1');
   } catch (e) {
     reportError(e, { flow: 'signup', action: 'saveProgress', level: 'warning' });
@@ -170,7 +205,8 @@ export async function saveSignUp(saved: SavedSignUp): Promise<void> {
 
 /**
  * The saved sign-up, or null (none, damaged, a day old, or left by a deleted copy of the app; the
- * last three are deleted here, so a password is never kept past its day).
+ * last three are deleted here). A password and code that no longer count are deleted from it here
+ * too, so a password is never kept past its code.
  */
 export async function loadSignUp(now: number = Date.now()): Promise<SavedSignUp | null> {
   const s = loadSecureStore();
@@ -183,7 +219,9 @@ export async function loadSignUp(now: number = Date.now()): Promise<SavedSignUp 
       await clearSignUp();
       return null;
     }
-    return saved;
+    const kept = keptPart(saved, now);
+    if (kept !== saved) await s.setItemAsync(KEY, JSON.stringify(kept), options(s));
+    return kept;
   } catch (e) {
     reportError(e, { flow: 'signup', action: 'loadProgress', level: 'warning' });
     return null;

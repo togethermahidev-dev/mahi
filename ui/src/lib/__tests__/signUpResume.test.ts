@@ -88,6 +88,7 @@ describe('resumeAt', () => {
       step: 'username',
       then: null,
       keepCode: true,
+      keepPassword: true,
     });
   });
 
@@ -96,11 +97,13 @@ describe('resumeAt', () => {
       step: 'password',
       then: 'username',
       keepCode: false,
+      keepPassword: false,
     });
     expect(resumeAt(saved({ code: '', codeAt: null }), null, NOW, null)).toEqual({
       step: 'password',
       then: 'username',
       keepCode: false,
+      keepPassword: false,
     });
   });
 
@@ -109,17 +112,29 @@ describe('resumeAt', () => {
       step: 'code',
       then: null,
       keepCode: false,
+      keepPassword: true,
     });
     expect(resumeAt(saved({ step: 'code' }), null, NOW, null)).toEqual({
       step: 'password',
       then: null,
       keepCode: false,
+      keepPassword: false,
     });
+    // A code that still works is no use without the password that goes with it.
+    expect(resumeAt(saved({ step: 'code', password: '' }), null, NOW, NOW - MIN)?.step).toBe(
+      'password'
+    );
   });
 
-  it('reopens the email and password screens as they were', () => {
-    expect(resumeAt(saved({ step: 'email' }), null, NOW, null)?.step).toBe('email');
-    expect(resumeAt(saved({ step: 'password' }), null, NOW, null)?.step).toBe('password');
+  it('reopens the email and password screens as they were, with the password field empty', () => {
+    expect(resumeAt(saved({ step: 'email' }), null, NOW, null)).toMatchObject({
+      step: 'email',
+      keepPassword: false,
+    });
+    expect(resumeAt(saved({ step: 'password' }), null, NOW, NOW - MIN)).toMatchObject({
+      step: 'password',
+      keepPassword: false,
+    });
   });
 
   it('keeps an Apple or Google sign-up at its saved screen, for that account only', () => {
@@ -135,6 +150,7 @@ describe('resumeAt', () => {
       step: 'goals',
       then: null,
       keepCode: false,
+      keepPassword: false,
     });
     // Another Apple or Google account on the same phone never gets the first one's answers.
     expect(resumeAt(s, 'apple-2', NOW, null)).toBeNull();
@@ -204,6 +220,41 @@ describe('saving on the phone', () => {
     expect(await m.hasSavedEmailSignUp(NOW)).toBe(false);
     await m.saveSignUp(saved({ step: 'email' }));
     expect(await m.hasSavedEmailSignUp(NOW)).toBe(true);
+  });
+
+  // The password is kept only while the emailed code still counts (S-126): "Show password" on a
+  // reopened sign-up must never show a password typed long ago.
+  it('never keeps the password on the email or password screen: no code needs it yet', async () => {
+    const m = load();
+    for (const step of ['email', 'password'] as const) {
+      await m.saveSignUp(saved({ step, savedAt: NOW }));
+      expect([...secure.values()].join()).not.toContain('Passw0rd');
+      expect((await m.loadSignUp(NOW))?.password).toBe('');
+    }
+  });
+
+  it('keeps the password while the checked code still counts', async () => {
+    const m = load();
+    await m.saveSignUp(saved());
+    expect((await m.loadSignUp(NOW))?.password).toBe('a-long-Passw0rd!');
+    await m.saveSignUp(saved({ step: 'code', savedAt: NOW - 2 * MIN, code: '', codeAt: null }));
+    expect((await m.loadSignUp(NOW))?.password).toBe('a-long-Passw0rd!');
+  });
+
+  it('deletes the stored password and code once the checked code has run out, keeping the rest', async () => {
+    const m = load();
+    await m.saveSignUp(saved({ codeAt: NOW - 26 * MIN }));
+    const back = await m.loadSignUp(NOW);
+    expect(back).toEqual(saved({ codeAt: null, code: '', password: '' }));
+    expect([...secure.values()].join()).not.toContain('Passw0rd');
+    expect([...secure.values()].join()).not.toContain('123456');
+  });
+
+  it('deletes the stored password once the code waiting on the code screen has run out', async () => {
+    const m = load();
+    await m.saveSignUp(saved({ step: 'code', savedAt: NOW - 11 * MIN, code: '', codeAt: null }));
+    expect((await m.loadSignUp(NOW))?.password).toBe('');
+    expect([...secure.values()].join()).not.toContain('Passw0rd');
   });
 
   it('ignores a damaged saved sign-up', async () => {

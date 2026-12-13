@@ -257,7 +257,8 @@ export default function CreateAccountSheet({
   // ── A sign-up left half-way reopens at its screen ──────────────────────────
   // (owner, 2026-12-13: the lock-screen card and the Dynamic Island open Mahi "at the onboarding
   // step they were in"; so does opening Mahi again). The code screen reopens only while its code
-  // still works; past the code, a code that's run out reopens the password screen first.
+  // still works; past the code, a code that's run out reopens the password screen first, with the
+  // field empty (the typed password is kept only while a code still counts).
   useEffect(() => {
     if (!visible || lookedFor.current) return;
     lookedFor.current = true;
@@ -272,7 +273,12 @@ export default function CreateAccountSheet({
           saved && sent && reusableCode(sent, saved.form.email, now) ? sent.sentAt : null;
         const at = saved ? resumeAt(saved, socialUserId ?? null, now, sentAt) : null;
         if (saved && at) {
-          useSignUpStore.setState({ ...saved.form, password: social ? '' : saved.password });
+          // The password goes back only while its code still counts; otherwise the field is
+          // empty and the stored copy is replaced at the save below.
+          useSignUpStore.setState({
+            ...saved.form,
+            password: at.keepPassword ? saved.password : '',
+          });
           if (at.keepCode) {
             setEnteredCode(saved.code);
             setCodeAt(saved.codeAt);
