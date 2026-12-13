@@ -55,32 +55,34 @@ beforeEach(() => {
   __resetLocationCacheForTests();
 });
 
-describe('roundCoord — ~city-block precision (3 dp ≈ 110m)', () => {
-  it('rounds to 3 decimal places (the canonical case)', () => {
-    expect(roundCoord(51.5073999)).toBe(51.507);
+describe('roundCoord — about a kilometre (2 dp ≈ 1.1 km), never closer', () => {
+  it('rounds to 2 decimal places (the canonical case)', () => {
+    expect(roundCoord(51.5073999)).toBe(51.51);
   });
 
-  it('rounds half up at the 4th decimal', () => {
-    expect(roundCoord(51.5075)).toBe(51.508);
-    expect(roundCoord(0.0006)).toBe(0.001);
+  it('rounds half up at the 3rd decimal', () => {
+    expect(roundCoord(51.5051)).toBe(51.51);
+    expect(roundCoord(51.5049)).toBe(51.5);
+    expect(roundCoord(0.006)).toBe(0.01);
   });
 
   it('handles negative coordinates', () => {
-    expect(roundCoord(-0.1277583)).toBe(-0.128);
-    expect(roundCoord(-122.41941)).toBe(-122.419);
+    expect(roundCoord(-0.1277583)).toBe(-0.13);
+    expect(roundCoord(-122.41941)).toBe(-122.42);
   });
 
   it('handles the zero and exact-boundary cases', () => {
     expect(roundCoord(0)).toBe(0);
-    expect(roundCoord(12.345)).toBe(12.345);
-    expect(roundCoord(-0.0004)).toBe(0); // rounds toward zero, no -0 surprises in equality
+    expect(roundCoord(12.34)).toBe(12.34);
+    expect(roundCoord(-0.004)).toBe(0); // rounds toward zero, no -0 surprises in equality
   });
 
-  it('strips precision finer than a city block (privacy guarantee)', () => {
-    // An exact-home-grade fix must collapse to the block bucket.
-    const exactHome = 51.50739285;
-    expect(roundCoord(exactHome)).toBe(51.507);
-    expect(Math.abs(roundCoord(exactHome) - exactHome)).toBeLessThan(0.001);
+  it('never keeps more than 2 decimal places (privacy guarantee: no street or home)', () => {
+    for (const n of [51.50739285, -0.12775831, 40.7127753, -74.0059728, 35.6761919, 139.6503106]) {
+      const r = roundCoord(n);
+      expect(Math.abs(r * 100 - Math.round(r * 100))).toBeLessThan(1e-9);
+      expect(Math.abs(r - n)).toBeLessThanOrEqual(0.005);
+    }
   });
 });
 
@@ -171,7 +173,7 @@ describe('getCurrentLocation — null on no-consent / low-quality / error', () =
     mockGetCurrentPosition.mockResolvedValue({
       coords: { latitude: 51.5073999, longitude: -0.1277583, accuracy: 12 },
     });
-    expect(await getCurrentLocation()).toEqual({ latitude: 51.507, longitude: -0.128 });
+    expect(await getCurrentLocation()).toEqual({ latitude: 51.51, longitude: -0.13 });
   });
 
   it('drops a low-accuracy fix (> ~100m) and returns null', async () => {

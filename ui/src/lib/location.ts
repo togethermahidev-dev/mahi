@@ -8,8 +8,9 @@ import * as Location from 'expo-location';
  *
  * Privacy posture (see RULES.md): location is **explicit opt-in per use**, the
  * user is asked **once** (decision cached locally to prevent re-prompt churn),
- * coordinates are **rounded to ~city-block precision** before they ever leave
- * this module, and we **omit low-quality fixes**. A denial or any error never
+ * coordinates are **rounded to about a kilometre (2 decimal places)** before
+ * they ever leave this module (the database rounds again), and we **omit
+ * low-quality fixes**. A denial or any error never
  * throws to the caller — it degrades to `null`/`false`.
  */
 
@@ -18,8 +19,11 @@ const CONSENT_KEY = '@mahi:location_consent';
 /** Worse than this (in metres) and we drop the fix — accuracy is unusable. */
 const MAX_ACCURACY_METERS = 100;
 
-/** Decimal places kept on lat/lng. 3 dp ≈ 110m ≈ a city block. */
-const COORD_DECIMALS = 3;
+/**
+ * Decimal places kept on lat/lng: 2 dp ≈ 1.1 km, never a street or a home. Matches the coarse
+ * location declared to the App Store (decided on the owner's standing rule, 2026-12-13).
+ */
+const COORD_DECIMALS = 2;
 
 /** Cached consent decision: 'granted' once the OS permission has been allowed,
  *  'denied' once refused. Absent (null) means we have never asked. */
@@ -38,7 +42,7 @@ export interface LocationCoords {
 let consentCache: LocationConsent | null | undefined;
 
 /**
- * PURE: round a coordinate to ~city-block precision (3 dp ≈ 110m) so we never
+ * PURE: round a coordinate to about a kilometre (2 dp ≈ 1.1 km) so we never
  * persist or transmit an exact-home fix. Side-effect-free and unit-testable.
  * Handles negatives and the rounding boundary deterministically.
  */
@@ -46,7 +50,7 @@ export function roundCoord(n: number): number {
   const factor = 10 ** COORD_DECIMALS;
   // Math.round on the scaled value gives standard half-up rounding for the
   // positive case and away-from-zero handling that stays symmetric enough for
-  // city-block bucketing of negative coordinates. `+ 0` normalises `-0` → `0`
+  // kilometre bucketing of negative coordinates. `+ 0` normalises `-0` → `0`
   // so a value that rounds to zero never carries a confusing negative sign.
   return Math.round(n * factor) / factor + 0;
 }
@@ -116,7 +120,7 @@ export async function requestLocationPermission(): Promise<boolean> {
 }
 
 /**
- * One-shot current location, rounded to ~city block. Returns `null` when:
+ * One-shot current location, rounded to about a kilometre. Returns `null` when:
  * consent is not granted, the fix is too coarse (> ~100m), or anything throws.
  * Uses Balanced accuracy and a single `getCurrentPositionAsync` (NOT a watch).
  */

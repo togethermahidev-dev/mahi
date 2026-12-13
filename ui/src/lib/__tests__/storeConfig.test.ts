@@ -60,7 +60,9 @@ describe('Store review: what the app tells Apple and Google (next native build)'
       ])
     );
     expect(reasons).toEqual({
-      NSPrivacyAccessedAPICategoryUserDefaults: ['CA92.1'],
+      // CA92.1: the app's own settings. 1C8F.1: the App Group shared with the App Clip, the
+      // widget and the share extension.
+      NSPrivacyAccessedAPICategoryUserDefaults: ['CA92.1', '1C8F.1'],
       NSPrivacyAccessedAPICategoryFileTimestamp: ['C617.1'],
       NSPrivacyAccessedAPICategorySystemBootTime: ['35F9.1'],
       NSPrivacyAccessedAPICategoryDiskSpace: ['E174.1'],
@@ -79,6 +81,12 @@ describe('Store review: what the app tells Apple and Google (next native build)'
       'NSPrivacyCollectedDataTypeEmailsOrTextMessages',
       'NSPrivacyCollectedDataTypeContacts',
       'NSPrivacyCollectedDataTypeCoarseLocation',
+      // The phone number asked at sign-up.
+      'NSPrivacyCollectedDataTypePhoneNumber',
+      // Captions, comments and the bio.
+      'NSPrivacyCollectedDataTypeOtherUserContent',
+      // Recent searches, kept on the server.
+      'NSPrivacyCollectedDataTypeSearchHistory',
       'NSPrivacyCollectedDataTypeCrashData',
       'NSPrivacyCollectedDataTypePerformanceData',
       'NSPrivacyCollectedDataTypeProductInteraction',

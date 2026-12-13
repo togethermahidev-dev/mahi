@@ -2529,7 +2529,7 @@ export default function CameraScreen({
 
       // Per-post location: ONLY when the user opted in for this post. getCurrentLocation
       // returns null on denial, a too-coarse fix, or any error — and it already
-      // rounds to ~city-block precision. A null here means we post with no coords;
+      // rounds to about a kilometre (2 decimal places). A null here means we post with no coords;
       // location must NEVER block or crash the post.
       let coords: { latitude: number; longitude: number } | null = null;
       step = 'createPost';

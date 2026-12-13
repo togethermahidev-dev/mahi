@@ -215,8 +215,10 @@ const config = {
       NSPrivacyTrackingDomains: [],
       NSPrivacyAccessedAPITypes: [
         {
+          // CA92.1: the app's own settings. 1C8F.1: the App Group shared with the App Clip, the
+          // widget and the share extension.
           NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
-          NSPrivacyAccessedAPITypeReasons: ['CA92.1'],
+          NSPrivacyAccessedAPITypeReasons: ['CA92.1', '1C8F.1'],
         },
         {
           NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
@@ -232,18 +234,24 @@ const config = {
         },
       ],
       NSPrivacyCollectedDataTypes: [
-        // The account: email, first name and username, the account id, date of birth.
+        // The account: email, first name and username, the account id, date of birth, the phone
+        // number asked at sign-up.
         collected('EmailAddress', true, ['AppFunctionality']),
         collected('Name', true, ['AppFunctionality']),
+        collected('PhoneNumber', true, ['AppFunctionality']),
         collected('UserID', true, ['AppFunctionality', 'Analytics']),
         collected('OtherDataTypes', true, ['AppFunctionality']),
         // Workout photos and videos (with their sound), and messages between mates.
         collected('PhotosorVideos', true, ['AppFunctionality']),
         collected('AudioData', true, ['AppFunctionality']),
         collected('EmailsOrTextMessages', true, ['AppFunctionality']),
+        // Captions, comments and the bio.
+        collected('OtherUserContent', true, ['AppFunctionality']),
+        // Recent searches (the people searched for), kept on the server.
+        collected('SearchHistory', true, ['AppFunctionality']),
         // Find friends: hashed numbers and emails; a texted invite keeps that name and number.
         collected('Contacts', true, ['AppFunctionality']),
-        // A post's place, rounded to about a city block, only when chosen.
+        // A post's place, rounded to about a kilometre (2 decimal places), only when chosen.
         collected('CoarseLocation', true, ['AppFunctionality']),
         // Crash reports and speed (crash reporter, start-up timing) and in-app analytics.
         collected('CrashData', true, ['AppFunctionality']),
