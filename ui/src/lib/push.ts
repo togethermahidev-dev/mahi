@@ -10,7 +10,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { reportError } from '@/lib/sentry';
 import { PUSH_CATEGORIES } from './pushActions';
 import type { PushPermission } from './pushPrimer';
-import type { PushData } from './pushRoute';
+import { pushDataFrom, type PushData } from './pushRoute';
 
 // Device-wide, not per account: the phone's permission belongs to the phone.
 const PRIMER_ANSWERED_KEY = '@mahi:push_primer_answered';
@@ -107,7 +107,8 @@ export async function setPushActions(on: boolean): Promise<void> {
 
 /**
  * Fires when the user taps a push or one of its buttons (`actionId`, see src/lib/pushActions.ts) —
- * including the one that launched the app. Returns an unsubscribe.
+ * including the one that launched the app. The data is checked first (pushDataFrom: a known route,
+ * ids that are uuids). Returns an unsubscribe.
  */
 export function onPushOpened(cb: (data: PushData, actionId: string) => void): () => void {
   const seen = new Set<string>();
@@ -116,7 +117,7 @@ export function onPushOpened(cb: (data: PushData, actionId: string) => void): ()
     const id = response.notification.request.identifier;
     if (seen.has(id)) return;
     seen.add(id);
-    cb((response.notification.request.content.data ?? {}) as PushData, response.actionIdentifier);
+    cb(pushDataFrom(response.notification.request.content.data), response.actionIdentifier);
   };
   Notifications.getLastNotificationResponseAsync()
     .then(handle)
