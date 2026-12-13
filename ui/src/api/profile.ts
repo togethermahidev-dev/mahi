@@ -106,7 +106,12 @@ export type ProfileSearchResult = Pick<
   'id' | 'username' | 'display_name' | 'first_name' | 'last_name' | 'avatar_url' | 'streak_current'
 >;
 
-/** Search profiles by username, display name, or first/last name. */
+/**
+ * Search people by username, display name, or first/last name. The server does the matching
+ * (search_people, 20261213200500_people_search): the text as plain text, at most 50 characters
+ * and 50 people, never banned people or anyone blocked either way, never an email. The text never
+ * goes into a table filter here.
+ */
 export async function searchProfiles(
   query: string,
   limit = 20
@@ -114,16 +119,14 @@ export async function searchProfiles(
   const q = query.trim();
   if (!q) return { data: [], error: null };
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, username, display_name, first_name, last_name, avatar_url, streak_current')
-    .or(
-      `username.ilike.%${q}%,display_name.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%`
-    )
-    .limit(limit);
-
+  const { data, error } = await supabase.rpc(
+    'search_people' as never,
+    { p_query: q, p_limit: limit } as never
+  );
   if (error) return { data: null, error: new Error(error.message, { cause: error }) };
-  return { data, error: null };
+  if (!Array.isArray(data))
+    return { data: null, error: new Error('search_people returned no list') };
+  return { data: data as ProfileSearchResult[], error: null };
 }
 
 /** Update a user's avatar URL in the profiles table. */
