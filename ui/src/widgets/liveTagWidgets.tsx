@@ -1,6 +1,8 @@
 /**
- * The Mahi home-screen widget and Live Activity (expo-widgets, build 13+). What they say comes
- * from src/lib/liveTag.ts; the wiring is src/hooks/useLiveTag.ts. Never import this file at the
+ * The Mahi home-screen widget and Live Activities (expo-widgets, build 13+): a friend's tag, and
+ * the onboarding tracker. What they say comes from src/lib/liveTag.ts and
+ * src/lib/onboardingActivity.ts; the wiring is src/hooks/useLiveTag.ts and
+ * src/lib/onboardingTracker.ts. Never import this file at the
  * top level: it loads native code that builds 10–12 lack — go through `loadLiveTagWidgets()`
  * (src/lib/widgetsModule.ts).
  *
@@ -10,7 +12,7 @@
  * the environment. Colours and sizes arrive in `props.look` (from the tokens). Text is in Apple's
  * system font: the widget extension can't load Montserrat (expo-widgets has no way to add fonts to it).
  */
-import { HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { HStack, Image, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   activityBackgroundTint,
   clipShape,
@@ -22,7 +24,9 @@ import {
   monospacedDigit,
   multilineTextAlignment,
   padding,
+  progressViewStyle,
   resizable,
+  tint,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import {
@@ -32,6 +36,7 @@ import {
   type WidgetEnvironment,
 } from 'expo-widgets';
 import type { LiveTagView, TagView } from '@/lib/liveTag';
+import type { OnboardingActivityProps } from '@/lib/onboardingActivity';
 
 /** expo-widgets' shared folder (the App Group): where the app saves taggers' photos. */
 export { widgetsDirectory } from 'expo-widgets';
@@ -283,6 +288,100 @@ function MahiTagActivity(props: TagView, environment: LiveActivityEnvironment) {
   };
 }
 
+/**
+ * The onboarding tracker, like Bump's (owner, 2026-12-13): on the lock screen a white card with the
+ * Mahi circle logo, the hourglass and a one-hour countdown, what's left in one line, and the bar.
+ * In the Dynamic Island: the logo, and only the hourglass beside it; expanded, the logo, the line,
+ * the countdown and the bar. Apple's own views only (owner: "native drawn not reinvented"): the
+ * bar is Apple's progress bar, the countdown Apple's timer (it ticks with Mahi closed and stops at
+ * 0:00, the line unchanged). Until the app has saved the logo its spot stays empty. A tap opens
+ * Mahi (ONBOARDING_URL).
+ */
+function MahiOnboardingActivity(props: OnboardingActivityProps) {
+  'widget';
+  const look = props.look;
+  const timer = { lower: new Date(props.start), upper: new Date(props.endsAt) };
+  const logo = (size: number) =>
+    props.logo ? (
+      <Image
+        uiImage={props.logo}
+        modifiers={[resizable(), frame({ width: size, height: size }), clipShape('circle')]}
+      />
+    ) : null;
+  const hourglass = (colour: string) => (
+    <Image systemName="hourglass" size={look.icon} color={colour} />
+  );
+  const clock = (colour: string) => (
+    <Text
+      timerInterval={timer}
+      countsDown
+      modifiers={[
+        font({ textStyle: 'headline', weight: 'semibold' }),
+        monospacedDigit(),
+        foregroundStyle(colour),
+        multilineTextAlignment('trailing'),
+        frame({ width: look.timerWidth, alignment: 'trailing' }),
+      ]}
+    />
+  );
+  const line = (colour: string) => (
+    <Text
+      modifiers={[
+        font({ textStyle: 'subheadline', weight: 'medium' }),
+        foregroundStyle(colour),
+        lineLimit(2),
+      ]}
+    >
+      {props.line}
+    </Text>
+  );
+  const bar = (colour: string) => (
+    <ProgressView value={props.progress} modifiers={[progressViewStyle('linear'), tint(colour)]} />
+  );
+  return {
+    banner: (
+      <VStack
+        alignment="leading"
+        spacing={look.gap}
+        modifiers={[padding({ all: look.pad }), activityBackgroundTint(look.bg)]}
+      >
+        <HStack spacing={look.gap}>
+          {logo(look.logo)}
+          <Spacer />
+          {hourglass(look.text)}
+          {clock(look.text)}
+        </HStack>
+        {line(look.text)}
+        {bar(look.bar)}
+      </VStack>
+    ),
+    compactLeading: logo(look.logoSmall),
+    compactTrailing: hourglass(look.islandAccent),
+    minimal: logo(look.logoSmall),
+    expandedLeading: logo(look.logo),
+    expandedTrailing: (
+      <HStack spacing={look.gap}>
+        {hourglass(look.islandAccent)}
+        {clock(look.island)}
+      </HStack>
+    ),
+    expandedBottom: (
+      <VStack alignment="leading" spacing={look.gap}>
+        {line(look.island)}
+        {bar(look.island)}
+      </VStack>
+    ),
+  };
+}
+
 /** Names match the widget in app.config.js (`MahiTag`); a Live Activity isn't listed there. */
 export const tagWidget = createWidget<LiveTagView>('MahiTag', MahiTagWidget);
 export const tagActivity = createLiveActivity<TagView>('MahiTagActivity', MahiTagActivity);
+/**
+ * Its own name, so it never mixes with the tag one: expo-widgets keeps every Mahi Live Activity in
+ * one kind and tells them apart by this name (each name only finds, updates and ends its own).
+ */
+export const onboardingActivity = createLiveActivity<OnboardingActivityProps>(
+  'MahiOnboardingActivity',
+  MahiOnboardingActivity
+);

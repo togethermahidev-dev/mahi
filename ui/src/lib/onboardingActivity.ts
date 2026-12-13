@@ -56,7 +56,11 @@ export interface OnboardingView {
   endsAt: number;
 }
 
-export function onboardingView(stage: OnboardingStage, social: boolean, now: number): OnboardingView {
+export function onboardingView(
+  stage: OnboardingStage,
+  social: boolean,
+  now: number
+): OnboardingView {
   return {
     line: onboardingLine(stage),
     progress: onboardingProgress(stage, social),
