@@ -1,6 +1,7 @@
 // deno test supabase/functions/_shared/mediaLocation_test.ts
 import { assert, assertEquals, assertFalse } from "jsr:@std/assert@1";
-import { handleStripRequest, MAX_MEDIA_BYTES, sniff, stripLocation, type StripDeps } from "./mediaLocation.ts";
+import { assertRejects } from "jsr:@std/assert@1";
+import { handleStripRequest, MAX_MEDIA_BYTES, sniff, stripLocation, type StripDeps, SWEEP_PAGE } from "./mediaLocation.ts";
 
 const enc = new TextEncoder();
 const bytes = (...parts: (number[] | Uint8Array | string)[]) => {
@@ -183,7 +184,11 @@ Deno.test("heic and unknown files are refused (the server can't make them safe)"
 
 // The function's decisions ---------------------------------------------------------------------
 type Call = [string, ...unknown[]];
-function fakeDeps(file: Uint8Array | null, size = file?.length ?? 0): { deps: StripDeps; calls: Call[] } {
+function fakeDeps(
+  file: Uint8Array | null,
+  size = file?.length ?? 0,
+  unused: string[][] = [],
+): { deps: StripDeps; calls: Call[] } {
   const calls: Call[] = [];
   return {
     calls,
@@ -203,6 +208,14 @@ function fakeDeps(file: Uint8Array | null, size = file?.length ?? 0): { deps: St
       },
       remove: (b, n) => {
         calls.push(["remove", b, n]);
+        return Promise.resolve();
+      },
+      listUnusedPostFiles: (limit) => {
+        calls.push(["list", limit]);
+        return Promise.resolve(unused.shift() ?? []);
+      },
+      removeMany: (b, names) => {
+        calls.push(["removeMany", b, names]);
         return Promise.resolve();
       },
     },
@@ -260,4 +273,43 @@ Deno.test("function: a file over the cap or already gone is left alone", async (
   assertFalse(big.calls.some((c) => c[0] === "download"));
   const gone = fakeDeps(null);
   assertEquals((await (await handleStripRequest(call({ bucket: "posts", name: "a" }), gone.deps)).json()).result, "missing");
+});
+
+// The daily sweep of unused post files (20261213200200_posts_upload_caps) ---------------------
+Deno.test("sweep: without the internal secret nothing is listed or removed", async () => {
+  const { deps, calls } = fakeDeps(null, 0, [["u/a.jpg"]]);
+  assertEquals((await handleStripRequest(call({ sweep: "posts" }, "wrong"), deps)).status, 401);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("sweep: removes unused post files through the storage service, page by page, until none are left", async () => {
+  const { deps, calls } = fakeDeps(null, 0, [["u/a.jpg", "u/b.mov"], ["v/c.jpg"], []]);
+  const res = await handleStripRequest(call({ sweep: "posts" }), deps);
+  assertEquals(await res.json(), { result: "swept", removed: 3, more: false });
+  assertEquals(calls.filter((c) => c[0] === "removeMany"), [
+    ["removeMany", "posts", ["u/a.jpg", "u/b.mov"]],
+    ["removeMany", "posts", ["v/c.jpg"]],
+  ]);
+  assertEquals(calls.filter((c) => c[0] === "list").length, 3);
+  assert(calls.every((c) => c[0] !== "list" || c[1] === SWEEP_PAGE));
+  assertFalse(calls.some((c) => c[0] === "download" || c[0] === "remove"));
+});
+
+Deno.test("sweep: nothing unused, nothing removed", async () => {
+  const { deps, calls } = fakeDeps(null, 0, [[]]);
+  assertEquals(await (await handleStripRequest(call({ sweep: "posts" }), deps)).json(), { result: "swept", removed: 0, more: false });
+  assertFalse(calls.some((c) => c[0] === "removeMany"));
+});
+
+Deno.test("sweep: if the same files come back after removing them, it stops with an error (never loops)", async () => {
+  const { deps, calls } = fakeDeps(null, 0, [["u/a.jpg"], ["u/a.jpg"], ["u/a.jpg"]]);
+  await assertRejects(() => handleStripRequest(call({ sweep: "posts" }), deps));
+  assertEquals(calls.filter((c) => c[0] === "removeMany").length, 1);
+});
+
+Deno.test("sweep: only the posts bucket can be swept", async () => {
+  const { deps, calls } = fakeDeps(null, 0, [["u/a.jpg"]]);
+  const res = await handleStripRequest(call({ sweep: "avatars" }), deps);
+  assertEquals((await res.json()).result, "ignored");
+  assertEquals(calls.length, 0);
 });

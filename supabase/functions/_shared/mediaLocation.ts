@@ -286,7 +286,34 @@ export type StripDeps = {
   download: (bucket: string, name: string) => Promise<Uint8Array>;
   upload: (bucket: string, name: string, data: Uint8Array, contentType: string) => Promise<void>;
   remove: (bucket: string, name: string) => Promise<void>;
+  // The daily sweep: posts files over a day old that no post uses (unused_post_files), and their
+  // removal through the storage service (which deletes the file as well as its row).
+  listUnusedPostFiles: (limit: number) => Promise<string[]>;
+  removeMany: (bucket: string, names: string[]) => Promise<void>;
 };
+
+// One sweep removes at most SWEEP_PAGE × SWEEP_MAX_ROUNDS files; the rest wait for the next day.
+export const SWEEP_PAGE = 100;
+const SWEEP_MAX_ROUNDS = 50;
+
+// Lists and removes unused post files page by page until none are left. If a page comes back
+// unchanged after its files were removed, the removal did nothing: stop with an error (reported)
+// rather than loop.
+async function sweepUnusedPostFiles(deps: StripDeps) {
+  let removed = 0;
+  let previous = "";
+  for (let round = 0; round < SWEEP_MAX_ROUNDS; round++) {
+    const names = (await deps.listUnusedPostFiles(SWEEP_PAGE))
+      .filter((n) => typeof n === "string" && n.includes("/") && n.length <= 1024);
+    if (names.length === 0) return { result: "swept", removed, more: false };
+    const page = names.join("\n");
+    if (page === previous) throw new Error(`sweep: ${names.length} unused post files came back after removal`);
+    previous = page;
+    await deps.removeMany("posts", names);
+    removed += names.length;
+  }
+  return { result: "swept", removed, more: true };
+}
 
 function timingSafeEqual(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a);
@@ -314,6 +341,7 @@ export async function handleStripRequest(req: Request, deps: StripDeps): Promise
     const text = await req.text();
     if (text.length <= 4096) body = JSON.parse(text) ?? {};
   } catch { /* read as empty */ }
+  if (body.sweep === "posts") return reply(await sweepUnusedPostFiles(deps));
   const bucket = typeof body.bucket === "string" ? body.bucket : "";
   const name = typeof body.name === "string" ? body.name : "";
   if (!(BUCKETS as readonly string[]).includes(bucket) || !name || name.length > 1024) {

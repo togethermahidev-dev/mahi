@@ -6,6 +6,10 @@
 // and saves it back in place when anything changed; a file it can't make safe (HEIC, unknown) is
 // removed. Other buckets are ignored; files over 50 MB are left alone. Saving back replaces the file
 // (an update, not a new file), and a cleaned file has nothing left to change, so it never loops.
+// Once a day (cron 'clear-unused-post-files', invoke_clear_unused_post_files, body
+// {"sweep": "posts"}) it also removes posts files over a day old that no post uses
+// (unused_post_files), through the storage service, page by page until none are left
+// (20261213200200_posts_upload_caps).
 //
 // Secrets: SUPABASE_URL, SUPABASE_SECRET_KEYS or SUPABASE_SERVICE_ROLE_KEY (built in; see admin()),
 // STRIP_MEDIA_LOCATION_SECRET (the same value as the Vault secret strip_media_location_secret).
@@ -37,6 +41,18 @@ Deno.serve(async (req) => {
       remove: async (bucket, name) => {
         const { error } = await supabase.storage.from(bucket).remove([name]);
         if (error) throw new Error(`remove: ${error.message}`);
+      },
+      listUnusedPostFiles: async (limit) => {
+        const { data, error } = await supabase.rpc("unused_post_files", { p_limit: limit });
+        if (error) throw new Error(`list unused: ${error.message}`);
+        // A set of text comes back as plain strings (or, from older gateways, one-key objects).
+        return ((data ?? []) as unknown[]).map((row) =>
+          typeof row === "string" ? row : String(Object.values((row ?? {}) as Record<string, unknown>)[0] ?? "")
+        );
+      },
+      removeMany: async (bucket, names) => {
+        const { error } = await supabase.storage.from(bucket).remove(names);
+        if (error) throw new Error(`remove unused: ${error.message}`);
       },
     });
   } catch (e) {
