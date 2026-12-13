@@ -7,6 +7,7 @@ import {
   MATES_EMPTY,
   anyFollowed,
   mateButtonLabel,
+  matesAccess,
   matesFooterLabel,
   matesView,
   mightKnowAccounts,
@@ -101,5 +102,13 @@ describe('what the screen shows', () => {
   it('has a short line for each empty case', () => {
     expect(MATES_EMPTY.nobody).toMatch(/\S/);
     expect(MATES_EMPTY.refused).toMatch(/\S/);
+  });
+});
+
+describe('the contacts permission, as this screen reads it', () => {
+  it('allowed (iPhone’s limited access too) looks; refused or never asked shows the short line', () => {
+    expect(matesAccess({ answer: 'allowed', canAskAgain: true })).toBe('granted');
+    expect(matesAccess({ answer: 'refused', canAskAgain: true })).toBe('denied');
+    expect(matesAccess({ answer: 'unasked', canAskAgain: true })).toBe('ask');
   });
 });

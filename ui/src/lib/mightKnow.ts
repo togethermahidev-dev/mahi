@@ -16,6 +16,7 @@ import {
   type MatchPhase,
   type MatchedAccount,
 } from '@/lib/contactMatch';
+import type { PhoneReading } from '@/lib/permissionRows';
 
 export interface MightKnowRow {
   account: MatchedAccount;
@@ -61,6 +62,12 @@ export function anyFollowed(
   return shown.some(
     (a) => (followingByMe[a.id] ?? a.is_following) || (requestedByMe[a.id] ?? a.requested === true)
   );
+}
+
+/** The contacts permission as this screen reads it (src/lib/permissionRows.ts phoneReading). */
+export function matesAccess(reading: PhoneReading): ContactsAccess {
+  if (reading.answer === 'allowed') return 'granted';
+  return reading.answer === 'refused' ? 'denied' : 'ask';
 }
 
 export type MatesView = 'loading' | 'list' | 'nobody' | 'refused' | 'error';
