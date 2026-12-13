@@ -2,30 +2,21 @@ import {
   signUpSteps,
   stepAfter,
   stepBefore,
-  optionalStep,
   stepKeyboard,
   typedAge,
   isFullAge,
   ageProblem,
   ukNumber,
   ukLocal,
+  aboutChanges,
 } from '../signUpSteps';
 import { UNDER_AGE_MESSAGE } from '../account';
 
 describe('sign-up steps', () => {
   // Owner, 2026-12-13, like Bump's: name, username, age, email, then the emailed code (no
-  // password). The display name, phone number and goals stay until the profile can set them.
+  // password). The display name, phone number and goals are the first setup step ('about').
   it('email sign-up asks one thing per screen and ends with the emailed code', () => {
-    expect(signUpSteps(false)).toEqual([
-      'name',
-      'username',
-      'displayName',
-      'age',
-      'number',
-      'goals',
-      'email',
-      'code',
-    ]);
+    expect(signUpSteps(false)).toEqual(['name', 'username', 'age', 'email', 'code']);
   });
 
   it('has no password, birthday or accountable screen', () => {
@@ -38,29 +29,18 @@ describe('sign-up steps', () => {
   });
 
   it('an Apple or Google account skips the email and the code', () => {
-    expect(signUpSteps(true)).toEqual([
-      'name',
-      'username',
-      'displayName',
-      'age',
-      'number',
-      'goals',
-    ]);
+    expect(signUpSteps(true)).toEqual(['name', 'username', 'age']);
   });
 
   it('moves forward and back one screen at a time, and stops at the ends', () => {
     const steps = signUpSteps(false);
     expect(stepAfter(steps, 'name')).toBe('username');
-    expect(stepAfter(steps, 'goals')).toBe('email');
+    expect(stepAfter(steps, 'age')).toBe('email');
     expect(stepAfter(steps, 'email')).toBe('code');
     expect(stepAfter(steps, 'code')).toBeNull();
-    expect(stepAfter(signUpSteps(true), 'goals')).toBeNull();
+    expect(stepAfter(signUpSteps(true), 'age')).toBeNull();
     expect(stepBefore(steps, 'code')).toBe('email');
     expect(stepBefore(steps, 'name')).toBeNull();
-  });
-
-  it('only the number and the display name can be skipped', () => {
-    expect(signUpSteps(false).filter(optionalStep)).toEqual(['displayName', 'number']);
   });
 
   // Like Bump's: the keyboard stays up and changes with each screen.
@@ -68,10 +48,7 @@ describe('sign-up steps', () => {
     expect(signUpSteps(false).map(stepKeyboard)).toEqual([
       'letters',
       'letters',
-      'letters',
       'number',
-      'phone',
-      'none',
       'email',
       'code',
     ]);
@@ -122,5 +99,24 @@ describe('the phone number', () => {
     expect(ukLocal('+44 ')).toBe('');
     expect(ukLocal('+44 0')).toBe('');
     expect(ukLocal('7')).toBe('7');
+  });
+});
+
+// The 'about' setup step (after the account is made): display name and number optional, goals
+// required (they feed the sign-up dashboards).
+describe('the about step', () => {
+  it('saves what was given, and nothing for what was left empty', () => {
+    expect(
+      aboutChanges({ displayName: ' Sam ', contactNumber: '07700 900123', goals: ['Build muscle'] })
+    ).toEqual({
+      display_name: 'Sam',
+      contact_number: '+447700900123',
+      fitness_goals: ['Build muscle'],
+    });
+    expect(aboutChanges({ displayName: '', contactNumber: '', goals: ['Flexibility'] })).toEqual({
+      display_name: null,
+      contact_number: null,
+      fitness_goals: ['Flexibility'],
+    });
   });
 });

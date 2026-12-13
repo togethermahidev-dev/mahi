@@ -188,11 +188,11 @@ describe('starting the tracker', () => {
 
 describe('the hour', () => {
   it('each time Mahi comes back, the running one counts a fresh hour from then', async () => {
-    tracker.trackOnboarding('goals', false);
+    tracker.trackOnboarding('age', false);
     jest.setSystemTime(start + 25 * MIN);
     await tracker.resumeOnboarding();
     await settle();
-    expect(shown()).toEqual(onboardingActivityProps('goals', false, start + 25 * MIN));
+    expect(shown()).toEqual(onboardingActivityProps('age', false, start + 25 * MIN));
     expect(onboarding()[0].stale).toBe(start + 25 * MIN + HOUR);
   });
 
@@ -204,11 +204,11 @@ describe('the hour', () => {
     await tracker.resumeOnboarding();
     await settle();
     expect(shown()).toEqual(onboardingActivityProps('age', false, start + 3 * HOUR));
-    tracker.trackOnboarding('number');
+    tracker.trackOnboarding('username');
     await settle();
     expect(mockWidgets.onboardingActivity.start).toHaveBeenCalledTimes(1);
     expect(onboarding()).toHaveLength(1);
-    expect(shown()).toEqual(onboardingActivityProps('number', false, start + 3 * HOUR));
+    expect(shown()).toEqual(onboardingActivityProps('username', false, start + 3 * HOUR));
   });
 
   it('nothing running at launch (swiped away, or iOS ended it): the saved step is forgotten', async () => {
@@ -277,7 +277,7 @@ describe('kept apart from the tag Live Activity', () => {
   });
 
   it('the tag one starting, updating and ending never touches the onboarding one', async () => {
-    tracker.trackOnboarding('goals', false);
+    tracker.trackOnboarding('age', false);
     const before = JSON.stringify(shown());
 
     mockTags.openTags = [tag('a', 30 * HOUR)];

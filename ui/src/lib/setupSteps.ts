@@ -1,6 +1,7 @@
 /**
  * The setup screens after the account is made, like Bump's (owner, 2026-12-13: "this exact
- * reverse engineered into mahis onboarding flow"): the mates card, permissions, the share link,
+ * reverse engineered into mahis onboarding flow"): a bit about you (display name, phone number,
+ * goals), the mates card, permissions, the share link,
  * "You might know them", then the accountable screen. src/onboarding/OnboardingFlow.tsx draws them.
  *
  * Owed only to an account just made on this phone (marked when the account is created), so a new
@@ -10,7 +11,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const SETUP_STEPS = ['card', 'permissions', 'share', 'mates', 'accountable'] as const;
+export const SETUP_STEPS = ['about', 'card', 'permissions', 'share', 'mates', 'accountable'] as const;
 
 export type SetupStep = (typeof SETUP_STEPS)[number];
 

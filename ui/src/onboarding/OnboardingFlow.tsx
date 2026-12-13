@@ -1,5 +1,5 @@
 /**
- * The setup screens after the account is made, like Bump's (owner, 2026-12-13): the mates card,
+ * The setup screens after the account is made, like Bump's (owner, 2026-12-13): a bit about you, the mates card,
  * permissions, the share link, "You might know them", then the accountable screen. The order and
  * where someone is live in src/lib/setupSteps.ts; each screen is its own file in ./steps.
  *
@@ -15,6 +15,7 @@ import { reportError } from '@/lib/sentry';
 import { useStepColours } from './StepScreen';
 import { stepEntering, stepExiting } from './motion';
 import type { SetupStepProps } from './types';
+import AboutStep from './steps/AboutStep';
 import CardStep from './steps/CardStep';
 import PermissionsStep from './steps/PermissionsStep';
 import ShareStep from './steps/ShareStep';
@@ -22,6 +23,7 @@ import MatesStep from './steps/MatesStep';
 import AccountableStep from './steps/AccountableStep';
 
 const SCREENS: Record<SetupStep, React.ComponentType<SetupStepProps>> = {
+  about: AboutStep,
   card: CardStep,
   permissions: PermissionsStep,
   share: ShareStep,

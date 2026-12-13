@@ -16,7 +16,6 @@ export function fillSignUpName(name: Name): void {
   const form = useSignUpStore.getState();
   form.setField('firstName', name.firstName);
   form.setField('lastName', name.lastName);
-  form.setField('displayName', name.displayName);
 }
 
 /** After signing in: the account. A failure is reported; sign-in carries on. */

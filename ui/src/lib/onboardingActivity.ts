@@ -13,10 +13,11 @@ import { signUpSteps, type SignUpStep } from './signUpSteps';
 
 /**
  * The steps after the account exists, in order (App.tsx), up to the first post: the setup steps
- * (src/lib/setupSteps.ts: card, permissions, share link, mates, accountable), then the welcome
+ * (src/lib/setupSteps.ts: about you, card, permissions, share link, mates, accountable), then the welcome
  * cards, public or private, notifications and the camera.
  */
 export const AFTER_SIGN_UP = [
+  'about',
   'card',
   'permissions',
   'share',
@@ -85,6 +86,10 @@ const PERMISSIONS_SCENE: OnboardingScene = {
 const STEP_LOOKS: Partial<
   Record<OnboardingStage, { symbol: SFSymbolName; scene: OnboardingScene }>
 > = {
+  about: {
+    symbol: 'figure.strengthtraining.traditional',
+    scene: { headline: 'Tell your mates how you train', art: 'figure.run' },
+  },
   card: { symbol: 'qrcode', scene: { headline: 'Your Mahi card is waiting', art: 'qrcode' } },
   permissions: { symbol: 'bell.badge', scene: PERMISSIONS_SCENE },
   notifications: { symbol: 'bell.badge', scene: PERMISSIONS_SCENE },

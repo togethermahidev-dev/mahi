@@ -3,31 +3,20 @@
  * email, then the emailed code; no password). The account is made at the code. CreateAccountSheet
  * draws them; the order and the typed answers' rules live here so they can be tested.
  *
- * The display name, the optional phone number and the goals stay in sign-up for now: nothing in
- * the profile or Settings can set them later, and contact matching ("You might know them") finds
- * people by their number. They go once the profile can set them.
+ * The display name, the optional phone number and the goals are the first setup step after the
+ * account is made ('about', src/onboarding/steps/AboutStep.tsx), so sign-up stays this short.
  */
 import { MIN_AGE, UNDER_AGE_MESSAGE } from './account';
 
 export type SignUpStep =
   | 'name'
   | 'username'
-  | 'displayName'
   | 'age'
-  | 'number'
-  | 'goals'
   | 'email'
   /** The emailed code: the right one makes the account. */
   | 'code';
 
-const PROFILE_STEPS: readonly SignUpStep[] = [
-  'name',
-  'username',
-  'displayName',
-  'age',
-  'number',
-  'goals',
-];
+const PROFILE_STEPS: readonly SignUpStep[] = ['name', 'username', 'age'];
 const EMAIL_STEPS: readonly SignUpStep[] = ['email', 'code'];
 
 /** Every screen, in order. Apple and Google accounts are signed in already: no email or code. */
@@ -44,21 +33,13 @@ export function stepBefore(steps: readonly SignUpStep[], step: SignUpStep): Sign
   return i > 0 ? steps[i - 1]! : null;
 }
 
-/** Screens with nothing required: their button says Skip while the field is empty. */
-export function optionalStep(step: SignUpStep): boolean {
-  return step === 'number' || step === 'displayName';
-}
-
-/** The keyboard each screen opens (like Bump's, it stays up and changes type); none for goals. */
+/** The keyboard each screen opens (like Bump's, it stays up and changes type). */
 export type StepKeyboard = 'letters' | 'number' | 'phone' | 'email' | 'code' | 'none';
 
 const KEYBOARDS: Record<SignUpStep, StepKeyboard> = {
   name: 'letters',
   username: 'letters',
-  displayName: 'letters',
   age: 'number',
-  number: 'phone',
-  goals: 'none',
   email: 'email',
   code: 'code',
 };
@@ -66,6 +47,16 @@ const KEYBOARDS: Record<SignUpStep, StepKeyboard> = {
 export function stepKeyboard(step: SignUpStep): StepKeyboard {
   return KEYBOARDS[step];
 }
+
+/** The goals the 'about' setup step offers (at least one). */
+export const FITNESS_GOALS = [
+  'Lose weight',
+  'Build muscle',
+  'Improve endurance',
+  'Flexibility',
+  'General fitness',
+  'Sports performance',
+] as const;
 
 const AGE_DIGITS = 2;
 
@@ -98,4 +89,17 @@ export function ukNumber(typed: string): string | null {
 /** What the phone field keeps: the part after +44 (a typed or autofilled +44, 0044 or 0 is dropped). */
 export function ukLocal(typed: string): string {
   return typed.replace(/^\s*(?:\+44|0044)\s*/, '').replace(/^0+/, '');
+}
+
+/** What the 'about' setup step writes to the profile: empty optional answers are saved as nothing. */
+export function aboutChanges(about: {
+  displayName: string;
+  contactNumber: string;
+  goals: readonly string[];
+}): { display_name: string | null; contact_number: string | null; fitness_goals: string[] } {
+  return {
+    display_name: about.displayName.trim() || null,
+    contact_number: ukNumber(about.contactNumber),
+    fitness_goals: [...about.goals],
+  };
 }

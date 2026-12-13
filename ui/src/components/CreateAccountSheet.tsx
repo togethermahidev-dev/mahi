@@ -39,7 +39,7 @@ import { getProfile } from '@/api';
 import { invitePreviewLine, typedInvite } from '@/lib/inviteLink';
 import { appleName } from '@/lib/appleSignIn';
 import { useAuthStore } from '@/store/authStore';
-import { authErrorText, displayNameProblem, MIN_AGE, usernameProblem } from '@/lib/account';
+import { authErrorText, MIN_AGE, usernameProblem } from '@/lib/account';
 import {
   ageProblem,
   isFullAge,
@@ -48,8 +48,6 @@ import {
   stepBefore,
   stepKeyboard,
   typedAge,
-  ukLocal,
-  ukNumber,
   type SignUpStep,
 } from '@/lib/signUpSteps';
 import { endOnboarding, trackOnboarding } from '@/lib/onboardingTracker';
@@ -76,17 +74,8 @@ import {
 } from '@/constants/tokens';
 import { themeColors, useAppTheme } from '@/hooks/useAppTheme';
 import { useHoldUpdateWhile } from '@/lib/updateHold';
-import { ChoiceChip } from '@/components/NativeChoice';
 
 const DOMAINS = ['gmail.com', 'hotmail.com', 'icloud.com', 'outlook.com', 'yahoo.com'];
-const GOALS = [
-  'Lose weight',
-  'Build muscle',
-  'Improve endurance',
-  'Flexibility',
-  'General fitness',
-  'Sports performance',
-];
 const HIT_SLOP = { top: OFFSET.o8, bottom: OFFSET.o8, left: OFFSET.o8, right: OFFSET.o8 };
 
 /** The phone's keyboard for each typing screen (signUpSteps.stepKeyboard). */
@@ -122,11 +111,12 @@ type Holding = { sent: boolean; heroGone: boolean };
  * Sign-up, one question per full screen, like Bump's (owner, 2026-12-13): a small question, the
  * answer huge and centred with no box, its field selected as the screen opens so the keyboard is
  * up, the keyboard's type changing with the screen. Each question leaves upward as the next rises
- * in (onboarding/motion.ts). The order is src/lib/signUpSteps.ts: name, username, display name,
- * age, phone number, goals, email, then the emailed code. No password (owner, 2026-12-13).
+ * in (onboarding/motion.ts). The order is src/lib/signUpSteps.ts: name, username, age, email,
+ * then the emailed code (the display name, number and goals are the first setup step after). No
+ * password (owner, 2026-12-13).
  *
- * The return key moves on; the age moves on by itself after two digits; only the number and goals
- * screens have a button. After the email: "Hold tight…" while the code is emailed, then the code
+ * The return key moves on; the age moves on by itself after two digits (and has a button once
+ * whole). After the email: "Hold tight…" while the code is emailed, then the code
  * screen, whose typed or filled-in digits drop in as Mahi-blue tiles. The right code makes the
  * account (complete-signup, then its one-time token for the session), a tick pops, the profile is
  * saved and the setup screens are owed (setupSteps.ts). A MAHI sticker drifts between screens.
@@ -222,13 +212,9 @@ export default function CreateAccountSheet({
     firstName,
     lastName,
     username,
-    displayName,
     age,
-    contactNumber,
-    fitnessGoals,
     email,
     setField,
-    toggleGoal,
     reset: resetForm,
   } = useSignUpStore();
 
@@ -244,7 +230,6 @@ export default function CreateAccountSheet({
     const form = useSignUpStore.getState();
     if (!form.firstName && name.firstName) form.setField('firstName', name.firstName);
     if (!form.lastName && name.lastName) form.setField('lastName', name.lastName);
-    if (!form.displayName && name.displayName) form.setField('displayName', name.displayName);
   }, [social, visible, socialMeta]);
 
   // ── A sign-up left half-way reopens at its screen ──────────────────────────
@@ -304,10 +289,7 @@ export default function CreateAccountSheet({
           firstName: f.firstName,
           lastName: f.lastName,
           username: f.username,
-          displayName: f.displayName,
           age: f.age,
-          contactNumber: f.contactNumber,
-          fitnessGoals: f.fitnessGoals,
           email: f.email,
         },
         code,
@@ -332,7 +314,7 @@ export default function CreateAccountSheet({
 
   // ── Each screen opens with its field selected, so the keyboard is ready ────
   // (autoFocus on each field does the same as it appears; this also covers coming back to a
-  // screen). Goals, "Hold tight…" and the tick have no field: the keyboard goes away there.
+  // screen). "Hold tight…" and the tick have no field: the keyboard goes away there.
   const noField = holding != null || ticking || (stepKeyboard(step) === 'none' && !typingInvite);
   useEffect(() => {
     if (!visible || !ready) return;
@@ -434,9 +416,7 @@ export default function CreateAccountSheet({
   const answersProblem = (): string | null =>
     (!firstName.trim() || !lastName.trim() ? 'First and last name are required.' : null) ??
     usernameStepProblem() ??
-    displayNameProblem(displayName) ??
-    ageProblem(age) ??
-    (fitnessGoals.length === 0 ? 'Select at least one fitness goal.' : null);
+    ageProblem(age);
 
   // The setup screens couldn't be marked as owed: sign-up still finishes, without them.
   const reportMarkFailed = (e: unknown) =>
@@ -481,11 +461,8 @@ export default function CreateAccountSheet({
     const { error: profileError } = await supabase.from('profiles').insert({
       id: userId,
       username: username.trim().toLowerCase(),
-      display_name: displayName.trim() || null,
       first_name: firstName.trim(),
       last_name: lastName.trim(),
-      contact_number: ukNumber(contactNumber),
-      fitness_goals: fitnessGoals.length > 0 ? fitnessGoals : null,
     });
     if (profileError)
       throw new Error('Profile save failed: ' + profileError.message, { cause: profileError });
@@ -825,20 +802,12 @@ export default function CreateAccountSheet({
         }
         return forward();
       }
-      case 'displayName': {
-        const problem = displayNameProblem(displayName);
-        if (problem) return setError(problem);
-        return forward();
-      }
       case 'age': {
         // 13 or older; complete-signup checks it again.
         const problem = ageProblem(age);
         if (problem) return setError(problem);
         return forward();
       }
-      case 'goals':
-        if (fitnessGoals.length === 0) return setError('Select at least one fitness goal.');
-        return forward();
       case 'email':
         return void sendCode();
       case 'code':
@@ -849,9 +818,6 @@ export default function CreateAccountSheet({
         if (enteredCode) return void finishSignUp(enteredCode);
         if (otp.length === OTP_LENGTH) return void checkCode(otp);
         return setError(`Enter the ${OTP_LENGTH}-digit code.`);
-      default:
-        // The number is optional.
-        return forward();
     }
   };
 
@@ -878,20 +844,12 @@ export default function CreateAccountSheet({
     else forward();
   };
 
-  // Only these screens have a button: the number pad has no return key, and goals has no field.
-  // The age gets one too once it's whole (come back to, or reopened): typing moves on only as the
-  // second digit goes in. Everywhere else the keyboard's return key moves on.
+  // Only the age has a button, once it's whole (come back to, or reopened): the number pad has no
+  // return key, and typing moves on only as the second digit goes in. Everywhere else the
+  // keyboard's return key moves on.
   const lastStep = stepAfter(steps, step) == null;
-  const hasButton =
-    !typingInvite &&
-    holding == null &&
-    !ticking &&
-    (step === 'number' || step === 'goals' || (step === 'age' && isFullAge(age)));
-  const buttonLabel = lastStep
-    ? 'Create account'
-    : step === 'number' && !contactNumber.trim()
-      ? 'Skip'
-      : 'Next';
+  const hasButton = !typingInvite && holding == null && !ticking && step === 'age' && isFullAge(age);
+  const buttonLabel = lastStep ? 'Create account' : 'Next';
   // An invite from a link is still loading: no "Got an invite code?" until it has.
   const inviteLoading = !!pendingInvite && !codeInput && !inviteChecked;
 
@@ -1101,23 +1059,6 @@ export default function CreateAccountSheet({
         {usernameStatus === 'idle' && note('Friends find you and tag you by it.')}
       </>
     ),
-    displayName: (
-      <>
-        {question('Add a display name')}
-        <TextInput
-          ref={fieldRef}
-          {...field}
-          value={displayName}
-          onChangeText={(v) => setField('displayName', v)}
-          placeholder="Jane Smith"
-          autoCapitalize="words"
-          returnKeyType="next"
-          accessibilityLabel="Display name, optional"
-        />
-        {note('Optional. It’s the name on your profile; leave it and your first name shows.')}
-        {displayName.trim() ? null : <TextButton label="Skip" colour={text} onPress={handleNext} />}
-      </>
-    ),
     age: (
       <>
         {question('How old are you?')}
@@ -1132,65 +1073,6 @@ export default function CreateAccountSheet({
         />
         {/* Why it's asked: 13 or older (store review for 1.0.0). Nothing in the app shows it. */}
         {note(`You need to be ${MIN_AGE} or older. We never show it on your profile.`)}
-      </>
-    ),
-    number: (
-      <>
-        {question('What’s your phone number?')}
-        {/* "+44" stays in front, like Bump's; only the rest is kept (Mahi is UK only, #275). */}
-        <TextInput
-          ref={fieldRef}
-          {...field}
-          value={contactNumber ? `+44 ${contactNumber}` : ''}
-          onChangeText={(v) => setField('contactNumber', ukLocal(v))}
-          placeholder="+44 7400 123456"
-          textContentType="telephoneNumber"
-          autoComplete="tel"
-          accessibilityLabel="Phone number, optional"
-        />
-        {note('Optional. We use it to keep Mahi safe and never show it on your profile.')}
-      </>
-    ),
-    goals: (
-      <>
-        {question('What are your fitness goals?')}
-        {note('Select all that apply.')}
-        <View style={styles.goalsGrid}>
-          {GOALS.map((g) => {
-            const selected = fitnessGoals.includes(g);
-            return (
-              <ChoiceChip
-                key={g}
-                label={g}
-                selected={selected}
-                onChange={() => toggleGoal(g)}
-                dark={dark}
-                fg={text}
-                bg={bg}
-                fallback={
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.goalPill,
-                      selected
-                        ? { backgroundColor: text }
-                        : {
-                            backgroundColor: 'transparent',
-                            borderWidth: BORDER_WIDTH.w1_5,
-                            borderColor: text,
-                          },
-                      pressed && styles.pressed,
-                    ]}
-                    onPress={() => toggleGoal(g)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected }}
-                  >
-                    <Text style={[styles.goalText, { color: selected ? bg : text }]}>{g}</Text>
-                  </Pressable>
-                }
-              />
-            );
-          })}
-        </View>
       </>
     ),
     email: (
@@ -1432,9 +1314,6 @@ const styles = StyleSheet.create({
   inviteWho: { ...TYPOGRAPHY.bodyStrong },
   inviteWhat: { ...TYPOGRAPHY.small },
 
-  goalsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.s10 },
-  goalPill: { borderRadius: RADIUS.r50, paddingHorizontal: SPACE.s18, paddingVertical: SPACE.s12 },
-  goalText: { ...TYPOGRAPHY.filterLabel },
 
   // The MAHI sticker: drifts between spots near the question (SIGN_UP_STICKER).
   sticker: {

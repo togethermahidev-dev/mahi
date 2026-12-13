@@ -37,11 +37,8 @@ export interface SignUpForm {
   firstName: string;
   lastName: string;
   username: string;
-  displayName: string;
   /** Whole years, as typed (two digits at most). */
   age: string;
-  contactNumber: string;
-  fitnessGoals: string[];
   email: string;
 }
 
@@ -91,10 +88,7 @@ function keptPart(saved: SavedSignUp, now: number): SavedSignUp {
       firstName: f.firstName,
       lastName: f.lastName,
       username: f.username,
-      displayName: f.displayName,
       age: f.age,
-      contactNumber: f.contactNumber,
-      fitnessGoals: [...f.fitnessGoals],
       email: f.email,
     },
     code: works ? saved.code : '',
@@ -181,18 +175,8 @@ function parse(raw: string): SavedSignUp | null {
     if (v.userId !== null && !text(v.userId)) return null;
     if (!text(v.code) || (v.codeAt !== null && typeof v.codeAt !== 'number')) return null;
     if (v.requestId != null && !text(v.requestId)) return null;
-    const fields = [
-      f?.firstName,
-      f?.lastName,
-      f?.username,
-      f?.displayName,
-      f?.age,
-      f?.contactNumber,
-      f?.email,
-    ];
-    if (!fields.every(text) || !Array.isArray(f?.fitnessGoals) || !f.fitnessGoals.every(text)) {
-      return null;
-    }
+    const fields = [f?.firstName, f?.lastName, f?.username, f?.age, f?.email];
+    if (!fields.every(text)) return null;
     return v as unknown as SavedSignUp;
   } catch {
     return null;

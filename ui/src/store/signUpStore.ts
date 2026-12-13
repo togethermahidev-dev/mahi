@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 
-/** The sign-up answers, screen by screen (src/lib/signUpSteps.ts). No password: there is none. */
+/**
+ * The sign-up answers, screen by screen (src/lib/signUpSteps.ts). No password: there is none. The
+ * display name, number and goals are asked after sign-up (the 'about' setup step).
+ */
 interface SignUpFormState {
   firstName: string;
   lastName: string;
   username: string;
-  displayName: string;
   /** Whole years, as typed (two digits at most). */
   age: string;
-  contactNumber: string;
-  fitnessGoals: string[];
   email: string;
   /**
    * This app run is finishing its own email sign-up (the account is made and signing in): App
@@ -19,12 +19,11 @@ interface SignUpFormState {
   setSaving: (saving: boolean) => void;
   // Actions
   setField: <
-    K extends keyof Omit<SignUpFormState, 'setField' | 'toggleGoal' | 'reset' | 'saving' | 'setSaving'>,
+    K extends keyof Omit<SignUpFormState, 'setField' | 'reset' | 'saving' | 'setSaving'>,
   >(
     key: K,
     val: SignUpFormState[K]
   ) => void;
-  toggleGoal: (goal: string) => void;
   reset: () => void;
 }
 
@@ -32,10 +31,7 @@ const initialState = {
   firstName: '',
   lastName: '',
   username: '',
-  displayName: '',
   age: '',
-  contactNumber: '',
-  fitnessGoals: [] as string[],
   email: '',
 };
 
@@ -44,11 +40,5 @@ export const useSignUpStore = create<SignUpFormState>((set) => ({
   saving: false,
   setSaving: (saving) => set({ saving }),
   setField: (key, val) => set({ [key]: val } as Partial<SignUpFormState>),
-  toggleGoal: (goal) =>
-    set((state) => ({
-      fitnessGoals: state.fitnessGoals.includes(goal)
-        ? state.fitnessGoals.filter((g) => g !== goal)
-        : [...state.fitnessGoals, goal],
-    })),
   reset: () => set(initialState),
 }));

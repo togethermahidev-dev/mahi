@@ -60,12 +60,12 @@ describe('the onboarding tracker', () => {
     expect(onboardingProgress('name', false)).toBe(0);
     expect(onboardingProgress('firstPost', false)).toBe((stages.length - 1) / stages.length);
     expect(onboardingProgress('name', true)).toBe(0);
-    expect(onboardingProgress('welcome', true)).toBeGreaterThan(onboardingProgress('goals', true));
+    expect(onboardingProgress('welcome', true)).toBeGreaterThan(onboardingProgress('age', true));
   });
 
   it('says what is left in plain words', () => {
     expect(onboardingLine('email')).toBe('You need to finish signing up to see your feed.');
-    expect(onboardingLine('goals')).toBe('You need to finish signing up to see your feed.');
+    expect(onboardingLine('age')).toBe('You need to finish signing up to see your feed.');
     expect(onboardingLine('privacy')).toBe('You need to finish setting up to see your feed.');
     expect(onboardingLine('firstPost')).toBe(
       'Have you done your Mahi today? Post your first one to open your feed.'
@@ -157,6 +157,11 @@ describe('what the tracker shows at each step', () => {
       expect(scene!.headline[0]).toBe(scene!.headline[0]!.toUpperCase());
     }
     expect(onboardingSymbol('card')).toBe('qrcode');
+    expect(onboardingSymbol('about')).toBe('figure.strengthtraining.traditional');
+    expect(onboardingScene('about')).toEqual({
+      headline: 'Tell your mates how you train',
+      art: 'figure.run',
+    });
     expect(onboardingSymbol('permissions')).toBe('bell.badge');
     expect(onboardingSymbol('firstPost')).toBe('camera.fill');
     expect(onboardingScene('accountable')?.headline).toBe('Have you done your Mahi today?');

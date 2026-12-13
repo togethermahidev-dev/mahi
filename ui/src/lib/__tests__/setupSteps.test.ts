@@ -37,7 +37,8 @@ beforeEach(async () => {
 
 describe('setup steps', () => {
   it('runs in Bump order and ends with the accountable screen', () => {
-    expect(SETUP_STEPS).toEqual(['card', 'permissions', 'share', 'mates', 'accountable']);
+    expect(SETUP_STEPS).toEqual(['about', 'card', 'permissions', 'share', 'mates', 'accountable']);
+    expect(setupStepAfter('about')).toBe('card');
     expect(setupStepAfter('card')).toBe('permissions');
     expect(setupStepAfter('mates')).toBe('accountable');
     expect(setupStepAfter('accountable')).toBeNull();
@@ -46,7 +47,7 @@ describe('setup steps', () => {
   it('is owed only once an account is made on this phone', async () => {
     expect(await loadSetupStep('u1')).toBeNull();
     await markSetupOwed('u1');
-    expect(await loadSetupStep('u1')).toBe('card');
+    expect(await loadSetupStep('u1')).toBe('about');
     expect(await loadSetupStep('u2')).toBeNull();
   });
 
@@ -108,9 +109,9 @@ describe('setupStepNow — known at once after one read', () => {
     const steps = fresh();
     await steps.primeSetupSteps();
     const writing = steps.markSetupOwed('u1');
-    expect(steps.setupStepNow('u1')).toBe('card');
+    expect(steps.setupStepNow('u1')).toBe('about');
     await writing;
-    expect(await steps.loadSetupStep('u1')).toBe('card');
+    expect(await steps.loadSetupStep('u1')).toBe('about');
   });
 
   it('keeps a mark made while the first read is still going', async () => {
@@ -118,7 +119,7 @@ describe('setupStepNow — known at once after one read', () => {
     const reading = steps.primeSetupSteps();
     await steps.markSetupOwed('u1');
     await reading;
-    expect(steps.setupStepNow('u1')).toBe('card');
+    expect(steps.setupStepNow('u1')).toBe('about');
   });
 
   it('follows the screens and forgets it once finished', async () => {
@@ -151,7 +152,7 @@ describe('a new account signing in', () => {
       return { userId: 'u1' };
     });
     expect(result).toEqual({ userId: 'u1' });
-    expect(await appRead).toBe('card');
+    expect(await appRead).toBe('about');
   });
 
   it('App.tsx’s instant read already says setup is owed while the sign-in runs', async () => {
@@ -169,8 +170,8 @@ describe('a new account signing in', () => {
       instant = steps.setupStepNow('u1');
       return { userId: 'u1' };
     });
-    expect(instant).toBe('card');
-    expect(steps.setupStepNow('u1')).toBe('card');
+    expect(instant).toBe('about');
+    expect(steps.setupStepNow('u1')).toBe('about');
   });
 
   it('a sign-in that fails owes nothing and never holds the app', async () => {
@@ -192,7 +193,7 @@ describe('a new account signing in', () => {
       return { userId: 'u1' };
     });
     expect(await otherRead).toBeNull();
-    expect(await loadSetupStep('u1')).toBe('card');
+    expect(await loadSetupStep('u1')).toBe('about');
   });
 
   it('a mark that can’t be saved is reported, the sign-in still stands, and setup shows this time', async () => {
@@ -206,15 +207,15 @@ describe('a new account signing in', () => {
     }, failed);
     expect(result).toEqual({ userId: 'u1' });
     expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: 'disk full' }));
-    expect(await appRead).toBe('card');
-    expect(await loadSetupStep('u1')).toBe('card');
+    expect(await appRead).toBe('about');
+    expect(await loadSetupStep('u1')).toBe('about');
   });
 
   it('with no sign-up signing in, reading never waits', async () => {
     jest.useFakeTimers();
     try {
       await markSetupOwed('u1');
-      expect(await loadSetupStep('u1')).toBe('card');
+      expect(await loadSetupStep('u1')).toBe('about');
     } finally {
       jest.useRealTimers();
     }

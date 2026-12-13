@@ -59,10 +59,7 @@ function saved(over: Partial<import('@/lib/signUpResume').SavedSignUp> = {}) {
       firstName: 'Sam',
       lastName: 'Lee',
       username: 'samlee',
-      displayName: '',
       age: '27',
-      contactNumber: '7700900123',
-      fitnessGoals: ['strength'],
       email: 'sam@example.com',
     },
     code: '123456',
@@ -88,7 +85,7 @@ describe('resumeAt', () => {
   });
 
   it('reopens at the saved screen, with the typed answers', () => {
-    for (const step of ['name', 'username', 'age', 'goals', 'email'] as const) {
+    for (const step of ['name', 'username', 'age', 'email'] as const) {
       expect(resumeAt(saved({ step, code: '', codeAt: null }), null, NOW, null)).toEqual({
         step,
         keepCode: false,
@@ -113,8 +110,8 @@ describe('resumeAt', () => {
   });
 
   it('keeps an Apple or Google sign-up at its saved screen, for that account only', () => {
-    const s = saved({ social: true, userId: 'apple-1', step: 'goals', code: '', codeAt: null });
-    expect(resumeAt(s, 'apple-1', NOW, null)).toEqual({ step: 'goals', keepCode: false });
+    const s = saved({ social: true, userId: 'apple-1', step: 'age', code: '', codeAt: null });
+    expect(resumeAt(s, 'apple-1', NOW, null)).toEqual({ step: 'age', keepCode: false });
     // Another Apple or Google account on the same phone never gets the first one's answers.
     expect(resumeAt(s, 'apple-2', NOW, null)).toBeNull();
     expect(resumeAt(s, null, NOW, null)).toBeNull();
@@ -278,7 +275,7 @@ describe('signing in drops what is no longer needed', () => {
 
   it("drops another account's Apple or Google sign-up, keeps this account's until its profile exists", async () => {
     const m = load();
-    const social = saved({ social: true, userId: 'apple-1', step: 'goals', code: '', codeAt: null });
+    const social = saved({ social: true, userId: 'apple-1', step: 'age', code: '', codeAt: null });
     await m.saveSignUp(social);
     await m.dropSavedSignUp({ userId: 'apple-1', hasProfile: false });
     expect(await m.loadSignUp(NOW)).toEqual(social);
