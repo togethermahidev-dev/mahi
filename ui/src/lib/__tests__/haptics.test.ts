@@ -44,6 +44,11 @@ describe('haptic moments — one named feel per moment in the app', () => {
     for (const m of asked) expect(HAPTIC_MOMENTS).toHaveProperty(m);
   });
 
+  it('a permission allowed on the setup screen is felt as a success', () => {
+    haptic('allowed');
+    expect(notification).toHaveBeenCalledWith('success');
+  });
+
   it('the shutter is a crisp rigid click', () => {
     haptic('shutter');
     expect(impact).toHaveBeenCalledWith('rigid');

@@ -1033,3 +1033,78 @@ export function composeText(style: { fontFamily: string; fontSize: number }): {
 } {
   return { fontFamily: style.fontFamily, fontSize: style.fontSize };
 }
+
+// ── Setup: the permissions screen and "You might know them" (sdk-58) ──
+/**
+ * The setup screens "Mahi needs a few permissions" and "You might know them"
+ * (src/onboarding/steps/PermissionsStep.tsx and MatesStep.tsx, their pieces in src/onboarding/ and
+ * src/onboarding/art/), like Bump's (owner, 2026-12-13). The motion every setup screen shares is
+ * MOTION.onboarding (rowFromX, pop, doodleMs, shakeDeg, scribbleMs); these are this screen's own
+ * sizes and beats. Colours come from COLORS and the theme.
+ */
+export const SETUP_PERMISSIONS = {
+  /** A row waits this long after it slides in before the screen dims to ask (ms). */
+  askDelayMs: 700,
+  /** The dim and the glow fade in, and back out once the phone's box is answered (ms). */
+  dimMs: 250,
+  /** The phone's own box is asked for this long after the dim starts, as the arrows draw (ms). */
+  requestDelayMs: 400,
+  /** How dark the page goes behind the phone's box. */
+  dim: ALPHA.a75,
+  /** The soft Mahi-blue glow under the phone's box: its size and its brightest middle. */
+  glowWidth: 300,
+  glowHeight: 120,
+  glowAlpha: ALPHA.a60,
+  /** The arrows' top edge, this far below the middle of the screen: under the phone's box,
+   *  pointing up at its Allow button (Android's box is taller). */
+  arrowsBelowCentre: { ios: 150, android: 200 },
+  /** The middle arrow; the two beside it that lean in towards it, how far out and how much lower. */
+  arrowSize: 56,
+  sideArrowSize: 36,
+  sideArrowOut: 72,
+  sideArrowDrop: 16,
+  /** Where Apple can't draw the arrows on (before iOS 26, and Android), they rise this far as
+   *  they fade in. */
+  arrowRise: 12,
+  /** Each row: its icon, the room the icon takes, its least height, and the gap between rows. */
+  rowIcon: ICON_SIZE.i24,
+  rowIconBox: SIZE.z32,
+  rowMinHeight: SIZE.z64,
+  rowGap: SPACE.s4,
+  /** The room the phone's switch takes (Apple 51 × 31, Material 52 × 32), so the warning mark,
+   *  the doodles and the scribble sit round it the same on both. */
+  switchWidth: SIZE.z52,
+  switchHeight: SIZE.z32,
+  /** Apple's switch springs on (SwiftUI spring: seconds, 0–1); Material's moves by itself. */
+  switchSpring: { response: 0.35, dampingFraction: 0.6 },
+  /** The red warning mark beside a refused switch. */
+  warningSize: ICON_SIZE.i20,
+  /** The doodle burst round a refused switch: each doodle's size, how far out they land, how
+   *  small each starts, and where each lands (x and y as parts of doodleSpread from the switch's
+   *  middle) with its turn. */
+  doodleSize: ICON_SIZE.i14,
+  doodleSpread: 30,
+  doodleFromScale: 0.3,
+  doodleSpots: [
+    { x: -1, y: -0.9, turnDeg: -20 },
+    { x: 0.1, y: -1.25, turnDeg: 8 },
+    { x: 1.05, y: -0.8, turnDeg: 24 },
+    { x: -0.95, y: 0.9, turnDeg: 16 },
+    { x: 1, y: 0.95, turnDeg: -12 },
+  ],
+  /** The burst holds this long before fading out over the rest of MOTION.onboarding.doodleMs,
+   *  and each step of its shake takes this long (ms). */
+  doodleHoldMs: 450,
+  shakeStepMs: 70,
+  /** The thank-you scribble above an allowed switch: its size, its pen (drawing units, the
+   *  scribble is drawn 72 × 34), and how far above the switch's middle it sits. */
+  scribbleWidth: 64,
+  scribbleHeight: 30,
+  scribbleStroke: STROKE.s2,
+  scribbleLift: 28,
+  /** Once drawn, the scribble stays this long, then fades over dimMs (ms). */
+  scribbleHoldMs: 1400,
+  /** "You might know them": each person's picture and the follow button's least width. */
+  mateAvatar: SIZE.z44,
+  followMinWidth: SIZE.z96,
+} as const;

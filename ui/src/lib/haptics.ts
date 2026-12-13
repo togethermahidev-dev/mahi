@@ -29,7 +29,9 @@ export type HapticMoment =
   | 'feedUnlocked'
   /** …or locks. */
   | 'feedLocked'
-  /** A refused action (too many tags, tags still missing). */
+  /** A permission said yes on the setup screen (the switch turns blue). */
+  | 'allowed'
+  /** A refused action (too many tags, tags still missing), or a permission said no. */
   | 'warning'
   /** Something failed (the post didn't go through). */
   | 'error';
@@ -54,6 +56,7 @@ export const HAPTIC_MOMENTS: Record<HapticMoment, Feel> = {
   milestone: notify(Haptics.NotificationFeedbackType.Success),
   feedUnlocked: notify(Haptics.NotificationFeedbackType.Success),
   feedLocked: notify(Haptics.NotificationFeedbackType.Warning),
+  allowed: notify(Haptics.NotificationFeedbackType.Success),
   warning: notify(Haptics.NotificationFeedbackType.Warning),
   error: notify(Haptics.NotificationFeedbackType.Error),
 };
